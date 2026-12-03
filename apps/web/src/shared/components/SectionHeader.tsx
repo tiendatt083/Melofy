@@ -6,10 +6,19 @@ export interface SectionHeaderProps {
   eyebrow?: string;
   subtitle?: string;
   action?: ReactNode;
+  as?: 'h1' | 'h2';
   className?: string;
 }
 
-export function SectionHeader({ title, eyebrow, subtitle, action, className }: SectionHeaderProps) {
+export function SectionHeader({
+  title,
+  eyebrow,
+  subtitle,
+  action,
+  as = 'h2',
+  className,
+}: SectionHeaderProps) {
+  const HeadingTag = as;
   return (
     <div className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
       <div>
@@ -18,7 +27,9 @@ export function SectionHeader({ title, eyebrow, subtitle, action, className }: S
             {eyebrow}
           </p>
         )}
-        <h2 className="text-xl font-bold tracking-tight text-[var(--melofy-text)]">{title}</h2>
+        <HeadingTag className="text-xl font-bold tracking-tight text-[var(--melofy-text)] sm:text-2xl">
+          {title}
+        </HeadingTag>
         {subtitle && <p className="mt-0.5 text-sm text-[var(--melofy-muted)]">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}

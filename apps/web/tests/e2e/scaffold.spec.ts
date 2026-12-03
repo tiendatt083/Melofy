@@ -19,7 +19,7 @@ test.describe('A01/A02 frontend scaffold & design tokens E2E', () => {
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Music for every mood.' })).toBeVisible();
-    await expect(page.getByText('SIMULATION · NO AUDIO')).toBeVisible();
+    await expect(page.getByText('SIMULATION · NO AUDIO').first()).toBeVisible();
 
     const tokens = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);

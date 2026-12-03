@@ -1,0 +1,94 @@
+import { AudioLines } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { Badge } from '../shared/components/Badge.js';
+import {
+  LIBRARY_NAV_ITEMS,
+  SETTINGS_NAV_ITEM,
+  WORKSPACE_NAV_ITEMS,
+  type NavItem,
+} from '../shared/navigation/navConfig.js';
+import { cn } from '../shared/utils/cn.js';
+
+function SidebarLink({ item }: { item: NavItem }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      title={item.label}
+      aria-label={item.label}
+      className={({ isActive }) =>
+        cn(
+          'flex min-h-11 items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 text-sm transition-colors duration-150',
+          'md:justify-center md:px-2 xl:justify-start xl:px-3',
+          isActive
+            ? 'border-[var(--melofy-accent)]/60 bg-[var(--melofy-accent-soft)] font-semibold text-[var(--melofy-text)]'
+            : 'border-transparent font-medium text-[var(--melofy-muted)] hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]',
+        )
+      }
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="truncate md:hidden xl:inline">{item.label}</span>
+    </NavLink>
+  );
+}
+
+export function Sidebar() {
+  return (
+    <aside
+      aria-label="Primary sidebar"
+      className="hidden shrink-0 flex-col border-r border-[var(--melofy-border)] bg-[var(--melofy-surface)] md:flex md:w-[72px] xl:w-[240px]"
+    >
+      <div className="flex h-16 items-center px-4 md:justify-center xl:justify-start xl:px-5">
+        <Link
+          to="/"
+          aria-label="Melofy home"
+          className="flex items-center gap-3 font-semibold tracking-tight text-[var(--melofy-text)]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] text-white">
+            <AudioLines className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="text-lg md:hidden xl:inline">melofy.</span>
+        </Link>
+      </div>
+
+      <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
+        <div>
+          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
+            Workspace
+          </p>
+          <ul className="space-y-1">
+            {WORKSPACE_NAV_ITEMS.map((item) => (
+              <li key={item.to}>
+                <SidebarLink item={item} />
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
+            Your library
+          </p>
+          <ul className="space-y-1">
+            {LIBRARY_NAV_ITEMS.map((item) => (
+              <li key={item.to}>
+                <SidebarLink item={item} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+
+      <div className="space-y-2 border-t border-[var(--melofy-border)] p-3">
+        <SidebarLink item={SETTINGS_NAV_ITEM} />
+        <div className="hidden xl:block">
+          <Badge tone="demo" className="w-full justify-start px-3 py-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--melofy-accent)]" aria-hidden="true" />
+            <span>Demo mode</span>
+          </Badge>
+        </div>
+      </div>
+    </aside>
+  );
+}

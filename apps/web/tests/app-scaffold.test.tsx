@@ -22,7 +22,7 @@ describe('A01 frontend scaffold', () => {
 
     expect(screen.getByRole('heading', { name: 'Music for every mood.' })).toBeInTheDocument();
     expect(screen.getByText('Demo Mode')).toBeInTheDocument();
-    expect(screen.getByText('SIMULATION · NO AUDIO')).toBeInTheDocument();
+    expect(screen.getAllByText('SIMULATION · NO AUDIO').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('28')).toBeInTheDocument();
     expect(screen.getByText('8')).toBeInTheDocument();
   });

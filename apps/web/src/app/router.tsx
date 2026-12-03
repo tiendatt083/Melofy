@@ -1,98 +1,106 @@
-import { DEMO_ALBUMS, DEMO_TRACKS } from '@melofy/shared';
-import { AudioLines } from 'lucide-react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { DEMO_ALBUMS, DEMO_TRACKS, sanitizeReturnTo } from '@melofy/shared';
+import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
+import { AuthLayout, MainLayout } from '../layouts/index.js';
+import { Badge, SectionHeader } from '../shared/components/index.js';
 import { getApiBaseUrl } from '../shared/config/env.js';
+import { AuthGuard } from '../shared/navigation/AuthGuard.js';
 
-interface ScaffoldPageProps {
+interface ShellRouteViewProps {
   title: string;
   description: string;
   routePath: string;
+  eyebrow?: string;
 }
 
-function ScaffoldPage({ title, description, routePath }: ScaffoldPageProps) {
+function ShellRouteView({
+  title,
+  description,
+  routePath,
+  eyebrow = 'Melofy Workspace',
+}: ShellRouteViewProps) {
   const apiBase = getApiBaseUrl();
 
   return (
-    <div className="min-h-screen bg-[var(--melofy-bg)] text-[var(--melofy-text)]">
-      <header className="border-b border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-6 py-4">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-3 font-semibold tracking-tight">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--melofy-primary)] text-white">
-              <AudioLines className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="text-lg">melofy.</span>
-          </Link>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="rounded-full border border-[var(--melofy-border)] px-3 py-1 font-medium text-[var(--melofy-accent)]">
-              Demo Mode
-            </span>
-            <span className="rounded-full border border-[var(--melofy-border)] px-3 py-1 text-[var(--melofy-muted)]">
-              SIMULATION · NO AUDIO
-            </span>
-          </div>
+    <div className="space-y-6">
+      <SectionHeader
+        as="h1"
+        eyebrow={eyebrow}
+        title={title}
+        subtitle={description}
+        action={<Badge tone="demo">Route {routePath}</Badge>}
+      />
+
+      <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
+          <dt className="text-[var(--melofy-muted)]">Demo Tracks</dt>
+          <dd className="mt-1 text-lg font-semibold">{DEMO_TRACKS.length}</dd>
         </div>
-      </header>
+        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
+          <dt className="text-[var(--melofy-muted)]">Demo Albums</dt>
+          <dd className="mt-1 text-lg font-semibold">{DEMO_ALBUMS.length}</dd>
+        </div>
+        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
+          <dt className="text-[var(--melofy-muted)]">API Proxy Base</dt>
+          <dd className="mt-1 font-mono text-sm">{apiBase}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <nav aria-label="Scaffold routes" className="mb-8 flex flex-wrap gap-2 text-sm">
-          {[
-            { to: '/', label: 'Home' },
-            { to: '/search', label: 'Search' },
-            { to: '/top', label: 'Top Music' },
-            { to: '/library', label: 'Library' },
-            { to: '/liked', label: 'Liked Songs' },
-            { to: '/recently-played', label: 'Recently Played' },
-            { to: '/queue', label: 'Queue' },
-            { to: '/settings', label: 'Settings' },
-            { to: '/login', label: 'Login' },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className="rounded-lg border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 py-1.5 transition-colors hover:border-[var(--melofy-accent)]"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+function SearchShellView() {
+  const [params] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const description = query
+    ? `Search placeholder for query "${query}" (debounced discovery implemented in A07).`
+    : 'Debounced demo/gated search route placeholder (implemented in A07).';
 
-        <section className="rounded-2xl border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            Route {routePath}
-          </p>
-          <h1 className="mt-2 text-2xl font-bold">{title}</h1>
-          <p className="mt-2 text-sm text-[var(--melofy-muted)]">{description}</p>
+  return (
+    <ShellRouteView
+      eyebrow="Discover"
+      title="Search"
+      description={description}
+      routePath="/search"
+    />
+  );
+}
 
-          <dl className="mt-6 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-            <div className="rounded-xl border border-[var(--melofy-border)] p-4">
-              <dt className="text-[var(--melofy-muted)]">Demo Tracks</dt>
-              <dd className="mt-1 text-lg font-semibold">{DEMO_TRACKS.length}</dd>
-            </div>
-            <div className="rounded-xl border border-[var(--melofy-border)] p-4">
-              <dt className="text-[var(--melofy-muted)]">Demo Albums</dt>
-              <dd className="mt-1 text-lg font-semibold">{DEMO_ALBUMS.length}</dd>
-            </div>
-            <div className="rounded-xl border border-[var(--melofy-border)] p-4">
-              <dt className="text-[var(--melofy-muted)]">API Proxy Base</dt>
-              <dd className="mt-1 font-mono text-sm">{apiBase}</dd>
-            </div>
-          </dl>
-        </section>
-      </main>
+function LoginShellView() {
+  const [params] = useSearchParams();
+  const returnTo = sanitizeReturnTo(params.get('returnTo'));
+
+  return (
+    <div className="space-y-6 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-6">
+      <div>
+        <h2 className="text-2xl font-bold">Welcome back.</h2>
+        <p className="mt-1 text-sm text-[var(--melofy-muted)]">
+          Sign in flows (Google, gated Spotify, and demo entry) arrive in A14.
+        </p>
+        <p className="mt-2 font-mono text-xs text-[var(--melofy-muted)]">
+          Safe returnTo: {returnTo}
+        </p>
+      </div>
+
+      <Link
+        to={returnTo === '/' || returnTo.startsWith('/library') ? '/' : returnTo}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
+      >
+        Try Demo Mode
+      </Link>
     </div>
   );
 }
 
 function NotFoundPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--melofy-bg)] px-6 text-center text-[var(--melofy-text)]">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--melofy-bg)] px-6 text-center text-[var(--melofy-text)]">
       <h1 className="text-3xl font-bold">Page not found</h1>
       <p className="mt-2 text-sm text-[var(--melofy-muted)]">
         The requested route does not exist in Melofy.
       </p>
       <Link
         to="/"
-        className="mt-6 rounded-lg bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
+        className="mt-6 inline-flex min-h-11 items-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
       >
         Back home
       </Link>
@@ -103,136 +111,138 @@ function NotFoundPage() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={
-          <ScaffoldPage
-            title="Music for every mood."
-            description="Frontend scaffold ready. Design system, full shell, and feature pages follow in A02–A22."
-            routePath="/"
+      <Route element={<MainLayout />}>
+        <Route
+          path="/"
+          element={
+            <ShellRouteView
+              eyebrow="Find your frequency"
+              title="Music for every mood."
+              description="App shell and responsive navigation ready. Feature pages follow in A04–A22."
+              routePath="/"
+            />
+          }
+        />
+        <Route path="/search" element={<SearchShellView />} />
+        <Route
+          path="/artist/:id"
+          element={
+            <ShellRouteView
+              eyebrow="Demo Artist"
+              title="Artist Detail"
+              description="Artist discography and tracks route placeholder (implemented in A08)."
+              routePath="/artist/:id"
+            />
+          }
+        />
+        <Route
+          path="/album/:id"
+          element={
+            <ShellRouteView
+              eyebrow="Demo Album"
+              title="Album Detail"
+              description="Album tracklist and demo play route placeholder (implemented in A09)."
+              routePath="/album/:id"
+            />
+          }
+        />
+        <Route
+          path="/queue"
+          element={
+            <ShellRouteView
+              eyebrow="Demo Player"
+              title="Play Queue"
+              description="Simulation queue route placeholder (implemented in A12)."
+              routePath="/queue"
+            />
+          }
+        />
+
+        <Route element={<AuthGuard />}>
+          <Route
+            path="/library"
+            element={
+              <ShellRouteView
+                eyebrow="Your Library"
+                title="Your Library"
+                description="Personal demo playlists route placeholder (implemented in A15)."
+                routePath="/library"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/search"
-        element={
-          <ScaffoldPage
-            title="Search"
-            description="Debounced demo/gated search route placeholder (implemented in A07)."
-            routePath="/search"
+          <Route
+            path="/liked"
+            element={
+              <ShellRouteView
+                eyebrow="Your Library"
+                title="Liked Songs"
+                description="Saved demo favorites route placeholder (implemented in A18)."
+                routePath="/liked"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/artist/:id"
-        element={
-          <ScaffoldPage
-            title="Artist Detail"
-            description="Artist discography and tracks route placeholder (implemented in A08)."
-            routePath="/artist/:id"
+          <Route
+            path="/playlist/:id"
+            element={
+              <ShellRouteView
+                eyebrow="Private Playlist"
+                title="Playlist Detail"
+                description="Playlist editor and track reorder route placeholder (implemented in A16–A17)."
+                routePath="/playlist/:id"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/album/:id"
-        element={
-          <ScaffoldPage
-            title="Album Detail"
-            description="Album tracklist and demo play route placeholder (implemented in A09)."
-            routePath="/album/:id"
+          <Route
+            path="/recently-played"
+            element={
+              <ShellRouteView
+                eyebrow="Your Activity"
+                title="Recently Played"
+                description="Simulated demo session history route placeholder (implemented in A19)."
+                routePath="/recently-played"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/login"
-        element={
-          <ScaffoldPage
-            title="Sign in"
-            description="Google, gated Spotify, and demo entry route placeholder (implemented in A14)."
-            routePath="/login"
+          <Route
+            path="/top"
+            element={
+              <ShellRouteView
+                eyebrow="Demo Data"
+                title="Top Music"
+                description="Demo sample rankings and gated Spotify top items route placeholder (implemented in A20)."
+                routePath="/top"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/auth/result"
-        element={
-          <ScaffoldPage
-            title="Authentication Result"
-            description="OAuth callback result handler placeholder (implemented in A14)."
-            routePath="/auth/result"
+          <Route
+            path="/settings"
+            element={
+              <ShellRouteView
+                eyebrow="Your Music Space"
+                title="Settings"
+                description="Theme, account, and gated Spotify connection route placeholder (implemented in A21)."
+                routePath="/settings"
+              />
+            }
           />
-        }
-      />
-      <Route
-        path="/library"
-        element={
-          <ScaffoldPage
-            title="Your Library"
-            description="Personal demo playlists route placeholder (implemented in A15)."
-            routePath="/library"
-          />
-        }
-      />
-      <Route
-        path="/liked"
-        element={
-          <ScaffoldPage
-            title="Liked Songs"
-            description="Saved demo favorites route placeholder (implemented in A18)."
-            routePath="/liked"
-          />
-        }
-      />
-      <Route
-        path="/playlist/:id"
-        element={
-          <ScaffoldPage
-            title="Playlist Detail"
-            description="Playlist editor and track reorder route placeholder (implemented in A16–A17)."
-            routePath="/playlist/:id"
-          />
-        }
-      />
-      <Route
-        path="/recently-played"
-        element={
-          <ScaffoldPage
-            title="Recently Played"
-            description="Simulated demo session history route placeholder (implemented in A19)."
-            routePath="/recently-played"
-          />
-        }
-      />
-      <Route
-        path="/top"
-        element={
-          <ScaffoldPage
-            title="Top Music"
-            description="Demo sample rankings and gated Spotify top items route placeholder (implemented in A20)."
-            routePath="/top"
-          />
-        }
-      />
-      <Route
-        path="/queue"
-        element={
-          <ScaffoldPage
-            title="Play Queue"
-            description="Simulation queue route placeholder (implemented in A12)."
-            routePath="/queue"
-          />
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <ScaffoldPage
-            title="Settings"
-            description="Theme, account, and gated Spotify connection route placeholder (implemented in A21)."
-            routePath="/settings"
-          />
-        }
-      />
+        </Route>
+      </Route>
+
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginShellView />} />
+        <Route
+          path="/auth/result"
+          element={
+            <ShellRouteView
+              eyebrow="Authentication"
+              title="Authentication Result"
+              description="OAuth callback result handler placeholder (implemented in A14)."
+              routePath="/auth/result"
+            />
+          }
+        />
+      </Route>
+
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
