@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Toaster } from 'sonner';
+import { MelofyToaster } from '../shared/components/Toast.js';
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -9,7 +9,7 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <>
       {children}
-      <Toaster position="bottom-right" richColors closeButton />
+      <MelofyToaster />
     </>
   );
 }

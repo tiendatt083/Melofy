@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Melofy placeholder cover">
+  <rect width="400" height="400" rx="24" fill="#18181F"/>
+  <circle cx="200" cy="180" r="78" fill="none" stroke="#30303B" stroke-width="3"/>
+  <circle cx="200" cy="180" r="48" fill="none" stroke="#7C3AED" stroke-opacity="0.55" stroke-width="3"/>
+  <rect x="176" y="164" width="8" height="32" rx="4" fill="#A78BFA"/>
+  <rect x="192" y="150" width="8" height="60" rx="4" fill="#A78BFA"/>
+  <rect x="208" y="158" width="8" height="44" rx="4" fill="#A78BFA"/>
+  <rect x="224" y="168" width="8" height="24" rx="4" fill="#A78BFA"/>
+  <text x="200" y="328" text-anchor="middle" fill="#A1A1B3" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="3">MELOFY</text>
+</svg>
