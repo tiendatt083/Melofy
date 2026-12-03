@@ -1,6 +1,7 @@
 import { AudioLines, Menu, PanelRight, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from '../features/settings/index.js';
 import { Badge } from '../shared/components/Badge.js';
 import { IconButton } from '../shared/components/IconButton.js';
 import { SearchInput } from '../shared/components/SearchInput.js';
@@ -66,6 +67,8 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <ThemeToggle />
+
         <Badge tone="demo" className="hidden sm:inline-flex">
           Demo Mode
         </Badge>

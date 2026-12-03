@@ -1,5 +1,6 @@
 import { DEMO_ALBUMS, DEMO_TRACKS, sanitizeReturnTo } from '@melofy/shared';
 import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
+import { ThemeSegmentedControl } from '../features/settings/index.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
 import { Badge, SectionHeader } from '../shared/components/index.js';
 import { getApiBaseUrl } from '../shared/config/env.js';
@@ -217,12 +218,21 @@ export function AppRoutes() {
           <Route
             path="/settings"
             element={
-              <ShellRouteView
-                eyebrow="Your Music Space"
-                title="Settings"
-                description="Theme, account, and gated Spotify connection route placeholder (implemented in A21)."
-                routePath="/settings"
-              />
+              <div className="space-y-6">
+                <ShellRouteView
+                  eyebrow="Your Music Space"
+                  title="Settings"
+                  description="Theme, account, and gated Spotify connection route placeholder (full account UI in A21)."
+                  routePath="/settings"
+                />
+                <section className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5">
+                  <h2 className="text-base font-semibold">Appearance</h2>
+                  <p className="mt-1 mb-4 text-sm text-[var(--melofy-muted)]">
+                    Choose your preferred theme.
+                  </p>
+                  <ThemeSegmentedControl />
+                </section>
+              </div>
             }
           />
         </Route>
