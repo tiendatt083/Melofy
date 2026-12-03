@@ -1,0 +1,1896 @@
+openapi: 3.0.3
+info:
+  title: Melofy API
+  version: 1.0.0
+  description: >
+    Frozen v1.0.0 REST API contract for Melofy (demo-first personal music discovery
+    and collection management, with optional gated Spotify metadata integration).
+servers:
+  - url: /api/v1
+    description: Same-origin API prefix (Vite proxy locally, Vercel rewrite in production)
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Users
+  - name: Music
+  - name: Playlists
+  - name: Library
+  - name: History
+  - name: Preferences
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Service health and readiness probe
+      responses:
+        '200':
+          description: Service ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSuccessResponse'
+              example:
+                success: true
+                data:
+                  status: ok
+                  readiness:
+                    catalog: ready
+                    database: ready
+                  timestamp: '2026-12-04T00:00:00.000Z'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/providers:
+    get:
+      tags: [Auth]
+      summary: Public feature flags for available authentication and catalog providers
+      responses:
+        '200':
+          description: Provider availability flags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvidersSuccessResponse'
+              example:
+                success: true
+                data:
+                  googleEnabled: false
+                  spotifyAuthEnabled: false
+                  spotifyCatalogEnabled: false
+                  devDemoAuthEnabled: false
+
+  /auth/google:
+    get:
+      tags: [Auth]
+      summary: Start Google OIDC login flow
+      parameters:
+        - $ref: '#/components/parameters/ReturnToQuery'
+      responses:
+        '302':
+          description: Redirect to Google OIDC authorization endpoint
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '503':
+          $ref: '#/components/responses/FeatureDisabled'
+
+  /auth/google/callback:
+    get:
+      tags: [Auth]
+      summary: Handle Google OIDC callback and redirect to /auth/result
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to frontend /auth/result without tokens in URL
+          headers:
+            Location:
+              schema:
+                type: string
+
+  /auth/spotify:
+    get:
+      tags: [Auth]
+      summary: Start gated Spotify OAuth login flow
+      parameters:
+        - $ref: '#/components/parameters/ReturnToQuery'
+      responses:
+        '302':
+          description: Redirect to Spotify authorization endpoint
+        '503':
+          $ref: '#/components/responses/FeatureDisabled'
+
+  /auth/spotify/callback:
+    get:
+      tags: [Auth]
+      summary: Handle Spotify OAuth callback for LOGIN or LINK intent
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to frontend /auth/result without tokens in URL
+
+  /auth/dev-demo:
+    post:
+      tags: [Auth]
+      summary: Local/test-only seeded demo sign-in (disabled in production)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                userSlot:
+                  type: string
+                  enum: [primary, secondary]
+                  default: primary
+      responses:
+        '200':
+          description: Authenticated test session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user, connected providers, preferences and CSRF token
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+              example:
+                success: true
+                data:
+                  id: '550e8400-e29b-41d4-a716-446655440000'
+                  displayName: 'Melofy Demo User'
+                  avatarUrl: null
+                  providers: ['GOOGLE']
+                  connected:
+                    google: true
+                    spotify: false
+                  preferences:
+                    theme: 'SYSTEM'
+                  csrfToken: 'csrf_sample_session_token'
+                  lastAuthenticatedAt: '2026-12-04T00:00:00.000Z'
+                  reauthRequiredForDelete: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current session and clear cookie
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /auth/spotify/connect:
+    post:
+      tags: [Auth]
+      summary: Create gated Spotify LINK OAuth transaction
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                returnTo:
+                  type: string
+                  maxLength: 256
+      responses:
+        '200':
+          description: Spotify authorization URL created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationUrlSuccessResponse'
+              example:
+                success: true
+                data:
+                  authorizationUrl: 'https://accounts.spotify.com/authorize?client_id=sample'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/FeatureDisabled'
+    delete:
+      tags: [Auth]
+      summary: Disconnect Spotify identity and delete encrypted tokens
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: Spotify disconnected
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /users/me:
+    delete:
+      tags: [Users]
+      summary: Permanently delete authenticated account and cascade all owned records
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [confirmText]
+              properties:
+                confirmText:
+                  type: string
+                  enum: ['DELETE']
+      responses:
+        '204':
+          description: Account deleted and session cleared
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /music/home:
+    get:
+      tags: [Music]
+      summary: Get curated demo home sections or gated Spotify discovery
+      parameters:
+        - $ref: '#/components/parameters/SourceQuery'
+      responses:
+        '200':
+          description: Home catalog sections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/FeatureDisabled'
+
+  /music/search:
+    get:
+      tags: [Music]
+      summary: Search tracks, artists and albums in demo or gated Spotify mode
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/SearchType'
+        - $ref: '#/components/parameters/SourceQuery'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - $ref: '#/components/parameters/OffsetQuery'
+        - name: tracksOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: artistsOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: albumsOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Grouped search results containing only requested groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+
+  /music/tracks/{id}:
+    get:
+      tags: [Music]
+      summary: Get track detail by ID
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/SourceQuery'
+      responses:
+        '200':
+          description: Track DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/artists/{id}:
+    get:
+      tags: [Music]
+      summary: Get artist detail by ID
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/SourceQuery'
+      responses:
+        '200':
+          description: Artist DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/artists/{id}/albums:
+    get:
+      tags: [Music]
+      summary: Get paginated albums for an artist
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/SourceQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Album DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/albums/{id}:
+    get:
+      tags: [Music]
+      summary: Get album detail by ID
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/SourceQuery'
+      responses:
+        '200':
+          description: Album DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/albums/{id}/tracks:
+    get:
+      tags: [Music]
+      summary: Get paginated tracks for an album
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/SourceQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Track DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/top/{type}:
+    get:
+      tags: [Music]
+      summary: Get demo sample top items or connected Spotify personal top items
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/TopItemType'
+        - $ref: '#/components/parameters/SourceQuery'
+        - name: timeRange
+          in: query
+          schema:
+            $ref: '#/components/schemas/TopTimeRange'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated top items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopPageSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /playlists:
+    get:
+      tags: [Playlists]
+      summary: List playlists owned by authenticated user
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated playlist summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistSummaryPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Playlists]
+      summary: Create a new demo playlist (max 100 per user)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+      responses:
+        '201':
+          description: Playlist created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /playlists/{id}:
+    get:
+      tags: [Playlists]
+      summary: Get owner-scoped playlist detail with ordered tracks
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Playlists]
+      summary: Update playlist name or description with optimistic locking
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Updated playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Playlists]
+      summary: Delete owner-scoped playlist
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '204':
+          description: Playlist deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /playlists/{id}/tracks:
+    post:
+      tags: [Playlists]
+      summary: Add a demo track to playlist (max 200 tracks, no duplicates)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source, trackId, version]
+              properties:
+                source:
+                  type: string
+                  enum: [demo]
+                trackId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '201':
+          description: Track added and updated playlist returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /playlists/{id}/tracks/{itemId}:
+    delete:
+      tags: [Playlists]
+      summary: Remove a track item from playlist and compact positions
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '204':
+          description: Item removed and positions compacted
+          headers:
+            X-Playlist-Version:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /playlists/{id}/tracks/reorder:
+    patch:
+      tags: [Playlists]
+      summary: Reorder all playlist items atomically by exact itemId permutation
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds, version]
+              properties:
+                itemIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Reordered playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /library/liked:
+    get:
+      tags: [Library]
+      summary: List liked demo tracks ordered newest first
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated liked demo tracks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /library/liked/demo/{trackId}:
+    get:
+      tags: [Library]
+      summary: Check whether a demo track is liked by current user
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '200':
+          description: Like status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedStatusSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    put:
+      tags: [Library]
+      summary: Idempotently like a demo track
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '200':
+          description: Track liked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedMutationSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Library]
+      summary: Idempotently unlike a demo track
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '204':
+          description: Track unliked (or already absent)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /history:
+    get:
+      tags: [History]
+      summary: List simulated demo playback history newest first
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated playback history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [History]
+      summary: Record a qualifying simulated playback session (idempotent per playbackSessionId)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [demoTrackId, playbackSessionId, listenedMs]
+              properties:
+                demoTrackId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                playbackSessionId:
+                  type: string
+                  format: uuid
+                listenedMs:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Idempotent retry returned existing history entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryItemSuccessResponse'
+        '201':
+          description: History entry created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryItemSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [History]
+      summary: Clear all demo playback history for current user
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: History cleared
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /preferences:
+    get:
+      tags: [Preferences]
+      summary: Get user theme preference
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: User preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Preferences]
+      summary: Update user theme preference
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [theme]
+              properties:
+                theme:
+                  $ref: '#/components/schemas/ThemeMode'
+      responses:
+        '200':
+          description: Updated user preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: melofy_sid
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+
+  parameters:
+    ReturnToQuery:
+      name: returnTo
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+    SourceQuery:
+      name: source
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/MusicSource'
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    OffsetQuery:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    EntityIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    UuidPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TrackIdPath:
+      name: trackId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Validation failed
+              details:
+                - path: name
+                  message: String must contain at least 1 character(s)
+            requestId: req_val_01
+    Unauthorized:
+      description: Missing, expired or revoked session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: UNAUTHORIZED
+              message: Authentication required
+            requestId: req_unauth_01
+    CsrfInvalid:
+      description: Missing or invalid CSRF token or origin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: CSRF_INVALID
+              message: Invalid CSRF token
+            requestId: req_csrf_01
+    Forbidden:
+      description: Access forbidden (re-auth required or Spotify scope/allowlist)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: SPOTIFY_FORBIDDEN
+              message: Spotify access is unavailable or user is not allowlisted
+            requestId: req_forb_01
+    NotFound:
+      description: Resource not found or owned by another user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: Resource not found
+            requestId: req_notfound_01
+    Conflict:
+      description: Version conflict, duplicate track or identity conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VERSION_CONFLICT
+              message: Resource version conflict; please refresh and retry
+            requestId: req_conflict_01
+    UnprocessableEntity:
+      description: Domain constraint violated (limits, invalid demo track, threshold)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INVALID_DEMO_TRACK
+              message: Unknown demo track identifier
+            requestId: req_domain_01
+    RateLimited:
+      description: Rate limit or Spotify quota exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: RATE_LIMITED
+              message: Too many requests
+              retryAfter: 30
+            requestId: req_rate_01
+    UpstreamError:
+      description: Upstream OAuth or Spotify provider error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: UPSTREAM_ERROR
+              message: Upstream music provider failed
+            requestId: req_up_01
+    FeatureDisabled:
+      description: Optional provider feature flag disabled
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: FEATURE_DISABLED
+              message: This integration is disabled
+            requestId: req_flag_01
+    ServiceUnavailable:
+      description: Service or database unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Database readiness check failed
+            requestId: req_503_01
+
+  schemas:
+    MusicSource:
+      type: string
+      enum: [demo, spotify]
+      default: demo
+    AuthProvider:
+      type: string
+      enum: [GOOGLE, SPOTIFY]
+    ThemeMode:
+      type: string
+      enum: [LIGHT, DARK, SYSTEM]
+    SearchType:
+      type: string
+      enum: [all, track, artist, album]
+      default: all
+    TopItemType:
+      type: string
+      enum: [tracks, artists]
+    TopTimeRange:
+      type: string
+      enum: [short_term, medium_term, long_term]
+      default: medium_term
+
+    PaginationMeta:
+      type: object
+      required: [limit, offset, hasMore]
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+        offset:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+
+    ErrorDetail:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [success, error, requestId]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            retryAfter:
+              type: integer
+              minimum: 0
+        requestId:
+          type: string
+
+    HealthDto:
+      type: object
+      required: [status, readiness, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        readiness:
+          type: object
+          required: [catalog, database]
+          properties:
+            catalog:
+              type: string
+              enum: [ready]
+            database:
+              type: string
+              enum: [ready, unconfigured, unavailable]
+        timestamp:
+          type: string
+          format: date-time
+
+    AuthProvidersDto:
+      type: object
+      required: [googleEnabled, spotifyAuthEnabled, spotifyCatalogEnabled, devDemoAuthEnabled]
+      properties:
+        googleEnabled:
+          type: boolean
+        spotifyAuthEnabled:
+          type: boolean
+        spotifyCatalogEnabled:
+          type: boolean
+        devDemoAuthEnabled:
+          type: boolean
+
+    PreferencesDto:
+      type: object
+      required: [theme]
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeMode'
+        updatedAt:
+          type: string
+          format: date-time
+
+    AuthMeDto:
+      type: object
+      required:
+        - id
+        - displayName
+        - avatarUrl
+        - providers
+        - connected
+        - preferences
+        - csrfToken
+        - lastAuthenticatedAt
+        - reauthRequiredForDelete
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProvider'
+        connected:
+          type: object
+          required: [google, spotify]
+          properties:
+            google:
+              type: boolean
+            spotify:
+              type: boolean
+        preferences:
+          type: object
+          required: [theme]
+          properties:
+            theme:
+              $ref: '#/components/schemas/ThemeMode'
+        csrfToken:
+          type: string
+        lastAuthenticatedAt:
+          type: string
+          format: date-time
+        reauthRequiredForDelete:
+          type: boolean
+
+    TrackDto:
+      type: object
+      required: [id, source, title, artistIds, artistNames, albumId, albumTitle, durationMs]
+      properties:
+        id:
+          type: string
+        source:
+          $ref: '#/components/schemas/MusicSource'
+        title:
+          type: string
+        artistIds:
+          type: array
+          items:
+            type: string
+        artistNames:
+          type: array
+          items:
+            type: string
+        albumId:
+          type: string
+        albumTitle:
+          type: string
+        durationMs:
+          type: integer
+          minimum: 1
+        coverUrl:
+          type: string
+          nullable: true
+        externalUrl:
+          type: string
+          nullable: true
+
+    AlbumDto:
+      type: object
+      required: [id, source, title, artistIds, artistNames]
+      properties:
+        id:
+          type: string
+        source:
+          $ref: '#/components/schemas/MusicSource'
+        title:
+          type: string
+        artistIds:
+          type: array
+          items:
+            type: string
+        artistNames:
+          type: array
+          items:
+            type: string
+        coverUrl:
+          type: string
+          nullable: true
+        releaseDate:
+          type: string
+          nullable: true
+        totalTracks:
+          type: integer
+          nullable: true
+        externalUrl:
+          type: string
+          nullable: true
+
+    ArtistDto:
+      type: object
+      required: [id, source, name]
+      properties:
+        id:
+          type: string
+        source:
+          $ref: '#/components/schemas/MusicSource'
+        name:
+          type: string
+        coverUrl:
+          type: string
+          nullable: true
+        externalUrl:
+          type: string
+          nullable: true
+
+    HomeHeroDto:
+      type: object
+      required: [eyebrow, title, subtitle, ctaLabel, ctaHref, featuredAlbumId]
+      properties:
+        eyebrow:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+        ctaLabel:
+          type: string
+        ctaHref:
+          type: string
+        featuredAlbumId:
+          type: string
+
+    HomeResponseDto:
+      type: object
+      required: [source, hero, sections, attribution]
+      properties:
+        source:
+          $ref: '#/components/schemas/MusicSource'
+        hero:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeHeroDto'
+        sections:
+          type: object
+          required: [discoverAlbums, freshPicks, featuredArtists]
+          properties:
+            discoverAlbums:
+              type: array
+              items:
+                $ref: '#/components/schemas/AlbumDto'
+            freshPicks:
+              type: array
+              items:
+                $ref: '#/components/schemas/TrackDto'
+            featuredArtists:
+              type: array
+              items:
+                $ref: '#/components/schemas/ArtistDto'
+        attribution:
+          type: object
+          nullable: true
+          properties:
+            provider:
+              type: string
+              enum: [spotify]
+            notice:
+              type: string
+
+    SearchTrackGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchArtistGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtistDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchAlbumGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchResponseDto:
+      type: object
+      required: [source, query, type]
+      properties:
+        source:
+          $ref: '#/components/schemas/MusicSource'
+        query:
+          type: string
+        type:
+          $ref: '#/components/schemas/SearchType'
+        tracks:
+          $ref: '#/components/schemas/SearchTrackGroup'
+        artists:
+          $ref: '#/components/schemas/SearchArtistGroup'
+        albums:
+          $ref: '#/components/schemas/SearchAlbumGroup'
+
+    TopItemDto:
+      type: object
+      required: [rank, timeRange, isSample]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+        timeRange:
+          $ref: '#/components/schemas/TopTimeRange'
+        isSample:
+          type: boolean
+        track:
+          $ref: '#/components/schemas/TrackDto'
+        artist:
+          $ref: '#/components/schemas/ArtistDto'
+
+    PlaylistSummaryDto:
+      type: object
+      required: [id, name, description, trackCount, coverUrl, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        trackCount:
+          type: integer
+          minimum: 0
+        coverUrl:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PlaylistTrackItemDto:
+      type: object
+      required: [itemId, position, addedAt, track]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        addedAt:
+          type: string
+          format: date-time
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    PlaylistDetailDto:
+      type: object
+      required: [id, name, description, version, createdAt, updatedAt, tracks]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaylistTrackItemDto'
+
+    LikedTrackEntryDto:
+      type: object
+      required: [id, likedAt, track]
+      properties:
+        id:
+          type: string
+          format: uuid
+        likedAt:
+          type: string
+          format: date-time
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    DemoHistoryItemDto:
+      type: object
+      required: [id, demoTrackId, playbackSessionId, playedAt, listenedMs, track]
+      properties:
+        id:
+          type: string
+          format: uuid
+        demoTrackId:
+          type: string
+        playbackSessionId:
+          type: string
+          format: uuid
+        playedAt:
+          type: string
+          format: date-time
+        listenedMs:
+          type: integer
+          minimum: 0
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    HealthSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/HealthDto'
+
+    AuthProvidersSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AuthProvidersDto'
+
+    AuthMeSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AuthMeDto'
+
+    AuthorizationUrlSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [authorizationUrl]
+          properties:
+            authorizationUrl:
+              type: string
+              format: uri
+
+    HomeSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/HomeResponseDto'
+
+    SearchSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/SearchResponseDto'
+
+    TrackSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/TrackDto'
+
+    ArtistSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/ArtistDto'
+
+    AlbumSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AlbumDto'
+
+    TrackPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AlbumPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    TopPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopItemDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PlaylistSummaryPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaylistSummaryDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PlaylistDetailSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PlaylistDetailDto'
+
+    LikedPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LikedTrackEntryDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    LikedStatusSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [liked]
+          properties:
+            liked:
+              type: boolean
+
+    LikedMutationSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [liked, trackId, likedAt]
+          properties:
+            liked:
+              type: boolean
+            trackId:
+              type: string
+            likedAt:
+              type: string
+              format: date-time
+
+    HistoryPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DemoHistoryItemDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    HistoryItemSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/DemoHistoryItemDto'
+
+    PreferencesSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PreferencesDto'

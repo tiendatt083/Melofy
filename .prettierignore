@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build/
+coverage/
+ex/
+package-lock.json
+playwright-report/
+test-results/

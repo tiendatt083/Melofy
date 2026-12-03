@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Melofy abstract cover 08">
+  <defs>
+    <linearGradient id="bg-08" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16283B"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="24" fill="url(#bg-08)"/>
+  <ellipse cx="220" cy="145" rx="70" ry="55" transform="rotate(-18 220 145)" fill="none" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.5"/>
+  <ellipse cx="220" cy="145" rx="96" ry="75" transform="rotate(-11 220 145)" fill="none" stroke="#60A5FA" stroke-opacity="0.39" stroke-width="1.5"/>
+  <ellipse cx="220" cy="145" rx="122" ry="95" transform="rotate(-4 220 145)" fill="none" stroke="#60A5FA" stroke-opacity="0.33" stroke-width="1.5"/>
+  <ellipse cx="220" cy="145" rx="148" ry="115" transform="rotate(3 220 145)" fill="none" stroke="#60A5FA" stroke-opacity="0.27" stroke-width="1.5"/>
+  <ellipse cx="220" cy="145" rx="174" ry="136" transform="rotate(10 220 145)" fill="none" stroke="#60A5FA" stroke-opacity="0.21" stroke-width="1.5"/>
+  <circle cx="236" cy="148" r="64" fill="#BFDBFE" fill-opacity="0.92"/>
+  <path d="M0 320 L118 228 L224 294 L322 214 L400 284 L400 400 L0 400 Z" fill="#1E40AF" fill-opacity="0.88"/>
+  <path d="M0 348 L96 276 L192 332 L296 266 L400 330 L400 400 L0 400 Z" fill="#172554" fill-opacity="0.95"/>
+  <text x="28" y="370" fill="#F4F3FA" fill-opacity="0.82" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="3">MELOFY / 08</text>
+</svg>
