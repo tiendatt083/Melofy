@@ -1,5 +1,5 @@
-import { Disc3 } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
+import { MobileMiniPlayer } from '../features/player/index.js';
 import { Badge } from '../shared/components/Badge.js';
 import { Modal } from '../shared/components/Modal.js';
 import {
@@ -60,28 +60,7 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
 export function MobileBottomChrome() {
   return (
     <div className="shrink-0 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div
-        data-testid="mini-player-slot"
-        className="flex items-center justify-between gap-2 border-b border-[var(--melofy-border)] px-3 py-2"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]">
-            <Disc3 className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[var(--melofy-text)]">
-              Demo player idle
-            </p>
-            <p className="truncate text-[11px] text-[var(--melofy-muted)]">Simulation · No audio</p>
-          </div>
-        </div>
-        <Link
-          to="/queue"
-          className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-[var(--melofy-border)] px-3 text-xs font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
-        >
-          Queue
-        </Link>
-      </div>
+      <MobileMiniPlayer />
 
       <nav aria-label="Mobile bottom navigation" className="grid grid-cols-5">
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {

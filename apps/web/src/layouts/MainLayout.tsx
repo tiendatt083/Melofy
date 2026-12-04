@@ -1,50 +1,11 @@
-import { Disc3, ListMusic, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Outlet } from 'react-router-dom';
-import { Badge } from '../shared/components/Badge.js';
+import { Outlet } from 'react-router-dom';
+import { NowPlayingPanel, PlayerBar } from '../features/player/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
 import { MobileBottomChrome, MobileNavDrawer } from './MobileLayout.js';
 import { Sidebar } from './Sidebar.js';
 import { Topbar } from './Topbar.js';
-
-function NowPlayingSlotContent() {
-  return (
-    <div className="flex h-full flex-col justify-between p-5">
-      <div>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[var(--melofy-text)]">Now Playing</h2>
-          <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
-        </div>
-
-        <div className="mt-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] p-4 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]">
-            <Disc3 className="h-7 w-7" aria-hidden="true" />
-          </div>
-          <p className="mt-3 text-sm font-semibold text-[var(--melofy-text)]">
-            No demo track selected
-          </p>
-          <p className="mt-1 text-xs text-[var(--melofy-muted)]">
-            Silent playback simulation controls mount here in A13.
-          </p>
-        </div>
-      </div>
-
-      <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] p-4">
-        <p className="text-xs font-medium text-[var(--melofy-text)]">Play queue</p>
-        <p className="mt-1 text-xs text-[var(--melofy-muted)]">
-          Your demo queue stays with you as you browse.
-        </p>
-        <Link
-          to="/queue"
-          className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 text-xs font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
-        >
-          <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Open queue</span>
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 export interface MainLayoutProps {
   children?: ReactNode;
@@ -106,41 +67,11 @@ export function MainLayout({ children }: MainLayoutProps) {
           data-testid="now-playing-panel"
           className="hidden w-[300px] shrink-0 border-l border-[var(--melofy-border)] bg-[var(--melofy-surface)] xl:flex xl:flex-col"
         >
-          <NowPlayingSlotContent />
+          <NowPlayingPanel />
         </aside>
       </div>
 
-      {/* Desktop / Tablet fixed-height 88px PlayerBar placeholder slot */}
-      <footer
-        aria-label="Player bar"
-        data-testid="player-bar-slot"
-        className="hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-6 md:flex"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]">
-            <Disc3 className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
-              Melofy Simulation Player
-            </p>
-            <p className="truncate text-xs text-[var(--melofy-muted)]">
-              Demo simulation — no audio
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
-          <Link
-            to="/queue"
-            className="inline-flex min-h-10 items-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] px-3 text-xs font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
-          >
-            <ListMusic className="h-4 w-4" aria-hidden="true" />
-            <span>View queue</span>
-          </Link>
-        </div>
-      </footer>
+      <PlayerBar />
 
       <MobileBottomChrome />
       <MobileNavDrawer open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
@@ -171,7 +102,7 @@ export function MainLayout({ children }: MainLayoutProps) {
               />
             </div>
             <div className="flex-1 overflow-y-auto">
-              <NowPlayingSlotContent />
+              <NowPlayingPanel onNavigate={() => setTabletDrawerOpen(false)} />
             </div>
           </div>
         </div>

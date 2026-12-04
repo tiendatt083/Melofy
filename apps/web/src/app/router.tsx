@@ -1,6 +1,10 @@
 import { DEMO_ALBUMS, DEMO_TRACKS, sanitizeReturnTo } from '@melofy/shared';
 import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
+import { AlbumPage } from '../features/album/index.js';
+import { ArtistPage } from '../features/artist/index.js';
 import { HomePage } from '../features/home/index.js';
+import { useDiscoveryPlayback } from '../features/player/index.js';
+import { QueuePage } from '../features/queue/index.js';
 import { SearchPage } from '../features/search/index.js';
 import { ThemeSegmentedControl } from '../features/settings/index.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
@@ -94,45 +98,35 @@ function NotFoundPage() {
   );
 }
 
+function ConnectedHomePage() {
+  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
+  return <HomePage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+}
+
+function ConnectedSearchPage() {
+  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
+  return <SearchPage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+}
+
+function ConnectedArtistPage() {
+  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
+  return <ArtistPage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+}
+
+function ConnectedAlbumPage() {
+  const { playDemoTrack, playAlbumTracks } = useDiscoveryPlayback();
+  return <AlbumPage onPlayTrack={playDemoTrack} onPlayAlbum={playAlbumTracks} />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/search" element={<SearchPage />} />
-        <Route
-          path="/artist/:id"
-          element={
-            <ShellRouteView
-              eyebrow="Demo Artist"
-              title="Artist Detail"
-              description="Artist discography and tracks route placeholder (implemented in A08)."
-              routePath="/artist/:id"
-            />
-          }
-        />
-        <Route
-          path="/album/:id"
-          element={
-            <ShellRouteView
-              eyebrow="Demo Album"
-              title="Album Detail"
-              description="Album tracklist and demo play route placeholder (implemented in A09)."
-              routePath="/album/:id"
-            />
-          }
-        />
-        <Route
-          path="/queue"
-          element={
-            <ShellRouteView
-              eyebrow="Demo Player"
-              title="Play Queue"
-              description="Simulation queue route placeholder (implemented in A12)."
-              routePath="/queue"
-            />
-          }
-        />
+        <Route path="/" element={<ConnectedHomePage />} />
+        <Route path="/search" element={<ConnectedSearchPage />} />
+        <Route path="/artist/:id" element={<ConnectedArtistPage />} />
+        <Route path="/album/:id" element={<ConnectedAlbumPage />} />
+        <Route path="/queue" element={<QueuePage />} />
 
         <Route element={<AuthGuard />}>
           <Route

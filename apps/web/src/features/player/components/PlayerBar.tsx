@@ -1,0 +1,227 @@
+import {
+  Disc3,
+  ListMusic,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Badge, IconButton } from '../../../shared/components/index.js';
+import { DEFAULT_PLAYER_VOLUME } from '../types/player.types.js';
+import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
+import { PlayerProgressBar } from './PlayerProgressBar.js';
+
+const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
+
+/**
+ * Fixed 88px Desktop & Tablet simulation PlayerBar.
+ * Controls transport, seekbar, shuffle, repeat, simulated volume, and queue link with zero audio.
+ */
+export function PlayerBar() {
+  const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
+  const actions = usePlayerActions();
+  const lastNonZeroVolumeRef = useRef<number>(DEFAULT_PLAYER_VOLUME);
+
+  if (volume > 0) {
+    lastNonZeroVolumeRef.current = volume;
+  }
+
+  const hasTrack = Boolean(activeTrack);
+  const canShuffle = queue.length > 1;
+  const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat;
+  const artistsLabel =
+    activeTrack && activeTrack.artistNames.length > 0
+      ? activeTrack.artistNames.join(', ')
+      : 'Demo Artist';
+
+  const handleToggleMute = () => {
+    if (volume > 0) {
+      actions.setVolume(0);
+    } else {
+      actions.setVolume(lastNonZeroVolumeRef.current || DEFAULT_PLAYER_VOLUME);
+    }
+  };
+
+  return (
+    <footer
+      aria-label="Player bar"
+      data-testid="player-bar-slot"
+      className="hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 lg:px-6 md:flex"
+    >
+      {/* Left: Active track summary + simulation label */}
+      <div className="flex min-w-0 flex-1 items-center gap-3 md:max-w-[230px] lg:max-w-[290px]">
+        {activeTrack ? (
+          <>
+            <Link
+              to={`/album/${encodeURIComponent(activeTrack.albumId)}?source=${activeTrack.source}`}
+              aria-label={`View album ${activeTrack.albumTitle}`}
+              className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]"
+            >
+              <img
+                src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
+                alt={`${activeTrack.title} cover`}
+                onError={(event) => {
+                  if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
+                    event.currentTarget.src = PLACEHOLDER_COVER;
+                  }
+                }}
+                className="h-11 w-11 object-cover"
+              />
+            </Link>
+            <div className="min-w-0">
+              <Link
+                to={`/album/${encodeURIComponent(activeTrack.albumId)}?source=${activeTrack.source}`}
+                className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
+              >
+                {activeTrack.title}
+              </Link>
+              <p className="truncate text-xs text-[var(--melofy-muted)]">
+                {artistsLabel} · Demo · No audio
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]">
+              <Disc3 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
+                Melofy Simulation Player
+              </p>
+              <p className="truncate text-xs text-[var(--melofy-muted)]">
+                Demo simulation — no audio
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Center: Transport controls + isolated seekbar */}
+      <div className="flex min-w-0 flex-1 max-w-lg flex-col items-center gap-1">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <IconButton
+            label={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
+            aria-pressed={shuffleEnabled}
+            size="sm"
+            disabled={!canShuffle}
+            onClick={() => actions.toggleShuffle()}
+            icon={
+              <Shuffle
+                className={
+                  shuffleEnabled
+                    ? 'h-4 w-4 text-[var(--melofy-accent)]'
+                    : 'h-4 w-4 text-[var(--melofy-muted)]'
+                }
+                aria-hidden="true"
+              />
+            }
+          />
+
+          <IconButton
+            label="Previous track"
+            size="sm"
+            disabled={!hasTrack}
+            onClick={() => actions.previous()}
+            icon={<SkipBack className="h-4 w-4" aria-hidden="true" />}
+          />
+
+          <IconButton
+            label={isPlaying ? 'Pause' : 'Play'}
+            variant="primary"
+            size="md"
+            disabled={!hasTrack}
+            onClick={() => actions.togglePlay()}
+            icon={
+              isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
+              ) : (
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+              )
+            }
+          />
+
+          <IconButton
+            label="Next track"
+            size="sm"
+            disabled={!hasTrack}
+            onClick={() => actions.next(true)}
+            icon={<SkipForward className="h-4 w-4" aria-hidden="true" />}
+          />
+
+          <IconButton
+            label={`Repeat mode: ${repeatMode}`}
+            aria-pressed={repeatMode !== 'off'}
+            size="sm"
+            disabled={!hasTrack}
+            onClick={() => actions.cycleRepeat()}
+            icon={
+              <RepeatIcon
+                className={
+                  repeatMode !== 'off'
+                    ? 'h-4 w-4 text-[var(--melofy-accent)]'
+                    : 'h-4 w-4 text-[var(--melofy-muted)]'
+                }
+                aria-hidden="true"
+              />
+            }
+          />
+        </div>
+
+        <PlayerProgressBar disabled={!hasTrack} compact />
+      </div>
+
+      {/* Right: Simulation badge + queue link + simulated volume slider */}
+      <div className="flex shrink-0 items-center gap-2 lg:gap-3">
+        <div className="hidden xl:block">
+          <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
+        </div>
+
+        <Link
+          to="/queue"
+          aria-label="View queue"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] px-2.5 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
+        >
+          <ListMusic className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden lg:inline">Queue</span>
+        </Link>
+
+        <div className="flex items-center gap-1.5">
+          <IconButton
+            label={volume === 0 ? 'Unmute simulated volume' : 'Mute simulated volume'}
+            size="sm"
+            onClick={handleToggleMute}
+            icon={
+              volume === 0 ? (
+                <VolumeX className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />
+              )
+            }
+          />
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            aria-label="Simulated volume"
+            aria-valuetext={`${Math.round(volume * 100)}% simulated volume`}
+            onChange={(event) => actions.setVolume(Number(event.target.value))}
+            style={{
+              background: `linear-gradient(to right, var(--melofy-primary) ${Math.round(volume * 100)}%, var(--melofy-border) ${Math.round(volume * 100)}%)`,
+            }}
+            className="h-1.5 w-16 cursor-pointer appearance-none rounded-full accent-[var(--melofy-primary)] lg:w-24"
+          />
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -44,7 +44,7 @@ describe('A01 frontend scaffold', () => {
     expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
 
     renderAtRoute('/queue');
-    expect(screen.getByRole('heading', { name: 'Play Queue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Play queue' })).toBeInTheDocument();
   });
 
   it('renders 404 page on unknown routes and navigates back home', async () => {
