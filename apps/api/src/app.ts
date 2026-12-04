@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppConfig } from './config/env.js';
 import type { Database } from './db/prisma.js';
+import { createAuthRouter } from './features/auth/auth.routes.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { consoleLogger, type Logger } from './lib/logger.js';
@@ -23,6 +24,7 @@ export interface AppDependencies {
 export function createApp({
   config,
   logger = consoleLogger,
+  db = null,
   databaseProbe = null,
 }: AppDependencies): Express {
   const app = express();
@@ -33,6 +35,7 @@ export function createApp({
   app.use(express.json({ limit: config.JSON_BODY_LIMIT }));
 
   app.use(API_PREFIX, createHealthRouter(databaseProbe));
+  app.use(`${API_PREFIX}/auth`, createAuthRouter(config, db));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));

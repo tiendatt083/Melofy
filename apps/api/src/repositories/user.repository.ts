@@ -1,4 +1,4 @@
-import type { ThemeMode } from '@melofy/shared';
+import type { AuthProvider, ThemeMode } from '@melofy/shared';
 import { isUniqueViolation } from '../db/errors.js';
 import type { Database, DbClient } from '../db/prisma.js';
 
@@ -49,4 +49,13 @@ export async function ensureUser(
   const created = await findUserById(db, user.id);
   if (!created) throw new Error('User disappeared right after creation');
   return created;
+}
+
+export async function findUserProviders(db: DbClient, userId: string): Promise<AuthProvider[]> {
+  const accounts = await db.oAuthAccount.findMany({
+    where: { userId },
+    select: { provider: true },
+    orderBy: { provider: 'asc' },
+  });
+  return accounts.map((account) => account.provider);
 }
