@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppConfig } from './config/env.js';
+import type { Database } from './db/prisma.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { consoleLogger, type Logger } from './lib/logger.js';
@@ -13,6 +14,8 @@ export const API_PREFIX = '/api/v1';
 export interface AppDependencies {
   config: AppConfig;
   logger?: Logger;
+  /** Null when DATABASE_URL is unset: catalog-only demo mode, DB-backed routes answer 503. */
+  db?: Database | null;
   databaseProbe?: DatabaseProbe | null;
 }
 

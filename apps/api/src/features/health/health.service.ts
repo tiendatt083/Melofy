@@ -7,7 +7,6 @@ async function isDatabaseReady(probe: DatabaseProbe): Promise<boolean> {
   try {
     return await probe();
   } catch {
-    // ponytail: no probe timeout yet; B03 adds one when the Prisma client exists.
     return false;
   }
 }

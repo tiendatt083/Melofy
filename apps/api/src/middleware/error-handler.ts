@@ -1,6 +1,7 @@
 import type { ApiError } from '@melofy/shared';
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { mapDatabaseError } from '../db/errors.js';
 import { AppError } from '../lib/app-error.js';
 import type { Logger } from '../lib/logger.js';
 
@@ -26,6 +27,8 @@ function isBodyParserError(error: unknown): error is BodyParserError {
 
 function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
+  const databaseError = mapDatabaseError(error);
+  if (databaseError) return databaseError;
   if (error instanceof ZodError) {
     const details = error.issues.map((issue) => ({
       path: issue.path.join('.'),
@@ -57,6 +60,7 @@ export function createErrorHandler({ logger, logStack }: ErrorHandlerOptions): E
     const appError = toAppError(error);
     const requestId = res.locals.requestId;
 
+    // 5xx and DB outages are operational signals; expected 4xx are not logged.
     if (appError.status >= 500) {
       // Query strings and bodies are never logged: they may carry OAuth codes or tokens.
       logger.error('request.failed', {

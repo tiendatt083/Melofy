@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { type AppConfig, loadConfig } from './config/env.js';
+import { createDatabaseProbe, createPrismaClient } from './db/prisma.js';
 import { consoleLogger } from './lib/logger.js';
 
 let config: AppConfig;
@@ -13,7 +14,10 @@ try {
   process.exit(1);
 }
 
-const server = createApp({ config }).listen(config.PORT, config.HOST, (error) => {
+const db = config.DATABASE_URL ? createPrismaClient(config.DATABASE_URL) : null;
+const app = createApp({ config, db, databaseProbe: db ? createDatabaseProbe(db) : null });
+
+const server = app.listen(config.PORT, config.HOST, (error) => {
   if (error) {
     consoleLogger.error('server.listen_failed', { errorName: error.name, port: config.PORT });
     process.exit(1);
@@ -26,7 +30,9 @@ const server = createApp({ config }).listen(config.PORT, config.HOST, (error) =>
 
 function shutdown(signal: NodeJS.Signals): void {
   consoleLogger.info('server.shutdown', { signal });
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void (db ? db.$disconnect() : Promise.resolve()).finally(() => process.exit(0));
+  });
 }
 
 process.once('SIGTERM', shutdown);
