@@ -1,0 +1,186 @@
+// Melofy data model v1.0.0 — source of truth: docs/database-design.md
+// CHECK constraints are not expressible in Prisma; they live in the SQL migrations.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  runtime             = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuthProvider {
+  GOOGLE
+  SPOTIFY
+
+  @@map("auth_provider")
+}
+
+enum OAuthIntent {
+  LOGIN
+  LINK
+
+  @@map("oauth_intent")
+}
+
+enum ThemeMode {
+  LIGHT
+  DARK
+  SYSTEM
+
+  @@map("theme_mode")
+}
+
+enum CatalogSource {
+  DEMO
+
+  @@map("catalog_source")
+}
+
+model User {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(100)
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  oauthAccounts     OAuthAccount[]
+  sessions          Session[]
+  oauthTransactions OAuthTransaction[]
+  preferences       UserPreferences?
+  playlists         Playlist[]
+  likedSongs        LikedSong[]
+  demoHistory       DemoHistory[]
+
+  @@map("users")
+}
+
+model OAuthAccount {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String       @map("user_id") @db.Uuid
+  provider              AuthProvider
+  providerUserId        String       @map("provider_user_id") @db.VarChar(255)
+  accessTokenEncrypted  String?      @map("access_token_encrypted")
+  refreshTokenEncrypted String?      @map("refresh_token_encrypted")
+  expiresAt             DateTime?    @map("expires_at") @db.Timestamptz(3)
+  scopes                String?
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+  @@index([userId], map: "idx_oauth_accounts_user_id")
+  @@map("oauth_accounts")
+}
+
+model Session {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  tokenHash           String    @unique @map("token_hash") @db.Char(64)
+  lastAuthenticatedAt DateTime  @default(now()) @map("last_authenticated_at") @db.Timestamptz(3)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_sessions_user_id")
+  @@index([expiresAt], map: "idx_sessions_expires_at")
+  @@map("sessions")
+}
+
+model OAuthTransaction {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stateHash             String       @unique @map("state_hash") @db.Char(64)
+  provider              AuthProvider
+  intent                OAuthIntent
+  userId                String?      @map("user_id") @db.Uuid
+  codeVerifierEncrypted String       @map("code_verifier_encrypted")
+  nonce                 String?      @db.VarChar(128)
+  returnTo              String       @default("/") @map("return_to") @db.VarChar(256)
+  browserBindingHash    String       @map("browser_binding_hash") @db.Char(64)
+  expiresAt             DateTime     @map("expires_at") @db.Timestamptz(3)
+  consumedAt            DateTime?    @map("consumed_at") @db.Timestamptz(3)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt], map: "idx_oauth_transactions_expires_at")
+  @@map("oauth_transactions")
+}
+
+model UserPreferences {
+  userId    String    @id @map("user_id") @db.Uuid
+  theme     ThemeMode @default(SYSTEM)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model Playlist {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks PlaylistTrack[]
+
+  @@index([userId, updatedAt(sort: Desc)], map: "idx_playlists_user_updated")
+  @@map("playlists")
+}
+
+model PlaylistTrack {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  playlistId String        @map("playlist_id") @db.Uuid
+  source     CatalogSource @default(DEMO)
+  trackRef   String        @map("track_ref") @db.VarChar(64)
+  position   Int
+  addedAt    DateTime      @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, trackRef])
+  @@unique([playlistId, position])
+  @@map("playlist_tracks")
+}
+
+model LikedSong {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  source    CatalogSource @default(DEMO)
+  trackRef  String        @map("track_ref") @db.VarChar(64)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackRef])
+  @@index([userId, createdAt(sort: Desc)], map: "idx_liked_songs_user_created")
+  @@map("liked_songs")
+}
+
+model DemoHistory {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  demoTrackId       String   @map("demo_track_id") @db.VarChar(64)
+  playbackSessionId String   @map("playback_session_id") @db.Uuid
+  playedAt          DateTime @default(now()) @map("played_at") @db.Timestamptz(3)
+  listenedMs        Int      @map("listened_ms")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, playbackSessionId])
+  @@index([userId, playedAt(sort: Desc)], map: "idx_demo_history_user_played")
+  @@map("demo_history")
+}

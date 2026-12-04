@@ -19,6 +19,7 @@ export type TopTimeRange = (typeof TOP_TIME_RANGES)[number];
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'MALFORMED_JSON',
+  'PAYLOAD_TOO_LARGE',
   'INVALID_REORDER_PERMUTATION',
   'UNAUTHORIZED',
   'SESSION_EXPIRED',
@@ -47,5 +48,6 @@ export const ERROR_CODES = [
   'SPOTIFY_QUOTA_EXCEEDED',
   'UPSTREAM_ERROR',
   'SERVICE_UNAVAILABLE',
+  'INTERNAL_ERROR',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

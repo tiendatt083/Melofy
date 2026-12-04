@@ -1,0 +1,25 @@
+# Disposable local PostgreSQL for Melofy (DEC-003). Not for production.
+# Start: npm run db:up -w @melofy/api   Stop: npm run db:down -w @melofy/api
+name: melofy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: melofy
+      # Local-only throwaway credential; the port is bound to 127.0.0.1.
+      POSTGRES_PASSWORD: melofy_local_only
+      POSTGRES_DB: melofy_dev
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - melofy-pg:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U melofy -d melofy_dev']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  melofy-pg:

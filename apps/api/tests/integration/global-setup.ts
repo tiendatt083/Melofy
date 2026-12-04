@@ -1,0 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import type { TestProject } from 'vitest/node';
+import { assertSafeTestDatabaseUrl } from './db-guard.js';
+
+/** Applies committed migrations to the disposable test database once per run. */
+export default function setup(project: TestProject): void {
+  const databaseUrl = assertSafeTestDatabaseUrl(project.config.env.DATABASE_URL);
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: 'pipe',
+  });
+}
