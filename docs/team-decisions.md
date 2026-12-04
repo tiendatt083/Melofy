@@ -42,3 +42,21 @@
 - **Required Tests:**
 - **Approval:** A [ ] / B [ ]
 ```
+
+---
+
+## 3. Change Requests
+
+### CR-001 — Error codes for oversized body and unexpected server errors
+
+- **Proposed by:** B
+- **Date:** 2026-12-04
+- **Reason:** `B01` requires a JSON body-size limit and a centralized error middleware, but the frozen `ERROR_CODES` (`v1.0.0`) has no code for `413` (body too large) or `500` (unexpected failure). Reusing `VALIDATION_ERROR` / `SERVICE_UNAVAILABLE` would misrepresent the failure.
+- **Breaking Change:** No (additive). `ErrorResponse.error.code` is already `string` in `docs/openapi.yaml`; existing codes unchanged.
+- **Affected Endpoints / DTOs:** all endpoints (error envelope); `ERROR_CODES` / `ErrorCode` in `packages/shared/src/types/enums.ts`; `docs/openapi.yaml` (`components.responses.PayloadTooLarge`, `components.responses.InternalError`); `docs/api-specification.md` §1.2 matrix.
+- **Example Request / Response:**
+  - `POST /api/v1/<any>` with body > limit → `413 { "success": false, "error": { "code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large" }, "requestId": "req_..." }`
+  - Unhandled exception → `500 { "success": false, "error": { "code": "INTERNAL_ERROR", "message": "An unexpected error occurred" }, "requestId": "req_..." }` (no stack trace, no secrets)
+- **UI / API / DB Impact & Migration:** API emits the new codes from `B01` onward. UI may treat unknown codes generically (existing `ApiError.code` already accepts arbitrary strings), so no forced frontend change. No DB impact.
+- **Required Tests:** `apps/api` integration tests for `413 PAYLOAD_TOO_LARGE` and `500 INTERNAL_ERROR` envelopes (added in `B01`).
+- **Approval:** A [ ] (pending PR review) / B [x] (2026-12-04)

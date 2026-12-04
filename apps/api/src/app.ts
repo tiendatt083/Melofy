@@ -1,0 +1,37 @@
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import type { AppConfig } from './config/env.js';
+import type { DatabaseProbe } from './features/health/health.service.js';
+import { createHealthRouter } from './features/health/health.routes.js';
+import { consoleLogger, type Logger } from './lib/logger.js';
+import { createErrorHandler } from './middleware/error-handler.js';
+import { notFoundHandler } from './middleware/not-found.js';
+import { requestId } from './middleware/request-id.js';
+
+export const API_PREFIX = '/api/v1';
+
+export interface AppDependencies {
+  config: AppConfig;
+  logger?: Logger;
+  databaseProbe?: DatabaseProbe | null;
+}
+
+/** Builds the Express app without listening, so tests and serverless hosts can reuse it. */
+export function createApp({
+  config,
+  logger = consoleLogger,
+  databaseProbe = null,
+}: AppDependencies): Express {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use(requestId);
+  app.use(helmet());
+  app.use(express.json({ limit: config.JSON_BODY_LIMIT }));
+
+  app.use(API_PREFIX, createHealthRouter(databaseProbe));
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));
+  return app;
+}
