@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Melofy — Your music. Your mood. Personal music discovery and collection workspace."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Melofy — Your music. Your mood.</title>
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('melofy_theme') || 'SYSTEM';
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved =
+            stored === 'LIGHT'
+              ? 'light'
+              : stored === 'DARK'
+                ? 'dark'
+                : prefersDark
+                  ? 'dark'
+                  : 'light';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', resolved);
+          root.classList.toggle('dark', resolved === 'dark');
+        } catch (_err) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
