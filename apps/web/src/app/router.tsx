@@ -1,5 +1,7 @@
 import { DEMO_ALBUMS, DEMO_TRACKS, sanitizeReturnTo } from '@melofy/shared';
 import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
+import { HomePage } from '../features/home/index.js';
+import { SearchPage } from '../features/search/index.js';
 import { ThemeSegmentedControl } from '../features/settings/index.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
 import { Badge, SectionHeader } from '../shared/components/index.js';
@@ -46,23 +48,6 @@ function ShellRouteView({
         </div>
       </dl>
     </div>
-  );
-}
-
-function SearchShellView() {
-  const [params] = useSearchParams();
-  const query = params.get('q') ?? '';
-  const description = query
-    ? `Search placeholder for query "${query}" (debounced discovery implemented in A07).`
-    : 'Debounced demo/gated search route placeholder (implemented in A07).';
-
-  return (
-    <ShellRouteView
-      eyebrow="Discover"
-      title="Search"
-      description={description}
-      routePath="/search"
-    />
   );
 }
 
@@ -113,18 +98,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route
-          path="/"
-          element={
-            <ShellRouteView
-              eyebrow="Find your frequency"
-              title="Music for every mood."
-              description="App shell and responsive navigation ready. Feature pages follow in A04–A22."
-              routePath="/"
-            />
-          }
-        />
-        <Route path="/search" element={<SearchShellView />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/search" element={<SearchPage />} />
         <Route
           path="/artist/:id"
           element={

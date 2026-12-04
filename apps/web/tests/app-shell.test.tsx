@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
+import { setMockApiEnabled } from '../src/shared/config/env.js';
 import type { AuthSessionContextValue } from '../src/shared/navigation/AuthGuard.js';
 
 function renderRouter(initialEntry: string, authState?: AuthSessionContextValue) {
@@ -17,6 +18,14 @@ function renderRouter(initialEntry: string, authState?: AuthSessionContextValue)
 }
 
 describe('A03 App shell, navigation & auth guard', () => {
+  beforeEach(() => {
+    setMockApiEnabled(true);
+  });
+
+  afterEach(() => {
+    setMockApiEnabled(null);
+  });
+
   it('renders shell landmarks and marks active navigation link with aria-current', () => {
     renderRouter('/search');
 
@@ -40,11 +49,11 @@ describe('A03 App shell, navigation & auth guard', () => {
     await user.type(quickSearch, '  midnight  {Enter}');
 
     expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.getByText(/midnight/)).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search catalog query' })).toHaveValue('midnight');
 
     await user.clear(quickSearch);
     await user.type(quickSearch, '   {Enter}');
-    expect(screen.getByText(/Debounced demo\/gated search route placeholder/)).toBeInTheDocument();
+    expect(screen.getByText('Discover demo music')).toBeInTheDocument();
   });
 
   it('opens and closes Tablet Now Playing drawer with Escape and restores focus', async () => {

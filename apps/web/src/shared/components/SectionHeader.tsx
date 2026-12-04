@@ -3,6 +3,7 @@ import { cn } from '../utils/cn.js';
 
 export interface SectionHeaderProps {
   title: string;
+  headingId?: string;
   eyebrow?: string;
   subtitle?: string;
   action?: ReactNode;
@@ -12,6 +13,7 @@ export interface SectionHeaderProps {
 
 export function SectionHeader({
   title,
+  headingId,
   eyebrow,
   subtitle,
   action,
@@ -27,7 +29,10 @@ export function SectionHeader({
             {eyebrow}
           </p>
         )}
-        <HeadingTag className="text-xl font-bold tracking-tight text-[var(--melofy-text)] sm:text-2xl">
+        <HeadingTag
+          id={headingId}
+          className="text-xl font-bold tracking-tight text-[var(--melofy-text)] sm:text-2xl"
+        >
           {title}
         </HeadingTag>
         {subtitle && <p className="mt-0.5 text-sm text-[var(--melofy-muted)]">{subtitle}</p>}

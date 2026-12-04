@@ -69,19 +69,20 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
       <div className="flex shrink-0 items-center gap-2">
         <ThemeToggle />
 
-        <Badge tone="demo" className="hidden sm:inline-flex">
-          Demo Mode
-        </Badge>
+        <div className="hidden sm:block">
+          <Badge tone="demo">Demo Mode</Badge>
+        </div>
 
-        <IconButton
-          label="Toggle Now Playing drawer"
-          variant="surface"
-          size="sm"
-          aria-expanded={isRightDrawerOpen}
-          onClick={onOpenRightDrawer}
-          className="hidden md:inline-flex xl:hidden"
-          icon={<PanelRight className="h-4 w-4" aria-hidden="true" />}
-        />
+        <div className="hidden md:block xl:hidden">
+          <IconButton
+            label="Toggle Now Playing drawer"
+            variant="surface"
+            size="sm"
+            aria-expanded={isRightDrawerOpen}
+            onClick={onOpenRightDrawer}
+            icon={<PanelRight className="h-4 w-4" aria-hidden="true" />}
+          />
+        </div>
 
         <Link
           to={accountHref}
