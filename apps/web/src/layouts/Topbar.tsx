@@ -1,6 +1,7 @@
-import { AudioLines, Menu, PanelRight, User } from 'lucide-react';
+import { AudioLines, LogOut, Menu, PanelRight, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useOptionalAuth } from '../features/auth/index.js';
 import { ThemeToggle } from '../features/settings/index.js';
 import { Badge } from '../shared/components/Badge.js';
 import { IconButton } from '../shared/components/IconButton.js';
@@ -17,6 +18,7 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
   const [searchValue, setSearchValue] = useState('');
   const navigate = useNavigate();
   const { status, user } = useAuthSession();
+  const auth = useOptionalAuth();
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -95,6 +97,17 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
             <User className="h-4 w-4" aria-hidden="true" />
           )}
         </Link>
+
+        {status === 'authenticated' && auth && (
+          <IconButton
+            label="Sign out"
+            variant="surface"
+            size="sm"
+            disabled={auth.isMutating}
+            onClick={() => void auth.logout()}
+            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+          />
+        )}
       </div>
     </header>
   );

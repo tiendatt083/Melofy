@@ -10,8 +10,7 @@ import {
   resetMockApiState,
   setMockAuthenticatedUser,
   setMockSimulatedDelay,
-} from '../src/mocks/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
+} from './helpers/mocks/index.js';
 import {
   AuthSessionProvider,
   type AuthSessionContextValue,
@@ -36,15 +35,13 @@ describe('A06 Home page', () => {
     resetMockApiState();
     clearMockFaultRules();
     clearCsrfToken();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
-    setMockApiEnabled(null);
     clearCsrfToken();
   });
 
-  it('shows aria-busy skeleton while loading, then renders hero, albums, fresh picks, artists, and pre-A10 label', async () => {
+  it('shows aria-busy skeleton while loading, then renders hero, albums, fresh picks, artists, and play counts', async () => {
     setMockSimulatedDelay(40);
     renderHome();
 
@@ -57,7 +54,8 @@ describe('A06 Home page', () => {
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Fresh picks' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Featured artists' })).toBeInTheDocument();
-    expect(screen.getByText('Playback controls unlock in A10')).toBeInTheDocument();
+    expect(screen.getByText('Catalog picks')).toBeInTheDocument();
+    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: 'Explore collections' })).toHaveAttribute(
       'href',
@@ -65,11 +63,11 @@ describe('A06 Home page', () => {
     );
     expect(screen.getByRole('link', { name: 'Velvet Nights' })).toHaveAttribute(
       'href',
-      '/album/demo-album-001?source=demo',
+      '/album/demo-album-001',
     );
     expect(screen.getByRole('link', { name: 'Luna Collective' })).toHaveAttribute(
       'href',
-      '/artist/demo-artist-001?source=demo',
+      '/artist/demo-artist-001',
     );
     expect(screen.queryByRole('heading', { name: 'Recently played' })).not.toBeInTheDocument();
   });
@@ -82,21 +80,25 @@ describe('A06 Home page', () => {
     state.history = [
       {
         id: '44444444-4444-4444-8444-444444444441',
-        demoTrackId: 'demo-track-001',
+        trackId: 'demo-track-001',
         playbackSessionId: '55555555-5555-4555-8555-555555555551',
         playedAt: '2026-12-04T01:00:00.000Z',
         listenedMs: 25_000,
         track: {
           id: 'demo-track-001',
-          source: 'demo',
           title: 'Midnight Dreams',
           artistIds: ['demo-artist-001'],
           artistNames: ['Luna Collective'],
           albumId: 'demo-album-001',
           albumTitle: 'Velvet Nights',
+          trackNumber: 1,
           durationMs: 222_000,
+          audioUrl: '/api/v1/media/seed/demo-track-001.mp3',
           coverUrl: '/assets/covers/melofy-01.svg',
-          externalUrl: null,
+          playCount: 1480,
+          status: 'PUBLISHED',
+          ownerUserId: null,
+          createdAt: '2026-12-04T00:00:00.000Z',
         },
       },
     ];
@@ -149,14 +151,12 @@ describe('A06 Home page', () => {
   it('shows EmptyState when home catalog returns zero items', async () => {
     const homeApi = await import('../src/features/home/services/homeApi.js');
     const spy = vi.spyOn(homeApi, 'fetchHomeCatalog').mockResolvedValueOnce({
-      source: 'demo',
       hero: null,
       sections: {
         discoverAlbums: [],
         freshPicks: [],
         featuredArtists: [],
       },
-      attribution: null,
     });
 
     renderHome();

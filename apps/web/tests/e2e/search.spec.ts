@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import {
+  attachUnexpectedErrorListeners,
+  installMockApiRoutes,
+} from './helpers/installMockApiRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCREENSHOTS_DIR = path.resolve(__dirname, '../../../../docs/screenshots');
@@ -9,19 +13,10 @@ test.describe('A07 Search page E2E', () => {
   test('supports debounced search, tabs, per-group pagination, Back/Forward, clear, and responsive screenshots', async ({
     page,
   }) => {
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text());
-      }
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(err.message);
-    });
+    const { consoleErrors, pageErrors } = attachUnexpectedErrorListeners(page);
 
     // 1. Desktop Dark 1440x900 — switch to explicit Dark mode first so screenshot is consistent
+    await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/search');
     await page.getByRole('button', { name: /Theme preference:/ }).click();
@@ -29,7 +24,7 @@ test.describe('A07 Search page E2E', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible();
-    await expect(page.getByText('Discover demo music')).toBeVisible();
+    await expect(page.getByText('Discover music')).toBeVisible();
 
     const searchInput = page.getByRole('searchbox', { name: 'Search catalog query' });
 
@@ -83,7 +78,7 @@ test.describe('A07 Search page E2E', () => {
     await searchInput.focus();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/search\?type=album$/);
-    await expect(page.getByText('Discover demo music')).toBeVisible();
+    await expect(page.getByText('Discover music')).toBeVisible();
 
     // 5. Mobile 390x844 check + screenshot
     await page.setViewportSize({ width: 390, height: 844 });

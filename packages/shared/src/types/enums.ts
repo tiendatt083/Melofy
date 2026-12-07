@@ -1,8 +1,14 @@
-export const MUSIC_SOURCES = ['demo', 'spotify'] as const;
-export type MusicSource = (typeof MUSIC_SOURCES)[number];
-
-export const AUTH_PROVIDERS = ['GOOGLE', 'SPOTIFY'] as const;
+export const AUTH_PROVIDERS = ['GOOGLE'] as const;
 export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
+
+export const USER_ROLES = ['USER', 'CREATOR', 'ADMIN'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const TRACK_STATUSES = ['PUBLISHED', 'HIDDEN'] as const;
+export type TrackStatus = (typeof TRACK_STATUSES)[number];
+
+export const CREATOR_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type CreatorRequestStatus = (typeof CREATOR_REQUEST_STATUSES)[number];
 
 export const THEME_MODES = ['LIGHT', 'DARK', 'SYSTEM'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
@@ -21,13 +27,13 @@ export const ERROR_CODES = [
   'MALFORMED_JSON',
   'PAYLOAD_TOO_LARGE',
   'INVALID_REORDER_PERMUTATION',
+  'INVALID_MEDIA_FILE',
   'UNAUTHORIZED',
   'SESSION_EXPIRED',
+  'FORBIDDEN',
   'CSRF_INVALID',
   'ORIGIN_FORBIDDEN',
   'REAUTH_REQUIRED',
-  'SPOTIFY_FORBIDDEN',
-  'SPOTIFY_SCOPE_MISSING',
   'FEATURE_DISABLED',
   'NOT_FOUND',
   'RESOURCE_NOT_FOUND',
@@ -35,17 +41,19 @@ export const ERROR_CODES = [
   'TRACK_NOT_FOUND',
   'ALBUM_NOT_FOUND',
   'ARTIST_NOT_FOUND',
+  'USER_NOT_FOUND',
   'VERSION_CONFLICT',
   'TRACK_ALREADY_IN_PLAYLIST',
   'PROVIDER_ACCOUNT_CONFLICT',
-  'LAST_AUTH_METHOD',
+  'CREATOR_REQUEST_EXISTS',
+  'CREATOR_REQUEST_RESOLVED',
   'PLAYBACK_SESSION_CONFLICT',
+  'ADMIN_SELF_DEMOTION_FORBIDDEN',
   'PLAYLIST_LIMIT_REACHED',
   'TRACK_LIMIT_REACHED',
-  'INVALID_DEMO_TRACK',
+  'INVALID_TRACK',
   'THRESHOLD_NOT_MET',
   'RATE_LIMITED',
-  'SPOTIFY_QUOTA_EXCEEDED',
   'UPSTREAM_ERROR',
   'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',

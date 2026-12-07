@@ -1,10 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
 import type { AuthSessionContextValue } from '../src/shared/navigation/AuthGuard.js';
 
 function renderRouter(initialEntry: string, authState?: AuthSessionContextValue) {
@@ -18,14 +17,6 @@ function renderRouter(initialEntry: string, authState?: AuthSessionContextValue)
 }
 
 describe('A03 App shell, navigation & auth guard', () => {
-  beforeEach(() => {
-    setMockApiEnabled(true);
-  });
-
-  afterEach(() => {
-    setMockApiEnabled(null);
-  });
-
   it('renders shell landmarks and marks active navigation link with aria-current', () => {
     renderRouter('/search');
 
@@ -53,7 +44,7 @@ describe('A03 App shell, navigation & auth guard', () => {
 
     await user.clear(quickSearch);
     await user.type(quickSearch, '   {Enter}');
-    expect(screen.getByText('Discover demo music')).toBeInTheDocument();
+    expect(screen.getByText('Discover music')).toBeInTheDocument();
   });
 
   it('opens and closes Tablet Now Playing drawer with Escape and restores focus', async () => {
@@ -78,15 +69,24 @@ describe('A03 App shell, navigation & auth guard', () => {
     expect(screen.queryByRole('heading', { name: 'Your Library' })).not.toBeInTheDocument();
   });
 
-  it('redirects unauthenticated users to /login with encoded returnTo and sanitizes unsafe values', () => {
-    renderRouter('/library?sort=recent', { status: 'unauthenticated', user: null });
-    expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
-    expect(screen.getByText('Safe returnTo: /library?sort=recent')).toBeInTheDocument();
+  it('redirects unauthenticated users to /login with encoded returnTo and sanitizes unsafe values', async () => {
+    const { container } = renderRouter('/library?sort=recent', {
+      status: 'unauthenticated',
+      user: null,
+    });
+    expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+    expect(container.querySelector('[data-return-to="/library?sort=recent"]')).toBeInTheDocument();
   });
 
-  it('sanitizes malicious returnTo values on /login directly', () => {
-    renderRouter('/login?returnTo=//evil.example/phish');
-    expect(screen.getByText('Safe returnTo: /')).toBeInTheDocument();
+  it('sanitizes malicious returnTo values on /login directly', async () => {
+    const { container } = renderRouter('/login?returnTo=//evil.example/phish');
+    expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+    expect(container.querySelector('[data-return-to="/"]')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'External redirect target was blocked for safety. Returning home after sign-in.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('renders protected routes when authenticated', () => {
@@ -96,8 +96,10 @@ describe('A03 App shell, navigation & auth guard', () => {
         id: '550e8400-e29b-41d4-a716-446655440000',
         displayName: 'Melofy Demo User',
         avatarUrl: null,
+        role: 'USER',
+        creatorRequestStatus: null,
         providers: ['GOOGLE'],
-        connected: { google: true, spotify: false },
+        connected: { google: true },
         preferences: { theme: 'DARK' },
         csrfToken: 'csrf_test',
         lastAuthenticatedAt: '2026-12-04T00:00:00.000Z',

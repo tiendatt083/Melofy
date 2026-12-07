@@ -15,3 +15,8 @@ export function formatReleaseYear(releaseDate: string | null | undefined): strin
   const year = releaseDate.slice(0, 4);
   return /^\d{4}$/.test(year) ? year : null;
 }
+
+export function formatPlayCount(playCount: number): string {
+  const safe = Number.isFinite(playCount) && playCount > 0 ? Math.floor(playCount) : 0;
+  return `${safe.toLocaleString('en-US')} ${safe === 1 ? 'play' : 'plays'}`;
+}

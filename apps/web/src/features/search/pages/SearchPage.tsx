@@ -1,4 +1,4 @@
-import type { AlbumDto, MusicSource, SearchType, TrackDto } from '@melofy/shared';
+import type { AlbumDto, SearchType, TrackDto } from '@melofy/shared';
 import { Search, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -18,7 +18,6 @@ import { SearchResultsSection } from '../components/SearchResultsSection.js';
 import { useSearchCatalog, validateSearchQuery } from '../hooks/useSearchCatalog.js';
 
 export interface SearchPageProps {
-  source?: MusicSource;
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
 }
@@ -39,14 +38,7 @@ function parseSearchType(raw: string | null): SearchType {
   return 'all';
 }
 
-function parseMusicSource(raw: string | null, fallback: MusicSource): MusicSource {
-  if (raw === 'demo' || raw === 'spotify') {
-    return raw;
-  }
-  return fallback;
-}
-
-function buildSearchParams(q: string, type: SearchType, source: MusicSource): URLSearchParams {
+function buildSearchParams(q: string, type: SearchType): URLSearchParams {
   const params = new URLSearchParams();
   const trimmed = q.trim();
   if (trimmed.length > 0) {
@@ -54,9 +46,6 @@ function buildSearchParams(q: string, type: SearchType, source: MusicSource): UR
   }
   if (type !== 'all') {
     params.set('type', type);
-  }
-  if (source !== 'demo') {
-    params.set('source', source);
   }
   return params;
 }
@@ -85,18 +74,13 @@ function SearchSkeleton() {
   );
 }
 
-export function SearchPage({
-  source: defaultSource = 'demo',
-  onPlayTrack,
-  onPlayAlbum,
-}: SearchPageProps) {
+export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const activeType = parseSearchType(searchParams.get('type'));
-  const activeSource = parseMusicSource(searchParams.get('source'), defaultSource);
 
   const [inputValue, setInputValue] = useState(urlQuery);
-  const currentUrlKey = buildSearchParams(urlQuery, activeType, activeSource).toString();
+  const currentUrlKey = buildSearchParams(urlQuery, activeType).toString();
   const currentUrlKeyRef = useRef(currentUrlKey);
   currentUrlKeyRef.current = currentUrlKey;
 
@@ -115,39 +99,34 @@ export function SearchPage({
   } = useSearchCatalog({
     initialQuery: urlQuery,
     type: activeType,
-    source: activeSource,
   });
 
   const commitQuery = useCallback(
-    (
-      committedQuery: string,
-      targetType: SearchType = activeType,
-      targetSource: MusicSource = activeSource,
-    ) => {
-      const nextParams = buildSearchParams(committedQuery, targetType, targetSource);
+    (committedQuery: string, targetType: SearchType = activeType) => {
+      const nextParams = buildSearchParams(committedQuery, targetType);
       const nextKey = nextParams.toString();
       if (nextKey !== currentUrlKeyRef.current) {
         setSearchParams(nextParams);
         return;
       }
       if (validateSearchQuery(committedQuery).isSearchable) {
-        void executeSearch(committedQuery, targetType, targetSource);
+        void executeSearch(committedQuery, targetType);
       } else {
         reset();
       }
     },
-    [activeSource, activeType, executeSearch, reset, setSearchParams],
+    [activeType, executeSearch, reset, setSearchParams],
   );
 
   useEffect(() => {
     setInputValue(urlQuery);
 
     if (validateSearchQuery(urlQuery).isSearchable) {
-      void executeSearch(urlQuery, activeType, activeSource);
+      void executeSearch(urlQuery, activeType);
     } else {
       reset();
     }
-  }, [activeSource, activeType, currentUrlKey, executeSearch, reset, urlQuery]);
+  }, [activeType, currentUrlKey, executeSearch, reset, urlQuery]);
 
   const validation = validateSearchQuery(inputValue);
 
@@ -189,7 +168,7 @@ export function SearchPage({
         ? urlQuery.trim()
         : '';
 
-    commitQuery(effectiveQuery, nextType, activeSource);
+    commitQuery(effectiveQuery, nextType);
   };
 
   const handleSuggestionClick = (term: string) => {
@@ -203,7 +182,7 @@ export function SearchPage({
       return;
     }
     clearPendingDebounce();
-    void executeSearch(validation.trimmed, activeType, activeSource);
+    void executeSearch(validation.trimmed, activeType);
   };
 
   const renderBody = () => {
@@ -232,7 +211,7 @@ export function SearchPage({
     if (validation.trimmed.length === 0) {
       return (
         <EmptyState
-          title="Discover demo music"
+          title="Discover music"
           description="Type at least 2 characters to browse tracks, artists, and albums."
           icon={<Search className="h-6 w-6" aria-hidden="true" />}
           action={
@@ -277,11 +256,7 @@ export function SearchPage({
             : error.message;
         return (
           <ErrorState
-            title={
-              error.code === 'SPOTIFY_QUOTA_EXCEEDED'
-                ? 'Spotify search quota reached'
-                : 'Too many search requests'
-            }
+            title="Too many search requests"
             message={retryNotice}
             code={error.code}
             onRetry={handleRetry}

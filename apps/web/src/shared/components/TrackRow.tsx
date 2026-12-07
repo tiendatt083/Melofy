@@ -1,7 +1,7 @@
 import type { TrackDto } from '@melofy/shared';
-import { AudioLines, ExternalLink, Heart, MoreHorizontal, Play } from 'lucide-react';
+import { AudioLines, Heart, MoreHorizontal, Play } from 'lucide-react';
 import { cn } from '../utils/cn.js';
-import { formatDuration } from '../utils/format.js';
+import { formatDuration, formatPlayCount } from '../utils/format.js';
 import { Dropdown, type DropdownItem } from './Dropdown.js';
 import { IconButton } from './IconButton.js';
 
@@ -14,6 +14,7 @@ export interface TrackRowProps {
   isPlaying?: boolean;
   isLiked?: boolean;
   showAlbum?: boolean;
+  showPlayCount?: boolean;
   onPlay?: (track: TrackDto) => void;
   onToggleLike?: (track: TrackDto) => void;
   likeDisabled?: boolean;
@@ -28,6 +29,7 @@ export function TrackRow({
   isPlaying = false,
   isLiked = false,
   showAlbum = true,
+  showPlayCount = true,
   onPlay,
   onToggleLike,
   likeDisabled = false,
@@ -36,7 +38,7 @@ export function TrackRow({
 }: TrackRowProps) {
   const artistsLabel =
     track.artistNames.length > 0 ? track.artistNames.join(', ') : 'Unknown artist';
-  const canPlayDemo = Boolean(onPlay && track.source === 'demo');
+  const canPlay = Boolean(onPlay);
 
   return (
     <div
@@ -52,7 +54,7 @@ export function TrackRow({
       <div className="flex w-8 shrink-0 items-center justify-center text-xs font-medium text-[var(--melofy-muted)]">
         {isPlaying ? (
           <AudioLines className="h-4 w-4 text-[var(--melofy-accent)]" aria-label="Playing" />
-        ) : canPlayDemo && onPlay ? (
+        ) : canPlay && onPlay ? (
           <button
             type="button"
             onClick={() => onPlay(track)}
@@ -100,24 +102,20 @@ export function TrackRow({
         </p>
       )}
 
+      {showPlayCount && (
+        <span
+          data-testid={`track-play-count-${track.id}`}
+          className="hidden shrink-0 tabular-nums text-xs text-[var(--melofy-muted)] sm:inline-block"
+        >
+          {formatPlayCount(track.playCount)}
+        </span>
+      )}
+
       <span className="shrink-0 tabular-nums text-xs text-[var(--melofy-muted)]">
         {formatDuration(track.durationMs)}
       </span>
 
-      {track.source === 'spotify' && track.externalUrl && (
-        <a
-          href={track.externalUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${track.title} in Spotify`}
-          className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--melofy-border)] px-2.5 text-xs font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
-        >
-          <span>Spotify</span>
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-        </a>
-      )}
-
-      {onToggleLike && track.source === 'demo' && (
+      {onToggleLike && (
         <IconButton
           label={isLiked ? `Remove ${track.title} from liked songs` : `Like ${track.title}`}
           aria-pressed={isLiked}

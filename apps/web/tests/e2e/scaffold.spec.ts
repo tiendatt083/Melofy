@@ -1,25 +1,20 @@
 import { expect, test } from '@playwright/test';
+import {
+  attachUnexpectedErrorListeners,
+  installMockApiRoutes,
+} from './helpers/installMockApiRoutes.js';
 
 test.describe('A01/A02 frontend scaffold & design tokens E2E', () => {
   test('renders home shell, theme variables, deep-link reload, 404 recovery, and static assets', async ({
     page,
     request,
   }) => {
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text());
-      }
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(err.message);
-    });
+    await installMockApiRoutes(page);
+    const { consoleErrors, pageErrors } = attachUnexpectedErrorListeners(page);
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Music for every mood.' })).toBeVisible();
-    await expect(page.getByText('SIMULATION · NO AUDIO').first()).toBeVisible();
+    await expect(page.getByText('Audio Ready').first()).toBeVisible();
 
     const tokens = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);

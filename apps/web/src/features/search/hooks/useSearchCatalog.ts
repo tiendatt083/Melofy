@@ -1,4 +1,4 @@
-import type { MusicSource, SearchGroup, SearchResponseDto, SearchType } from '@melofy/shared';
+import type { SearchGroup, SearchResponseDto, SearchType } from '@melofy/shared';
 import { MELOFY_LIMITS } from '@melofy/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAbortController } from '../../../shared/hooks/index.js';
@@ -106,7 +106,6 @@ function createOfflineError(): ApiClientError {
 export interface UseSearchCatalogOptions {
   initialQuery?: string;
   type: SearchType;
-  source?: MusicSource;
   onCommitQuery?: (query: string) => void;
 }
 
@@ -117,7 +116,6 @@ export interface UseSearchCatalogOptions {
 export function useSearchCatalog({
   initialQuery = '',
   type,
-  source = 'demo',
   onCommitQuery,
 }: UseSearchCatalogOptions) {
   const [data, setData] = useState<SearchResponseDto | null>(null);
@@ -181,12 +179,7 @@ export function useSearchCatalog({
   }, [abortAllGroups, abortMain, clearPendingDebounce]);
 
   const executeSearch = useCallback(
-    async (
-      rawQuery: string,
-      targetType: SearchType = type,
-      targetSource: MusicSource = source,
-      options?: { syncUrl?: boolean },
-    ) => {
+    async (rawQuery: string, targetType: SearchType = type, options?: { syncUrl?: boolean }) => {
       clearPendingDebounce();
       const validation = validateSearchQuery(rawQuery);
       generationRef.current += 1;
@@ -232,7 +225,6 @@ export function useSearchCatalog({
           {
             q: trimmed,
             type: targetType,
-            source: targetSource,
             limit: DEFAULT_SEARCH_PAGE_LIMIT,
             offset: 0,
           },
@@ -262,7 +254,7 @@ export function useSearchCatalog({
         setIsLoading(false);
       }
     },
-    [abortAllGroups, abortMain, clearPendingDebounce, nextSignal, source, type],
+    [abortAllGroups, abortMain, clearPendingDebounce, nextSignal, type],
   );
 
   const scheduleSearch = useCallback(
@@ -293,11 +285,11 @@ export function useSearchCatalog({
         if (onFire) {
           onFire(validation.trimmed);
         } else {
-          void executeSearch(validation.trimmed, type, source, { syncUrl: true });
+          void executeSearch(validation.trimmed, type, { syncUrl: true });
         }
       }, MELOFY_LIMITS.SEARCH_DEBOUNCE_MS);
     },
-    [abortAllGroups, abortMain, clearPendingDebounce, executeSearch, source, type],
+    [abortAllGroups, abortMain, clearPendingDebounce, executeSearch, type],
   );
 
   const loadMoreGroup = useCallback(
@@ -342,7 +334,6 @@ export function useSearchCatalog({
           {
             q: activeQuery,
             type: GROUP_TO_SEARCH_TYPE[groupKey],
-            source,
             limit: existingGroup.limit || DEFAULT_SEARCH_PAGE_LIMIT,
             offset: nextOffset,
           },
@@ -386,7 +377,7 @@ export function useSearchCatalog({
         }));
       }
     },
-    [activeQuery, data, groupLoadState.loading, source],
+    [activeQuery, data, groupLoadState.loading],
   );
 
   const reset = useCallback(() => {

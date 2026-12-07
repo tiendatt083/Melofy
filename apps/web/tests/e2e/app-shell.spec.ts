@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import {
+  attachUnexpectedErrorListeners,
+  installMockApiRoutes,
+} from './helpers/installMockApiRoutes.js';
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
@@ -12,13 +16,9 @@ test.describe('A03 App shell & responsive navigation E2E', () => {
     test(`renders without horizontal overflow on ${vp.name} (${vp.width}x${vp.height})`, async ({
       page,
     }) => {
-      const consoleErrors: string[] = [];
-      const pageErrors: string[] = [];
-      page.on('console', (msg) => {
-        if (msg.type() === 'error') consoleErrors.push(msg.text());
-      });
-      page.on('pageerror', (err) => pageErrors.push(err.message));
+      const { consoleErrors, pageErrors } = attachUnexpectedErrorListeners(page);
 
+      await installMockApiRoutes(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto('/');
 
@@ -69,6 +69,7 @@ test.describe('A03 App shell & responsive navigation E2E', () => {
   test('supports sidebar/bottom-nav navigation, browser back/forward, and auth redirect', async ({
     page,
   }) => {
+    await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 

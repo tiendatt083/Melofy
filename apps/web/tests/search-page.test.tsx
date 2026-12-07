@@ -5,8 +5,7 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchPage } from '../src/features/search/index.js';
-import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from '../src/mocks/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
+import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
 import { api } from '../src/shared/services/index.js';
 
 function LocationTracker({
@@ -43,13 +42,11 @@ describe('A07 Search page and debounce', () => {
   beforeEach(() => {
     resetMockApiState();
     clearMockFaultRules();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    setMockApiEnabled(null);
   });
 
   it('enforces >= 2 trimmed chars and 400ms debounce with fake timers (no early calls)', async () => {
@@ -84,7 +81,6 @@ describe('A07 Search page and debounce', () => {
         params: expect.objectContaining({
           q: 'midnight',
           type: 'all',
-          source: 'demo',
           limit: 10,
           offset: 0,
         }),
@@ -97,7 +93,7 @@ describe('A07 Search page and debounce', () => {
     });
     vi.useRealTimers();
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
-    expect(screen.getByText('Playback controls unlock in A10')).toBeInTheDocument();
+    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
     expect(screen.getByTestId('location-display')).toHaveTextContent('/search?q=midnight');
   });
 
@@ -129,22 +125,25 @@ describe('A07 Search page and debounce', () => {
     // Resolve latest request first
     await act(async () => {
       resolvers[1]?.({
-        source: 'demo',
         query: 'ocean',
         type: 'all',
         tracks: {
           items: [
             {
               id: 'demo-track-011',
-              source: 'demo',
               title: 'Ocean Lights',
               artistIds: ['demo-artist-003'],
               artistNames: ['The Waves'],
               albumId: 'demo-album-003',
               albumTitle: 'Daydream',
+              trackNumber: 1,
               durationMs: 208_000,
+              audioUrl: '/api/v1/media/seed/demo-track-011.mp3',
               coverUrl: '/assets/covers/melofy-03.svg',
-              externalUrl: null,
+              playCount: 1190,
+              status: 'PUBLISHED',
+              ownerUserId: null,
+              createdAt: '2026-12-04T00:00:00.000Z',
             },
           ],
           limit: 10,
@@ -159,22 +158,25 @@ describe('A07 Search page and debounce', () => {
     // Now resolve stale first response -> must be ignored
     await act(async () => {
       resolvers[0]?.({
-        source: 'demo',
         query: 'luna',
         type: 'all',
         tracks: {
           items: [
             {
               id: 'demo-track-001',
-              source: 'demo',
               title: 'Stale Luna Track',
               artistIds: ['demo-artist-001'],
               artistNames: ['Luna Collective'],
               albumId: 'demo-album-001',
               albumTitle: 'Velvet Nights',
+              trackNumber: 1,
               durationMs: 222_000,
+              audioUrl: '/api/v1/media/seed/demo-track-001.mp3',
               coverUrl: '/assets/covers/melofy-01.svg',
-              externalUrl: null,
+              playCount: 1480,
+              status: 'PUBLISHED',
+              ownerUserId: null,
+              createdAt: '2026-12-04T00:00:00.000Z',
             },
           ],
           limit: 10,
@@ -223,7 +225,7 @@ describe('A07 Search page and debounce', () => {
     // Clear with Clear button resets query & URL
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('searchbox', { name: 'Search catalog query' })).toHaveValue('');
-    expect(screen.getByText('Discover demo music')).toBeInTheDocument();
+    expect(screen.getByText('Discover music')).toBeInTheDocument();
     expect(screen.getByTestId('location-display')).toHaveTextContent('/search?type=track');
   });
 
