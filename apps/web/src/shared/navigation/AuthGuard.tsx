@@ -1,7 +1,8 @@
-import type { AuthMeDto } from '@melofy/shared';
+import type { AuthMeDto, UserRole } from '@melofy/shared';
 import { sanitizeReturnTo } from '@melofy/shared';
+import { ShieldAlert } from 'lucide-react';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Skeleton } from '../components/Skeleton.js';
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'unauthenticated';
@@ -51,6 +52,67 @@ export function AuthGuard({ children }: { children?: ReactNode }) {
     const safeReturnTo = sanitizeReturnTo(`${location.pathname}${location.search}`);
     const target = `/login?returnTo=${encodeURIComponent(safeReturnTo)}`;
     return <Navigate to={target} replace />;
+  }
+
+  return children ? <>{children}</> : <Outlet />;
+}
+
+export interface RoleGuardProps {
+  allowedRoles: readonly UserRole[];
+  children?: ReactNode;
+}
+
+export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
+  const { status, user } = useAuthSession();
+  const location = useLocation();
+
+  if (status === 'unknown') {
+    return (
+      <div
+        className="space-y-4 p-6"
+        role="status"
+        aria-busy="true"
+        aria-label="Checking permissions"
+      >
+        <Skeleton className="h-8 w-48" label="Loading permissions" />
+        <Skeleton className="h-32 w-full" label="Loading protected content" />
+      </div>
+    );
+  }
+
+  if (status === 'unauthenticated' || !user) {
+    const safeReturnTo = sanitizeReturnTo(`${location.pathname}${location.search}`);
+    const target = `/login?returnTo=${encodeURIComponent(safeReturnTo)}`;
+    return <Navigate to={target} replace />;
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    return (
+      <section
+        role="alert"
+        aria-label="Access denied"
+        className="mx-auto max-w-lg space-y-4 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-danger)]/40 bg-[var(--melofy-surface)] p-6 text-center"
+      >
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--melofy-danger)]/10 text-[var(--melofy-danger)]">
+          <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
+            403 Forbidden
+          </p>
+          <h1 className="text-xl font-bold text-[var(--melofy-text)]">Access denied</h1>
+          <p className="text-sm text-[var(--melofy-muted)]">
+            Your account role ({user.role}) does not have permission to view this page.
+          </p>
+        </div>
+        <Link
+          to="/"
+          className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
+        >
+          Back home
+        </Link>
+      </section>
+    );
   }
 
   return children ? <>{children}</> : <Outlet />;

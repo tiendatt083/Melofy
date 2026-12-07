@@ -1,6 +1,6 @@
-import type { AlbumDto, MusicSource, TrackDto } from '@melofy/shared';
+import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2 } from 'lucide-react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -21,10 +21,6 @@ export interface AlbumPageProps {
   likedTrackIds?: ReadonlySet<string>;
   onAddTrackToPlaylist?: (track: TrackDto) => void;
   onAddAlbumToPlaylist?: (album: AlbumDto, tracks: readonly TrackDto[]) => void;
-}
-
-function parseMusicSource(raw: string | null): MusicSource {
-  return raw === 'spotify' ? 'spotify' : 'demo';
 }
 
 function AlbumSkeleton() {
@@ -61,8 +57,6 @@ export function AlbumPage({
   onAddAlbumToPlaylist,
 }: AlbumPageProps) {
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const source = parseMusicSource(searchParams.get('source'));
 
   const {
     album,
@@ -76,7 +70,7 @@ export function AlbumPage({
     isLoadingMoreTracks,
     reload,
     loadMoreTracks,
-  } = useAlbumDetail(id, source);
+  } = useAlbumDetail(id);
 
   if (isLoading) {
     return <AlbumSkeleton />;
@@ -130,7 +124,6 @@ export function AlbumPage({
     return null;
   }
 
-  const isDemo = album.source === 'demo';
   const hasMoreTracks = Boolean(tracksPagination?.hasMore);
 
   return (
@@ -141,8 +134,8 @@ export function AlbumPage({
         isTracksComplete={isTracksComplete}
         hasMoreTracks={hasMoreTracks}
         totalDurationMs={totalDurationMs}
-        onPlayAlbum={isDemo ? onPlayAlbum : undefined}
-        onAddAlbumToPlaylist={isDemo ? onAddAlbumToPlaylist : undefined}
+        onPlayAlbum={onPlayAlbum}
+        onAddAlbumToPlaylist={onAddAlbumToPlaylist}
       />
 
       <section aria-labelledby="album-tracklist-heading" className="space-y-3">
@@ -158,7 +151,7 @@ export function AlbumPage({
                     : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
                 </span>
               )}
-              <Badge tone={isDemo ? 'demo' : 'spotify'}>{isDemo ? 'Demo album' : 'Spotify'}</Badge>
+              <Badge tone="demo">Album</Badge>
             </div>
           }
         />
@@ -177,6 +170,7 @@ export function AlbumPage({
                 <span className="w-10 shrink-0" />
                 <span className="flex-1">Track</span>
                 <span className="flex-1">Album</span>
+                <span className="hidden w-24 text-right sm:block">Plays</span>
                 <span className="w-12 text-right">Time</span>
               </div>
 
@@ -186,15 +180,11 @@ export function AlbumPage({
                     key={track.id}
                     track={track}
                     index={index}
-                    isLiked={isDemo ? likedTrackIds?.has(track.id) : false}
-                    onPlay={
-                      isDemo && onPlayTrack
-                        ? (selected) => onPlayTrack(selected, tracks)
-                        : undefined
-                    }
-                    onToggleLike={isDemo && onToggleLikeTrack ? onToggleLikeTrack : undefined}
+                    isLiked={likedTrackIds?.has(track.id) ?? false}
+                    onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                    onToggleLike={onToggleLikeTrack}
                     actions={
-                      isDemo && onAddTrackToPlaylist
+                      onAddTrackToPlaylist
                         ? [
                             {
                               id: 'add-to-playlist',

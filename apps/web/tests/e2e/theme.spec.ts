@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import {
+  attachUnexpectedErrorListeners,
+  installMockApiRoutes,
+} from './helpers/installMockApiRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCREENSHOTS_DIR = path.resolve(__dirname, '../../../../docs/screenshots');
@@ -9,11 +13,9 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
   test('switches Light/Dark/System, persists across reload, captures dark/light screenshots, and handles invalid storage', async ({
     page,
   }) => {
-    const consoleErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
+    const { consoleErrors } = attachUnexpectedErrorListeners(page);
 
+    await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => {
       // Seed corrupt localStorage only if not yet set by test interactions

@@ -2,7 +2,7 @@ export { MobileMiniPlayer } from './components/MobileMiniPlayer.js';
 export { NowPlayingPanel, type NowPlayingPanelProps } from './components/NowPlayingPanel.js';
 export { PlayerBar } from './components/PlayerBar.js';
 export { PlayerProgressBar, type PlayerProgressBarProps } from './components/PlayerProgressBar.js';
-export { PlayerRuntime, type PlayerRuntimeProps } from './components/PlayerRuntime.js';
+export { PlayerRuntime } from './components/PlayerRuntime.js';
 export {
   PlayerProvider,
   usePlayerActions,
@@ -25,11 +25,16 @@ export { PLAYBACK_TICK_INTERVAL_MS, usePlaybackTimer } from './hooks/usePlayback
 export {
   clampPosition,
   clampVolume,
-  isValidDemoTrack,
+  isValidPlayableTrack,
   playerReducer,
   shuffleQueueItems,
 } from './reducer/playerReducer.js';
-export { recordPlaybackHistory, type HistoryCreatePayload } from './services/historyApi.js';
+export {
+  recordGuestTrackPlay,
+  recordPlaybackHistory,
+  type GuestPlayCreatePayload,
+  type HistoryCreatePayload,
+} from './services/historyApi.js';
 export {
   DEFAULT_PLAYER_VOLUME,
   INITIAL_PLAYER_STATE,

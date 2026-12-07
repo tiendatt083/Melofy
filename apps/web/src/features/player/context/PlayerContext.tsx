@@ -48,6 +48,7 @@ export interface PlayerActions {
   pause: () => void;
   togglePlay: () => void;
   seek: (positionMs: number) => void;
+  syncProgress: (positionMs: number, durationMs?: number, deltaPlayedMs?: number) => void;
   next: (manual?: boolean) => void;
   previous: () => void;
   setVolume: (volume: number) => void;
@@ -167,6 +168,8 @@ export function PlayerProvider({ children, initialState }: PlayerProviderProps) 
         pause: () => dispatch({ type: 'PAUSE' }),
         togglePlay: () => dispatch({ type: 'TOGGLE_PLAY', sessionId: generateRuntimeId() }),
         seek: (positionMs) => dispatch({ type: 'SEEK', positionMs }),
+        syncProgress: (positionMs, durationMs, deltaPlayedMs) =>
+          dispatch({ type: 'SYNC_PROGRESS', positionMs, durationMs, deltaPlayedMs }),
         next: (manual = true) => dispatch({ type: 'NEXT', manual, sessionId: generateRuntimeId() }),
         previous: () => dispatch({ type: 'PREVIOUS', sessionId: generateRuntimeId() }),
         setVolume: (volume) => dispatch({ type: 'SET_VOLUME', volume }),

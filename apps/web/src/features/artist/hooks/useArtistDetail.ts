@@ -1,4 +1,4 @@
-import type { AlbumDto, ArtistDto, MusicSource, PaginationMeta, TrackDto } from '@melofy/shared';
+import type { AlbumDto, ArtistDto, PaginationMeta, TrackDto } from '@melofy/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiClientError,
@@ -45,15 +45,14 @@ function mergeUniqueById<T extends { id: string }>(
 async function loadTracksForAlbums(
   albums: readonly AlbumDto[],
   artistId: string,
-  source: MusicSource,
   signal: AbortSignal,
 ): Promise<TrackDto[]> {
-  if (source !== 'demo' || albums.length === 0) {
+  if (albums.length === 0) {
     return [];
   }
 
   const responses = await Promise.all(
-    albums.map((album) => fetchAlbumTracksForArtist(album.id, source, signal)),
+    albums.map((album) => fetchAlbumTracksForArtist(album.id, signal)),
   );
 
   const merged = responses.flatMap((res) => res.items);
@@ -62,13 +61,10 @@ async function loadTracksForAlbums(
 }
 
 /**
- * Loads artist detail, paginated artist albums, and demo album tracks via approved endpoints.
- * Never calls deprecated artist top endpoints; cancels previous requests on ID/source change.
+ * Loads artist detail, paginated artist albums, and album tracks via public catalog endpoints.
+ * Cancels previous requests on ID change or unmount.
  */
-export function useArtistDetail(
-  artistId: string | undefined,
-  source: MusicSource = 'demo',
-): UseArtistDetailResult {
+export function useArtistDetail(artistId: string | undefined): UseArtistDetailResult {
   const [artist, setArtist] = useState<ArtistDto | null>(null);
   const [albums, setAlbums] = useState<AlbumDto[]>([]);
   const [albumsPagination, setAlbumsPagination] = useState<PaginationMeta | null>(null);
@@ -128,10 +124,10 @@ export function useArtistDetail(
     const run = async () => {
       try {
         const [artistDto, albumsPage] = await Promise.all([
-          fetchArtistDetail(trimmedId, source, controller.signal),
+          fetchArtistDetail(trimmedId, controller.signal),
           fetchArtistAlbums(
             trimmedId,
-            { source, limit: DEFAULT_ARTIST_ALBUMS_LIMIT, offset: 0 },
+            { limit: DEFAULT_ARTIST_ALBUMS_LIMIT, offset: 0 },
             controller.signal,
           ),
         ]);
@@ -146,13 +142,12 @@ export function useArtistDetail(
         setError(null);
         setIsLoading(false);
 
-        if (source === 'demo' && albumsPage.items.length > 0) {
+        if (albumsPage.items.length > 0) {
           setIsTracksLoading(true);
           try {
             const albumTracks = await loadTracksForAlbums(
               albumsPage.items,
               artistDto.id,
-              source,
               controller.signal,
             );
             if (generation !== generationRef.current || controller.signal.aborted) {
@@ -194,7 +189,7 @@ export function useArtistDetail(
         loadMoreControllerRef.current = null;
       }
     };
-  }, [artistId, reloadTick, source]);
+  }, [artistId, reloadTick]);
 
   const loadMoreAlbums = useCallback(async () => {
     const trimmedId = artistId?.trim() ?? '';
@@ -218,7 +213,6 @@ export function useArtistDetail(
       const nextPage = await fetchArtistAlbums(
         trimmedId,
         {
-          source,
           limit: albumsPagination.limit || DEFAULT_ARTIST_ALBUMS_LIMIT,
           offset: nextOffset,
         },
@@ -233,12 +227,11 @@ export function useArtistDetail(
       setAlbumsPagination(nextPage.pagination);
       setIsLoadingMoreAlbums(false);
 
-      if (source === 'demo' && nextPage.items.length > 0) {
+      if (nextPage.items.length > 0) {
         try {
           const extraTracks = await loadTracksForAlbums(
             nextPage.items,
             artist.id,
-            source,
             controller.signal,
           );
           if (capturedGeneration !== generationRef.current || controller.signal.aborted) {
@@ -259,7 +252,7 @@ export function useArtistDetail(
       setLoadMoreError(normalizeAxiosError(err));
       setIsLoadingMoreAlbums(false);
     }
-  }, [albums.length, albumsPagination, artist, artistId, isLoading, isLoadingMoreAlbums, source]);
+  }, [albums.length, albumsPagination, artist, artistId, isLoading, isLoadingMoreAlbums]);
 
   return {
     artist,

@@ -20,8 +20,7 @@ import {
   resetMockApiState,
   setMockAuthenticatedUser,
   setMockSimulatedDelay,
-} from '../src/mocks/index.js';
-import { isMockApiEnabled, setMockApiEnabled } from '../src/shared/config/env.js';
+} from './helpers/mocks/index.js';
 import { useAbortController, useAsyncRequest } from '../src/shared/hooks/index.js';
 import {
   clearCsrfToken,
@@ -41,16 +40,14 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     clearCsrfToken();
     setUnauthorizedHandler(null);
     resetMockApiState();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
-    setMockApiEnabled(null);
     setUnauthorizedHandler(null);
     clearCsrfToken();
   });
 
-  it('configures Axios baseURL, timeout, withCredentials, and explicit mock toggle without silent fallback', async () => {
+  it('configures Axios baseURL, timeout, withCredentials, and explicit adapter without silent fallback', async () => {
     const realAdapter = vi.fn<AxiosAdapter>(async (config) => {
       throw new AxiosError('Upstream unavailable', '502', config, undefined, {
         status: 502,
@@ -66,7 +63,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     });
 
     const client = createApiClient({
-      mockAdapter: contractMockAdapter,
+      adapter: contractMockAdapter,
       timeoutMs: 8_000,
     });
     expect(client.defaults.baseURL).toBe('/api/v1');
@@ -77,9 +74,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     const providers = await typed.get<AuthProvidersDto>('/auth/providers');
     expect(providers.devDemoAuthEnabled).toBe(true);
 
-    // Explicitly switch to real mode -> must NOT fall back to mock on 502
-    setMockApiEnabled(false);
-    expect(isMockApiEnabled()).toBe(false);
+    // Explicitly switch to upstream failure -> must NOT fall back silently on 502
     client.defaults.adapter = realAdapter;
 
     await expect(typed.get<AuthProvidersDto>('/auth/providers')).rejects.toMatchObject({
@@ -90,12 +85,12 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     expect(realAdapter).toHaveBeenCalledTimes(1);
   });
 
-  it('validates mock home and search responses against @melofy/shared DTO schemas', async () => {
-    const client = createApiClient({ mockAdapter: contractMockAdapter });
+  it('validates home and search responses against @melofy/shared DTO schemas', async () => {
+    const client = createApiClient({ adapter: contractMockAdapter });
     const typed = createTypedApiHelpers(client);
 
     const home = await typed.get<HomeResponseDto>('/music/home');
-    expect(home.source).toBe('demo');
+    expect(home.sections.discoverAlbums.length).toBeGreaterThan(0);
     home.sections.discoverAlbums.forEach((a) =>
       expect(AlbumDtoSchema.safeParse(a).success).toBe(true),
     );
@@ -119,7 +114,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
   });
 
   it('injects X-CSRF-Token in memory only (never localStorage/sessionStorage) and handles 204', async () => {
-    const client = createApiClient({ mockAdapter: contractMockAdapter });
+    const client = createApiClient({ adapter: contractMockAdapter });
     const typed = createTypedApiHelpers(client);
 
     const user = await typed.post<AuthMeDto>('/auth/dev-demo', {});
@@ -143,7 +138,6 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     expect(created.version).toBe(0);
 
     const withTrack = await typed.post<PlaylistDetailDto>(`/playlists/${created.id}/tracks`, {
-      source: 'demo',
       trackId: 'demo-track-001',
       version: 0,
     });
@@ -174,7 +168,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     const onUnauthorized = vi.fn();
     setUnauthorizedHandler(onUnauthorized);
 
-    const client = createApiClient({ mockAdapter: contractMockAdapter });
+    const client = createApiClient({ adapter: contractMockAdapter });
     const typed = createTypedApiHelpers(client);
 
     await expect(typed.get('/auth/me')).rejects.toMatchObject({
@@ -196,7 +190,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
   it('normalizes AbortSignal cancellation, timeouts, and 429 retryAfter from body or headers', async () => {
     setMockAuthenticatedUser({});
     const client = createApiClient({
-      mockAdapter: contractMockAdapter,
+      adapter: contractMockAdapter,
       timeoutMs: 30,
     });
     const typed = createTypedApiHelpers(client);
@@ -237,11 +231,10 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
 
     // 429 with Retry-After header fallback on raw Axios response
     const headerClient = createApiClient({
-      useMock: () => true,
-      mockAdapter: async (config) => {
+      adapter: async (config) => {
         const errorPayload = {
           success: false,
-          error: { code: 'SPOTIFY_QUOTA_EXCEEDED', message: 'Quota exceeded' },
+          error: { code: 'RATE_LIMITED', message: 'Quota exceeded' },
           requestId: 'req_quota_1',
         };
         expect(ErrorResponseSchema.safeParse(errorPayload).success).toBe(true);
@@ -256,7 +249,7 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     });
     await expect(createTypedApiHelpers(headerClient).get('/music/home')).rejects.toMatchObject({
       status: 429,
-      code: 'SPOTIFY_QUOTA_EXCEEDED',
+      code: 'RATE_LIMITED',
       retryAfter: 45,
     });
   });

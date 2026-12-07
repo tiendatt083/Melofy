@@ -1,9 +1,9 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
-import { ExternalLink, Play, Plus, User } from 'lucide-react';
+import { Play, Plus, User } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button } from '../../../shared/components/index.js';
-import { formatReleaseYear } from '../../../shared/utils/format.js';
+import { formatPlayCount, formatReleaseYear } from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
@@ -40,7 +40,6 @@ export function AlbumHeader({
   onPlayAlbum,
   onAddAlbumToPlaylist,
 }: AlbumHeaderProps) {
-  const isSpotify = album.source === 'spotify';
   const releaseYear = formatReleaseYear(album.releaseDate);
   const firstArtistId = album.artistIds[0];
 
@@ -57,6 +56,7 @@ export function AlbumHeader({
 
   const formattedTotalDuration =
     isTracksComplete && totalDurationMs !== null ? formatAlbumTotalDuration(totalDurationMs) : null;
+  const totalPlayCount = tracks.reduce((sum, track) => sum + Math.max(0, track.playCount), 0);
 
   return (
     <section
@@ -77,10 +77,10 @@ export function AlbumHeader({
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            {isSpotify ? 'Spotify Album' : 'Demo Album'}
+            Album
             {releaseYear ? ` · ${releaseYear}` : ''}
           </span>
-          <Badge tone={isSpotify ? 'spotify' : 'demo'}>{isSpotify ? 'Spotify' : 'Demo'}</Badge>
+          <Badge tone="demo">Audio Album</Badge>
         </div>
 
         <div>
@@ -99,7 +99,7 @@ export function AlbumHeader({
                   {index > 0 && <span aria-hidden="true">,</span>}
                   {artistId ? (
                     <Link
-                      to={`/artist/${encodeURIComponent(artistId)}?source=${album.source}`}
+                      to={`/artist/${encodeURIComponent(artistId)}`}
                       className="font-medium text-[var(--melofy-text)] hover:text-[var(--melofy-accent)] hover:underline"
                     >
                       {artistName}
@@ -126,59 +126,45 @@ export function AlbumHeader({
                 <span>{formattedTotalDuration}</span>
               </>
             )}
+
+            {tracks.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatPlayCount(totalPlayCount)}</span>
+              </>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          {isSpotify ? (
-            <>
-              {album.externalUrl && (
-                <a
-                  href={album.externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-spotify)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90"
-                >
-                  <span>Open in Spotify</span>
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                </a>
-              )}
-              <Badge tone="neutral">External metadata only</Badge>
-            </>
-          ) : (
-            <>
-              {onPlayAlbum && tracks.length > 0 ? (
-                <Button
-                  variant="primary"
-                  onClick={() => onPlayAlbum(tracks, album)}
-                  leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                >
-                  Play demo
-                </Button>
-              ) : (
-                tracks.length > 0 && <Badge tone="neutral">Playback controls unlock in A10</Badge>
-              )}
+          {onPlayAlbum && tracks.length > 0 && (
+            <Button
+              variant="primary"
+              onClick={() => onPlayAlbum(tracks, album)}
+              leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+            >
+              Play album
+            </Button>
+          )}
 
-              {onAddAlbumToPlaylist && tracks.length > 0 && (
-                <Button
-                  variant="secondary"
-                  onClick={() => onAddAlbumToPlaylist(album, tracks)}
-                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Add to playlist
-                </Button>
-              )}
+          {onAddAlbumToPlaylist && tracks.length > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => onAddAlbumToPlaylist(album, tracks)}
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              Add to playlist
+            </Button>
+          )}
 
-              {firstArtistId && (
-                <Link
-                  to={`/artist/${encodeURIComponent(firstArtistId)}?source=${album.source}`}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
-                >
-                  <User className="h-4 w-4" aria-hidden="true" />
-                  <span>View artist</span>
-                </Link>
-              )}
-            </>
+          {firstArtistId && (
+            <Link
+              to={`/artist/${encodeURIComponent(firstArtistId)}`}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span>View artist</span>
+            </Link>
           )}
         </div>
       </div>

@@ -1,4 +1,3 @@
-import type { MusicSource } from '@melofy/shared';
 import { useEffect } from 'react';
 import { usePlayerDispatch, usePlayerState } from '../context/PlayerContext.js';
 
@@ -21,20 +20,15 @@ function monotonicNow(): number {
 }
 
 /**
- * Drives simulation playback ticks using monotonic `performance.now()` outside the pure reducer.
- * Cleans up intervals reliably under StrictMode, pause, unmount, and source switches away from demo.
+ * Fallback monotonic playback ticker used when HTMLMediaElement events are unavailable (e.g. JSDOM).
+ * Cleans up intervals reliably under StrictMode, pause, and unmount.
  */
-export function usePlaybackTimer(activeSource: MusicSource = 'demo'): void {
+export function usePlaybackTimer(enabled: boolean = true): void {
   const { isPlaying, activeTrack } = usePlayerState();
   const dispatch = usePlayerDispatch();
 
   useEffect(() => {
-    if (activeSource !== 'demo' && isPlaying) {
-      dispatch({ type: 'PAUSE' });
-      return;
-    }
-
-    if (activeSource !== 'demo' || !isPlaying || !activeTrack || activeTrack.source !== 'demo') {
+    if (!enabled || !isPlaying || !activeTrack) {
       return;
     }
 
@@ -60,5 +54,5 @@ export function usePlaybackTimer(activeSource: MusicSource = 'demo'): void {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [activeSource, activeTrack, dispatch, isPlaying]);
+  }, [activeTrack, dispatch, enabled, isPlaying]);
 }

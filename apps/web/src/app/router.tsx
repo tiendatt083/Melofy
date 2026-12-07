@@ -1,7 +1,8 @@
-import { DEMO_ALBUMS, DEMO_TRACKS, sanitizeReturnTo } from '@melofy/shared';
-import { Link, Route, Routes, useSearchParams } from 'react-router-dom';
+import { DEMO_ALBUMS, DEMO_TRACKS } from '@melofy/shared';
+import { Link, Route, Routes } from 'react-router-dom';
 import { AlbumPage } from '../features/album/index.js';
 import { ArtistPage } from '../features/artist/index.js';
+import { LoginPage, OAuthResultPage } from '../features/auth/index.js';
 import { HomePage } from '../features/home/index.js';
 import { useDiscoveryPlayback } from '../features/player/index.js';
 import { QueuePage } from '../features/queue/index.js';
@@ -10,7 +11,7 @@ import { ThemeSegmentedControl } from '../features/settings/index.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
 import { Badge, SectionHeader } from '../shared/components/index.js';
 import { getApiBaseUrl } from '../shared/config/env.js';
-import { AuthGuard } from '../shared/navigation/AuthGuard.js';
+import { AuthGuard, RoleGuard } from '../shared/navigation/AuthGuard.js';
 
 interface ShellRouteViewProps {
   title: string;
@@ -39,11 +40,11 @@ function ShellRouteView({
 
       <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <dt className="text-[var(--melofy-muted)]">Demo Tracks</dt>
+          <dt className="text-[var(--melofy-muted)]">Catalog Tracks</dt>
           <dd className="mt-1 text-lg font-semibold">{DEMO_TRACKS.length}</dd>
         </div>
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <dt className="text-[var(--melofy-muted)]">Demo Albums</dt>
+          <dt className="text-[var(--melofy-muted)]">Catalog Albums</dt>
           <dd className="mt-1 text-lg font-semibold">{DEMO_ALBUMS.length}</dd>
         </div>
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
@@ -51,32 +52,6 @@ function ShellRouteView({
           <dd className="mt-1 font-mono text-sm">{apiBase}</dd>
         </div>
       </dl>
-    </div>
-  );
-}
-
-function LoginShellView() {
-  const [params] = useSearchParams();
-  const returnTo = sanitizeReturnTo(params.get('returnTo'));
-
-  return (
-    <div className="space-y-6 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-6">
-      <div>
-        <h2 className="text-2xl font-bold">Welcome back.</h2>
-        <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-          Sign in flows (Google, gated Spotify, and demo entry) arrive in A14.
-        </p>
-        <p className="mt-2 font-mono text-xs text-[var(--melofy-muted)]">
-          Safe returnTo: {returnTo}
-        </p>
-      </div>
-
-      <Link
-        to={returnTo === '/' || returnTo.startsWith('/library') ? '/' : returnTo}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
-      >
-        Try Demo Mode
-      </Link>
     </div>
   );
 }
@@ -99,23 +74,23 @@ function NotFoundPage() {
 }
 
 function ConnectedHomePage() {
-  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
-  return <HomePage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+  const { playTrack, playAlbum } = useDiscoveryPlayback();
+  return <HomePage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
 }
 
 function ConnectedSearchPage() {
-  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
-  return <SearchPage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+  const { playTrack, playAlbum } = useDiscoveryPlayback();
+  return <SearchPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
 }
 
 function ConnectedArtistPage() {
-  const { playDemoTrack, playDemoAlbum } = useDiscoveryPlayback();
-  return <ArtistPage onPlayTrack={playDemoTrack} onPlayAlbum={playDemoAlbum} />;
+  const { playTrack, playAlbum } = useDiscoveryPlayback();
+  return <ArtistPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
 }
 
 function ConnectedAlbumPage() {
-  const { playDemoTrack, playAlbumTracks } = useDiscoveryPlayback();
-  return <AlbumPage onPlayTrack={playDemoTrack} onPlayAlbum={playAlbumTracks} />;
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  return <AlbumPage onPlayTrack={playTrack} onPlayAlbum={playAlbumTracks} />;
 }
 
 export function AppRoutes() {
@@ -127,6 +102,17 @@ export function AppRoutes() {
         <Route path="/artist/:id" element={<ConnectedArtistPage />} />
         <Route path="/album/:id" element={<ConnectedAlbumPage />} />
         <Route path="/queue" element={<QueuePage />} />
+        <Route
+          path="/top"
+          element={
+            <ShellRouteView
+              eyebrow="Charts"
+              title="Top Music"
+              description="Public Top tracks and artists ranked by real plays (full UI in A20)."
+              routePath="/top"
+            />
+          }
+        />
 
         <Route element={<AuthGuard />}>
           <Route
@@ -135,7 +121,7 @@ export function AppRoutes() {
               <ShellRouteView
                 eyebrow="Your Library"
                 title="Your Library"
-                description="Personal demo playlists route placeholder (implemented in A15)."
+                description="Personal playlists workspace (full UI in A15)."
                 routePath="/library"
               />
             }
@@ -146,7 +132,7 @@ export function AppRoutes() {
               <ShellRouteView
                 eyebrow="Your Library"
                 title="Liked Songs"
-                description="Saved demo favorites route placeholder (implemented in A18)."
+                description="Saved favorite tracks (full UI in A18)."
                 routePath="/liked"
               />
             }
@@ -157,7 +143,7 @@ export function AppRoutes() {
               <ShellRouteView
                 eyebrow="Private Playlist"
                 title="Playlist Detail"
-                description="Playlist editor and track reorder route placeholder (implemented in A16–A17)."
+                description="Playlist editor and track reorder workspace (full UI in A16–A17)."
                 routePath="/playlist/:id"
               />
             }
@@ -168,19 +154,8 @@ export function AppRoutes() {
               <ShellRouteView
                 eyebrow="Your Activity"
                 title="Recently Played"
-                description="Simulated demo session history route placeholder (implemented in A19)."
+                description="Playback history log (full UI in A19)."
                 routePath="/recently-played"
-              />
-            }
-          />
-          <Route
-            path="/top"
-            element={
-              <ShellRouteView
-                eyebrow="Demo Data"
-                title="Top Music"
-                description="Demo sample rankings and gated Spotify top items route placeholder (implemented in A20)."
-                routePath="/top"
               />
             }
           />
@@ -191,7 +166,7 @@ export function AppRoutes() {
                 <ShellRouteView
                   eyebrow="Your Music Space"
                   title="Settings"
-                  description="Theme, account, and gated Spotify connection route placeholder (full account UI in A21)."
+                  description="Theme, account preferences, and Creator role request (full UI in A21)."
                   routePath="/settings"
                 />
                 <section className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5">
@@ -204,22 +179,40 @@ export function AppRoutes() {
               </div>
             }
           />
+
+          <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
+            <Route
+              path="/studio"
+              element={
+                <ShellRouteView
+                  eyebrow="Creator Studio"
+                  title="Creator Studio"
+                  description="Artist profile, album manager, and audio upload workspace (full UI in A22)."
+                  routePath="/studio"
+                />
+              }
+            />
+          </Route>
+
+          <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
+            <Route
+              path="/admin"
+              element={
+                <ShellRouteView
+                  eyebrow="Administration"
+                  title="Admin Console"
+                  description="Track moderation, Creator approval requests, and user roles (full UI in A23)."
+                  routePath="/admin"
+                />
+              }
+            />
+          </Route>
         </Route>
       </Route>
 
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginShellView />} />
-        <Route
-          path="/auth/result"
-          element={
-            <ShellRouteView
-              eyebrow="Authentication"
-              title="Authentication Result"
-              description="OAuth callback result handler placeholder (implemented in A14)."
-              routePath="/auth/result"
-            />
-          }
-        />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/result" element={<OAuthResultPage />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

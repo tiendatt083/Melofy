@@ -2,10 +2,9 @@ import { DEMO_TRACKS } from '@melofy/shared';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { QueuePage } from '../src/features/queue/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
 
 function renderQueue(initialTracks = DEMO_TRACKS.slice(0, 3)) {
   const initialQueue = initialTracks.map((track, idx) => ({
@@ -37,14 +36,6 @@ function renderQueue(initialTracks = DEMO_TRACKS.slice(0, 3)) {
 }
 
 describe('A12 Queue page and shuffle UI', () => {
-  beforeEach(() => {
-    setMockApiEnabled(true);
-  });
-
-  afterEach(() => {
-    setMockApiEnabled(null);
-  });
-
   it('loads empty queue sample, adds duplicate demo track, reorders via accessible Up/Down, and removes current cleanly', async () => {
     const user = userEvent.setup();
     renderQueue([]);
@@ -57,7 +48,7 @@ describe('A12 Queue page and shuffle UI', () => {
     expect(screen.getByText('3 tracks')).toBeInTheDocument();
 
     // Add duplicate track Midnight Dreams via dropdown
-    await user.click(screen.getByRole('button', { name: 'Add demo track to queue' }));
+    await user.click(screen.getByRole('button', { name: 'Add track to queue' }));
     await user.click(screen.getByRole('menuitem', { name: /Midnight Dreams/i }));
     expect(screen.getByText('4 tracks')).toBeInTheDocument();
 

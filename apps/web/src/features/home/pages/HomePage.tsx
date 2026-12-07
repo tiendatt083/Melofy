@@ -1,4 +1,4 @@
-import type { AlbumDto, MusicSource, TrackDto } from '@melofy/shared';
+import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Disc3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -19,7 +19,6 @@ import { HomeHero } from '../components/HomeHero.js';
 import { useHomeData } from '../hooks/useHomeData.js';
 
 export interface HomePageProps {
-  source?: MusicSource;
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
 }
@@ -48,9 +47,9 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ source = 'demo', onPlayTrack, onPlayAlbum }: HomePageProps) {
+export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
   const { status: authStatus } = useAuthSession();
-  const { data, recentHistory, error, isLoading, reload } = useHomeData(source);
+  const { data, recentHistory, error, isLoading, reload } = useHomeData();
 
   if (isLoading) {
     return <HomeSkeleton />;
@@ -76,7 +75,7 @@ export function HomePage({ source = 'demo', onPlayTrack, onPlayAlbum }: HomePage
     return (
       <EmptyState
         title="No catalog items available"
-        description="The demo catalog returned no albums, tracks, or artists."
+        description="The Melofy catalog returned no albums, tracks, or artists."
         icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
         action={<Button onClick={reload}>Refresh catalog</Button>}
       />
@@ -114,12 +113,7 @@ export function HomePage({ source = 'demo', onPlayTrack, onPlayAlbum }: HomePage
           <SectionHeader
             headingId="home-fresh-picks"
             title="Fresh picks"
-            action={
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="demo">Demo collection</Badge>
-                {!onPlayTrack && <Badge tone="neutral">Playback controls unlock in A10</Badge>}
-              </div>
-            }
+            action={<Badge tone="demo">Catalog picks</Badge>}
           />
 
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
@@ -128,6 +122,7 @@ export function HomePage({ source = 'demo', onPlayTrack, onPlayAlbum }: HomePage
               <span className="w-10 shrink-0" />
               <span className="flex-1">Track</span>
               <span className="flex-1">Album</span>
+              <span className="hidden w-24 text-right sm:block">Plays</span>
               <span className="w-12 text-right">Time</span>
             </div>
 

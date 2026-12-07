@@ -3,7 +3,6 @@ import { Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '../utils/cn.js';
 import { formatReleaseYear } from '../utils/format.js';
-import { Badge } from './Badge.js';
 import { IconButton } from './IconButton.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
@@ -11,13 +10,12 @@ const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 export interface AlbumCardProps {
   album: AlbumDto;
   onPlay?: (album: AlbumDto) => void;
-  showSourceBadge?: boolean;
   className?: string;
 }
 
-export function AlbumCard({ album, onPlay, showSourceBadge = false, className }: AlbumCardProps) {
+export function AlbumCard({ album, onPlay, className }: AlbumCardProps) {
   const year = formatReleaseYear(album.releaseDate);
-  const href = `/album/${encodeURIComponent(album.id)}?source=${album.source}`;
+  const href = `/album/${encodeURIComponent(album.id)}`;
   const artistsLabel =
     album.artistNames.length > 0 ? album.artistNames.join(', ') : 'Unknown artist';
 
@@ -40,32 +38,25 @@ export function AlbumCard({ album, onPlay, showSourceBadge = false, className }:
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>
-        {onPlay && album.source === 'demo' && (
+        {onPlay && (
           <IconButton
             label={`Play ${album.title}`}
             variant="primary"
             size="md"
             onClick={() => onPlay(album)}
-            className="absolute right-2.5 bottom-2.5 shadow-lg opacity-95 transition-opacity group-hover:opacity-100"
+            className="absolute right-2.5 bottom-2.5 opacity-95 shadow-lg transition-opacity group-hover:opacity-100"
             icon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
           />
         )}
       </div>
 
       <div className="mt-3 min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            to={href}
-            className="truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
-          >
-            {album.title}
-          </Link>
-          {(showSourceBadge || album.source === 'spotify') && (
-            <Badge tone={album.source === 'spotify' ? 'spotify' : 'demo'}>
-              {album.source === 'spotify' ? 'Spotify' : 'Demo'}
-            </Badge>
-          )}
-        </div>
+        <Link
+          to={href}
+          className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
+        >
+          {album.title}
+        </Link>
         <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
           {artistsLabel}
           {year ? ` · ${year}` : ''}

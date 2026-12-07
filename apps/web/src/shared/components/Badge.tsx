@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../utils/cn.js';
 
-export type BadgeTone = 'demo' | 'spotify' | 'simulation' | 'neutral';
+export type BadgeTone = 'demo' | 'accent' | 'neutral';
 
 export interface BadgeProps {
   tone?: BadgeTone;
@@ -11,9 +11,7 @@ export interface BadgeProps {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   demo: 'border-[var(--melofy-accent)]/40 bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]',
-  spotify: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  simulation:
-    'border-[var(--melofy-border)] bg-[var(--melofy-accent-soft)] text-[var(--melofy-text)]',
+  accent: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   neutral: 'border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)]',
 };
 

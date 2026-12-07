@@ -1,5 +1,6 @@
-import type { MusicSource, ThemeMode } from '@melofy/shared';
+import type { ThemeMode } from '@melofy/shared';
 import type { ReactNode } from 'react';
+import { AuthProvider } from '../features/auth/index.js';
 import { PlayerProvider, PlayerRuntime, type PlayerState } from '../features/player/index.js';
 import { ThemeProvider, useTheme, type ThemeSyncHandler } from '../features/settings/index.js';
 import { MelofyToaster } from '../shared/components/Toast.js';
@@ -13,7 +14,6 @@ interface AppProvidersProps {
   authState?: AuthSessionContextValue;
   initialTheme?: ThemeMode;
   initialPlayerState?: Partial<PlayerState>;
-  playerSource?: MusicSource;
   onSyncTheme?: ThemeSyncHandler;
 }
 
@@ -27,18 +27,21 @@ export function AppProviders({
   authState,
   initialTheme,
   initialPlayerState,
-  playerSource = 'demo',
   onSyncTheme,
 }: AppProvidersProps) {
-  return (
-    <AuthSessionProvider value={authState}>
-      <ThemeProvider initialTheme={initialTheme} onSyncTheme={onSyncTheme}>
-        <PlayerProvider initialState={initialPlayerState}>
-          <PlayerRuntime source={playerSource} />
-          {children}
-          <ThemedToaster />
-        </PlayerProvider>
-      </ThemeProvider>
-    </AuthSessionProvider>
+  const inner = (
+    <ThemeProvider initialTheme={initialTheme} onSyncTheme={onSyncTheme}>
+      <PlayerProvider initialState={initialPlayerState}>
+        <PlayerRuntime />
+        {children}
+        <ThemedToaster />
+      </PlayerProvider>
+    </ThemeProvider>
   );
+
+  if (authState !== undefined) {
+    return <AuthSessionProvider value={authState}>{inner}</AuthSessionProvider>;
+  }
+
+  return <AuthProvider>{inner}</AuthProvider>;
 }

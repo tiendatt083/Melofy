@@ -30,12 +30,12 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             Your mood.
           </h1>
           <p className="text-sm text-violet-100/90">
-            Discover, collect and organize your own sound space with demo catalog simulation.
+            Discover, stream, and organize your personal music library.
           </p>
         </div>
 
         <p className="text-xs text-violet-200/80">
-          Demo mode works offline without Spotify credentials.
+          Browse and stream the public catalog as a guest or sign in with Google.
         </p>
       </section>
 

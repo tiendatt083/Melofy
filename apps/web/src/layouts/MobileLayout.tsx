@@ -2,9 +2,11 @@ import { Link, NavLink } from 'react-router-dom';
 import { MobileMiniPlayer } from '../features/player/index.js';
 import { Badge } from '../shared/components/Badge.js';
 import { Modal } from '../shared/components/Modal.js';
+import { useAuthSession } from '../shared/navigation/AuthGuard.js';
 import {
   LIBRARY_NAV_ITEMS,
   MOBILE_BOTTOM_NAV_ITEMS,
+  ROLE_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
   WORKSPACE_NAV_ITEMS,
 } from '../shared/navigation/navConfig.js';
@@ -16,14 +18,26 @@ export interface MobileNavDrawerProps {
 }
 
 export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
-  const allItems = [...WORKSPACE_NAV_ITEMS, ...LIBRARY_NAV_ITEMS, SETTINGS_NAV_ITEM];
+  const { status, user } = useAuthSession();
+  const visibleRoleItems = ROLE_NAV_ITEMS.filter(
+    (item) =>
+      status === 'authenticated' &&
+      user &&
+      (!item.allowedRoles || item.allowedRoles.includes(user.role)),
+  );
+  const allItems = [
+    ...WORKSPACE_NAV_ITEMS,
+    ...LIBRARY_NAV_ITEMS,
+    ...visibleRoleItems,
+    SETTINGS_NAV_ITEM,
+  ];
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Navigation"
-      description="Explore Melofy demo catalog and workspace routes."
+      description="Explore Melofy catalog and workspace routes."
       size="sm"
     >
       <nav aria-label="Mobile menu navigation">
@@ -90,13 +104,16 @@ export function MobileBottomChrome() {
 }
 
 export function MobileLayout({ children }: { children: React.ReactNode }) {
+  const { status, user } = useAuthSession();
+  const roleLabel = status === 'authenticated' && user ? user.role : 'Guest';
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--melofy-bg)] text-[var(--melofy-text)]">
       <div className="flex items-center justify-between border-b border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-3">
         <Link to="/" className="text-base font-semibold">
           melofy.
         </Link>
-        <Badge tone="demo">Demo</Badge>
+        <Badge tone={status === 'authenticated' ? 'accent' : 'neutral'}>{roleLabel}</Badge>
       </div>
       <main className="flex-1 overflow-y-auto px-4 py-4">{children}</main>
       <MobileBottomChrome />

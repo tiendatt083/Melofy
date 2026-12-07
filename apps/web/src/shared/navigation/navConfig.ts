@@ -1,3 +1,4 @@
+import type { UserRole } from '@melofy/shared';
 import {
   Clock,
   Compass,
@@ -5,8 +6,10 @@ import {
   Home,
   Library,
   ListMusic,
+  Mic2,
   Search,
   Settings,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -16,12 +19,13 @@ export interface NavItem {
   shortLabel?: string;
   icon: LucideIcon;
   requiresAuth?: boolean;
+  allowedRoles?: readonly UserRole[];
 }
 
 export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/search', label: 'Search', icon: Search },
-  { to: '/top', label: 'Top Music', icon: Compass, requiresAuth: true },
+  { to: '/top', label: 'Top Music', icon: Compass },
 ];
 
 export const LIBRARY_NAV_ITEMS: readonly NavItem[] = [
@@ -29,6 +33,23 @@ export const LIBRARY_NAV_ITEMS: readonly NavItem[] = [
   { to: '/liked', label: 'Liked Songs', shortLabel: 'Liked', icon: Heart, requiresAuth: true },
   { to: '/recently-played', label: 'Recently Played', icon: Clock, requiresAuth: true },
   { to: '/queue', label: 'Queue', icon: ListMusic },
+];
+
+export const ROLE_NAV_ITEMS: readonly NavItem[] = [
+  {
+    to: '/studio',
+    label: 'Creator Studio',
+    icon: Mic2,
+    requiresAuth: true,
+    allowedRoles: ['CREATOR', 'ADMIN'],
+  },
+  {
+    to: '/admin',
+    label: 'Admin',
+    icon: ShieldCheck,
+    requiresAuth: true,
+    allowedRoles: ['ADMIN'],
+  },
 ];
 
 export const SETTINGS_NAV_ITEM: NavItem = {

@@ -1,6 +1,6 @@
-import type { AlbumDto, MusicSource, TrackDto } from '@melofy/shared';
+import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2, UserX } from 'lucide-react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   AlbumCard,
   AlbumCardSkeleton,
@@ -19,10 +19,6 @@ import { useArtistDetail } from '../hooks/useArtistDetail.js';
 export interface ArtistPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
-}
-
-function parseMusicSource(raw: string | null): MusicSource {
-  return raw === 'spotify' ? 'spotify' : 'demo';
 }
 
 function ArtistSkeleton() {
@@ -61,8 +57,6 @@ function ArtistSkeleton() {
 
 export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const source = parseMusicSource(searchParams.get('source'));
 
   const {
     artist,
@@ -77,7 +71,7 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
     isLoadingMoreAlbums,
     reload,
     loadMoreAlbums,
-  } = useArtistDetail(id, source);
+  } = useArtistDetail(id);
 
   if (isLoading) {
     return <ArtistSkeleton />;
@@ -131,9 +125,11 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
     return null;
   }
 
+  const totalPlayCount = tracks.reduce((sum, track) => sum + Math.max(0, track.playCount), 0);
+
   return (
     <div className="space-y-8">
-      <ArtistHeader artist={artist} albumCount={albums.length} />
+      <ArtistHeader artist={artist} albumCount={albums.length} totalPlayCount={totalPlayCount} />
 
       <section
         id="artist-discography"
@@ -198,17 +194,12 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
         )}
       </section>
 
-      {artist.source === 'demo' && albums.length > 0 && (
+      {albums.length > 0 && (
         <section aria-labelledby="artist-tracks-heading" className="space-y-3">
           <SectionHeader
             headingId="artist-tracks-heading"
             title="Tracks from albums"
-            action={
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="demo">Demo tracks</Badge>
-                {!onPlayTrack && <Badge tone="neutral">Playback controls unlock in A10</Badge>}
-              </div>
-            }
+            action={<Badge tone="demo">Catalog tracks</Badge>}
           />
 
           {isTracksLoading ? (
@@ -236,6 +227,7 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                 <span className="w-10 shrink-0" />
                 <span className="flex-1">Track</span>
                 <span className="flex-1">Album</span>
+                <span className="hidden w-24 text-right sm:block">Plays</span>
                 <span className="w-12 text-right">Time</span>
               </div>
 
@@ -250,7 +242,13 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                 ))}
               </div>
             </div>
-          ) : null}
+          ) : (
+            <EmptyState
+              title="No tracks found"
+              description="No tracks are available across this artist's listed albums."
+              icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
+            />
+          )}
         </section>
       )}
     </div>

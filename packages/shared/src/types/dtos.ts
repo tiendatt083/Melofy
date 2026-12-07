@@ -1,10 +1,12 @@
 import type {
   AuthProvider,
+  CreatorRequestStatus,
   ErrorCode,
-  MusicSource,
   SearchType,
   ThemeMode,
   TopTimeRange,
+  TrackStatus,
+  UserRole,
 } from './enums.js';
 
 export interface PaginationMeta {
@@ -45,14 +47,13 @@ export interface HealthDto {
   readiness: {
     catalog: 'ready';
     database: 'ready' | 'unconfigured' | 'unavailable';
+    storage?: 'ready' | 'unavailable';
   };
   timestamp: string;
 }
 
 export interface AuthProvidersDto {
   googleEnabled: boolean;
-  spotifyAuthEnabled: boolean;
-  spotifyCatalogEnabled: boolean;
   devDemoAuthEnabled: boolean;
 }
 
@@ -65,10 +66,11 @@ export interface AuthMeDto {
   id: string;
   displayName: string;
   avatarUrl: string | null;
+  role: UserRole;
+  creatorRequestStatus: CreatorRequestStatus | null;
   providers: AuthProvider[];
   connected: {
     google: boolean;
-    spotify: boolean;
   };
   preferences: {
     theme: ThemeMode;
@@ -80,35 +82,38 @@ export interface AuthMeDto {
 
 export interface TrackDto {
   id: string;
-  source: MusicSource;
   title: string;
   artistIds: string[];
   artistNames: string[];
   albumId: string;
   albumTitle: string;
+  trackNumber: number;
   durationMs: number;
+  audioUrl: string | null;
   coverUrl: string | null;
-  externalUrl: string | null;
+  playCount: number;
+  status: TrackStatus;
+  ownerUserId?: string | null;
+  createdAt: string;
 }
 
 export interface AlbumDto {
   id: string;
-  source: MusicSource;
   title: string;
   artistIds: string[];
   artistNames: string[];
   coverUrl: string | null;
   releaseDate: string | null;
   totalTracks: number | null;
-  externalUrl: string | null;
+  ownerUserId?: string | null;
 }
 
 export interface ArtistDto {
   id: string;
-  source: MusicSource;
   name: string;
+  bio?: string | null;
   coverUrl: string | null;
-  externalUrl: string | null;
+  ownerUserId?: string | null;
 }
 
 export interface HomeHeroDto {
@@ -121,17 +126,12 @@ export interface HomeHeroDto {
 }
 
 export interface HomeResponseDto {
-  source: MusicSource;
   hero: HomeHeroDto | null;
   sections: {
     discoverAlbums: AlbumDto[];
     freshPicks: TrackDto[];
     featuredArtists: ArtistDto[];
   };
-  attribution: {
-    provider: 'spotify';
-    notice: string;
-  } | null;
 }
 
 export interface SearchGroup<T> {
@@ -142,7 +142,6 @@ export interface SearchGroup<T> {
 }
 
 export interface SearchResponseDto {
-  source: MusicSource;
   query: string;
   type: SearchType;
   tracks?: SearchGroup<TrackDto>;
@@ -153,15 +152,21 @@ export interface SearchResponseDto {
 export interface TopTrackItemDto {
   rank: number;
   timeRange: TopTimeRange;
-  isSample: boolean;
+  periodPlayCount: number;
   track: TrackDto;
 }
 
 export interface TopArtistItemDto {
   rank: number;
   timeRange: TopTimeRange;
-  isSample: boolean;
+  totalPlayCount: number;
   artist: ArtistDto;
+}
+
+export interface GuestPlayResultDto {
+  trackId: string;
+  playCount: number;
+  counted: boolean;
 }
 
 export interface PlaylistSummaryDto {
@@ -198,11 +203,37 @@ export interface LikedTrackEntryDto {
   track: TrackDto;
 }
 
-export interface DemoHistoryItemDto {
+export interface PlaybackHistoryItemDto {
   id: string;
-  demoTrackId: string;
+  trackId: string;
   playbackSessionId: string;
   playedAt: string;
   listenedMs: number;
   track: TrackDto;
+}
+
+export interface CreatorRequestDto {
+  id: string;
+  userId: string;
+  stageName: string;
+  bio: string;
+  portfolioUrl: string | null;
+  status: CreatorRequestStatus;
+  reviewedBy: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTrackModerationDto extends TrackDto {
+  ownerDisplayName: string | null;
+}
+
+export interface AdminUserDto {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: UserRole;
+  createdAt: string;
+  trackCount: number;
 }

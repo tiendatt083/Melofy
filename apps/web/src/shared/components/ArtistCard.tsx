@@ -1,18 +1,16 @@
 import type { ArtistDto } from '@melofy/shared';
 import { Link } from 'react-router-dom';
 import { cn } from '../utils/cn.js';
-import { Badge } from './Badge.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
 export interface ArtistCardProps {
   artist: ArtistDto;
-  showSourceBadge?: boolean;
   className?: string;
 }
 
-export function ArtistCard({ artist, showSourceBadge = false, className }: ArtistCardProps) {
-  const href = `/artist/${encodeURIComponent(artist.id)}?source=${artist.source}`;
+export function ArtistCard({ artist, className }: ArtistCardProps) {
+  const href = `/artist/${encodeURIComponent(artist.id)}`;
 
   return (
     <article
@@ -38,19 +36,12 @@ export function ArtistCard({ artist, showSourceBadge = false, className }: Artis
         />
       </Link>
       <div className="mt-3 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            to={href}
-            className="truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
-          >
-            {artist.name}
-          </Link>
-          {(showSourceBadge || artist.source === 'spotify') && (
-            <Badge tone={artist.source === 'spotify' ? 'spotify' : 'demo'}>
-              {artist.source === 'spotify' ? 'Spotify' : 'Demo'}
-            </Badge>
-          )}
-        </div>
+        <Link
+          to={href}
+          className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
+        >
+          {artist.name}
+        </Link>
         <p className="mt-0.5 text-xs text-[var(--melofy-muted)]">Artist</p>
       </div>
     </article>

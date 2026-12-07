@@ -1,18 +1,18 @@
 import type { ArtistDto } from '@melofy/shared';
-import { ExternalLink, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../shared/components/index.js';
+import { formatPlayCount } from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
 export interface ArtistHeaderProps {
   artist: ArtistDto;
   albumCount?: number;
+  totalPlayCount?: number;
 }
 
-export function ArtistHeader({ artist, albumCount }: ArtistHeaderProps) {
-  const isSpotify = artist.source === 'spotify';
-
+export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeaderProps) {
   return (
     <section
       aria-labelledby="artist-page-heading"
@@ -32,9 +32,9 @@ export function ArtistHeader({ artist, albumCount }: ArtistHeaderProps) {
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            {isSpotify ? 'Spotify Artist' : 'Demo Artist'}
+            Melofy Artist
           </span>
-          <Badge tone={isSpotify ? 'spotify' : 'demo'}>{isSpotify ? 'Spotify' : 'Demo'}</Badge>
+          <Badge tone="demo">Artist</Badge>
         </div>
 
         <div>
@@ -45,10 +45,14 @@ export function ArtistHeader({ artist, albumCount }: ArtistHeaderProps) {
             {artist.name}
           </h1>
           <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            Explore the artist&apos;s albums and tracks.
+            {artist.bio || "Explore the artist's albums and tracks."}
             {albumCount !== undefined && (
               <span className="ml-1.5">
-                ({albumCount} {albumCount === 1 ? 'album' : 'albums'})
+                ({albumCount} {albumCount === 1 ? 'album' : 'albums'}
+                {totalPlayCount !== undefined && totalPlayCount > 0
+                  ? ` · ${formatPlayCount(totalPlayCount)}`
+                  : ''}
+                )
               </span>
             )}
           </p>
@@ -62,25 +66,13 @@ export function ArtistHeader({ artist, albumCount }: ArtistHeaderProps) {
             Explore albums
           </a>
 
-          {isSpotify && artist.externalUrl ? (
-            <a
-              href={artist.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
-            >
-              <span>Open in Spotify</span>
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
-          ) : (
-            <Link
-              to="/search"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Search catalog</span>
-            </Link>
-          )}
+          <Link
+            to="/search"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            <span>Search catalog</span>
+          </Link>
         </div>
       </div>
     </section>

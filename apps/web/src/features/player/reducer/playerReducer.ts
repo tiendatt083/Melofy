@@ -10,10 +10,9 @@ import {
 
 const REPEAT_CYCLE_ORDER: readonly RepeatMode[] = ['off', 'all', 'one'];
 
-export function isValidDemoTrack(track: TrackDto | null | undefined): track is TrackDto {
+export function isValidPlayableTrack(track: TrackDto | null | undefined): track is TrackDto {
   return Boolean(
     track &&
-    track.source === 'demo' &&
     typeof track.id === 'string' &&
     track.id.trim().length > 0 &&
     Number.isFinite(track.durationMs) &&
@@ -62,7 +61,7 @@ function buildQueueItems(
   const items: QueueItem[] = [];
   for (let i = 0; i < tracks.length; i += 1) {
     const track = tracks[i];
-    if (!isValidDemoTrack(track)) {
+    if (!isValidPlayableTrack(track)) {
       continue;
     }
     const queueId = allocateQueueId(track.id, usedIds, preferredQueueIds?.[i]);
@@ -202,7 +201,7 @@ function advanceTrack(
   const completedSession =
     !options.manual && state.playbackSessionId && state.accumulatedPlayedMs > 0
       ? {
-          demoTrackId: currentItem.track.id,
+          trackId: currentItem.track.id,
           playbackSessionId: state.playbackSessionId,
           listenedMs: Math.round(state.accumulatedPlayedMs),
           durationMs: currentItem.track.durationMs,
@@ -245,14 +244,14 @@ function advanceTrack(
 }
 
 /**
- * Pure simulation player reducer.
- * Enforces DEMO-only source guard, unique queueIds, >3s previous restart,
+ * Pure audio player reducer.
+ * Enforces playable track validation, unique queueIds, >3s previous restart,
  * repeat modes (off/one/all), and strict clamping of position & volume.
  */
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
   switch (action.type) {
     case 'PLAY_TRACK': {
-      if (!isValidDemoTrack(action.track)) {
+      if (!isValidPlayableTrack(action.track)) {
         return state;
       }
 
@@ -424,6 +423,37 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       };
     }
 
+    case 'SYNC_PROGRESS': {
+      if (
+        !state.isPlaying ||
+        state.queue.length === 0 ||
+        state.activeIndex < 0 ||
+        !Number.isFinite(action.positionMs)
+      ) {
+        return state;
+      }
+
+      const effectiveDuration =
+        action.durationMs && Number.isFinite(action.durationMs) && action.durationMs > 0
+          ? Math.round(action.durationMs)
+          : state.durationMs;
+      const nextPosition = clampPosition(action.positionMs, effectiveDuration, state.positionMs);
+      const rawForward = nextPosition - state.positionMs;
+      const deltaPlayed =
+        action.deltaPlayedMs !== undefined && Number.isFinite(action.deltaPlayedMs)
+          ? Math.max(0, action.deltaPlayedMs)
+          : rawForward > 0 && rawForward <= 2_000
+            ? rawForward
+            : 0;
+
+      return {
+        ...state,
+        positionMs: nextPosition,
+        durationMs: effectiveDuration,
+        accumulatedPlayedMs: state.accumulatedPlayedMs + deltaPlayed,
+      };
+    }
+
     case 'NEXT': {
       return advanceTrack(state, {
         manual: action.manual ?? true,
@@ -494,7 +524,7 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
     }
 
     case 'ADD_TO_QUEUE': {
-      if (!isValidDemoTrack(action.track)) {
+      if (!isValidPlayableTrack(action.track)) {
         return state;
       }
 

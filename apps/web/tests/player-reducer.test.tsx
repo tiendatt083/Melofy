@@ -6,7 +6,7 @@ import {
   PREVIOUS_RESTART_THRESHOLD_MS,
   clampPosition,
   clampVolume,
-  isValidDemoTrack,
+  isValidPlayableTrack,
   playerReducer,
 } from '../src/features/player/index.js';
 
@@ -14,11 +14,9 @@ const track1 = DEMO_TRACKS[0]!;
 const track2 = DEMO_TRACKS[1]!;
 const track3 = DEMO_TRACKS[2]!;
 
-const spotifyTrack: TrackDto = {
+const invalidIdTrack: TrackDto = {
   ...track1,
-  id: 'sp-track-001',
-  source: 'spotify',
-  externalUrl: 'https://open.spotify.com/track/sp-track-001',
+  id: '   ',
 };
 
 const invalidDurationTrack: TrackDto = {
@@ -42,13 +40,13 @@ describe('A10 playerReducer', () => {
     );
   });
 
-  it('enforces DEMO source guard and assigns unique queueIds for duplicate tracks', () => {
-    expect(isValidDemoTrack(track1)).toBe(true);
-    expect(isValidDemoTrack(spotifyTrack)).toBe(false);
-    expect(isValidDemoTrack(invalidDurationTrack)).toBe(false);
+  it('validates playable tracks and assigns unique queueIds for duplicate tracks', () => {
+    expect(isValidPlayableTrack(track1)).toBe(true);
+    expect(isValidPlayableTrack(invalidIdTrack)).toBe(false);
+    expect(isValidPlayableTrack(invalidDurationTrack)).toBe(false);
 
-    // Spotify track rejected when idle
-    expect(playerReducer(INITIAL_PLAYER_STATE, { type: 'PLAY_TRACK', track: spotifyTrack })).toBe(
+    // Invalid track rejected when idle
+    expect(playerReducer(INITIAL_PLAYER_STATE, { type: 'PLAY_TRACK', track: invalidIdTrack })).toBe(
       INITIAL_PLAYER_STATE,
     );
 
@@ -56,12 +54,12 @@ describe('A10 playerReducer', () => {
     const state1 = playerReducer(INITIAL_PLAYER_STATE, {
       type: 'PLAY_TRACK',
       track: track1,
-      queueContext: [track1, spotifyTrack, track2, track1, invalidDurationTrack],
+      queueContext: [track1, invalidIdTrack, track2, track1, invalidDurationTrack],
     });
     const state2 = playerReducer(INITIAL_PLAYER_STATE, {
       type: 'PLAY_TRACK',
       track: track1,
-      queueContext: [track1, spotifyTrack, track2, track1, invalidDurationTrack],
+      queueContext: [track1, invalidIdTrack, track2, track1, invalidDurationTrack],
     });
 
     expect(state1).toEqual(state2);
@@ -72,10 +70,10 @@ describe('A10 playerReducer', () => {
     expect(state1.isPlaying).toBe(true);
     expect(state1.durationMs).toBe(track1.durationMs);
 
-    // All-invalid SET_QUEUE preserves active demo playback; empty array clears queue
+    // All-invalid SET_QUEUE preserves active playback; empty array clears queue
     const rejectedSet = playerReducer(state1, {
       type: 'SET_QUEUE',
-      tracks: [spotifyTrack, invalidDurationTrack],
+      tracks: [invalidIdTrack, invalidDurationTrack],
     });
     expect(rejectedSet).toBe(state1);
 
@@ -235,13 +233,13 @@ describe('A10 playerReducer', () => {
     expect(state.repeatMode).toBe('off');
   });
 
-  it('adds duplicate demo tracks with unique queueIds, rejects spotify, removes current cleanly, and preserves activeIndex on reorder', () => {
+  it('adds duplicate tracks with unique queueIds, rejects invalid tracks, removes current cleanly, and preserves activeIndex on reorder', () => {
     const track4 = DEMO_TRACKS[3]!;
 
-    // Reject adding Spotify track to empty or non-empty queue
-    expect(playerReducer(INITIAL_PLAYER_STATE, { type: 'ADD_TO_QUEUE', track: spotifyTrack })).toBe(
-      INITIAL_PLAYER_STATE,
-    );
+    // Reject adding invalid track to queue
+    expect(
+      playerReducer(INITIAL_PLAYER_STATE, { type: 'ADD_TO_QUEUE', track: invalidIdTrack }),
+    ).toBe(INITIAL_PLAYER_STATE);
 
     // Adding first demo track activates paused at 0ms
     let state = playerReducer(INITIAL_PLAYER_STATE, { type: 'ADD_TO_QUEUE', track: track1 });

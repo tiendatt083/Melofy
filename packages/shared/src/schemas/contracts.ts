@@ -2,51 +2,66 @@ import { z } from 'zod';
 import { MELOFY_LIMITS } from '../constants/limits.js';
 import {
   AUTH_PROVIDERS,
-  MUSIC_SOURCES,
+  CREATOR_REQUEST_STATUSES,
   SEARCH_TYPES,
   THEME_MODES,
   TOP_ITEM_TYPES,
   TOP_TIME_RANGES,
+  TRACK_STATUSES,
+  USER_ROLES,
 } from '../types/enums.js';
 
-export const MusicSourceSchema = z.enum(MUSIC_SOURCES);
 export const AuthProviderSchema = z.enum(AUTH_PROVIDERS);
+export const UserRoleSchema = z.enum(USER_ROLES);
+export const TrackStatusSchema = z.enum(TRACK_STATUSES);
+export const CreatorRequestStatusSchema = z.enum(CREATOR_REQUEST_STATUSES);
 export const ThemeModeSchema = z.enum(THEME_MODES);
 export const SearchTypeSchema = z.enum(SEARCH_TYPES);
 export const TopItemTypeSchema = z.enum(TOP_ITEM_TYPES);
 export const TopTimeRangeSchema = z.enum(TOP_TIME_RANGES);
 
+const SafeAssetOrHttpsUrlSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (val) => val.startsWith('/') || val.startsWith('https://'),
+    'URL must be a relative path or HTTPS URL',
+  );
+
 export const TrackDtoSchema = z.object({
   id: z.string().min(1),
-  source: MusicSourceSchema,
   title: z.string().min(1),
   artistIds: z.array(z.string().min(1)).min(1),
   artistNames: z.array(z.string().min(1)).min(1),
   albumId: z.string().min(1),
   albumTitle: z.string().min(1),
+  trackNumber: z.number().int().positive(),
   durationMs: z.number().int().positive(),
-  coverUrl: z.string().min(1).nullable(),
-  externalUrl: z.string().url().nullable(),
+  audioUrl: SafeAssetOrHttpsUrlSchema.nullable(),
+  coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
+  playCount: z.number().int().nonnegative(),
+  status: TrackStatusSchema,
+  ownerUserId: z.string().min(1).nullable().optional(),
+  createdAt: z.string().min(1),
 });
 
 export const AlbumDtoSchema = z.object({
   id: z.string().min(1),
-  source: MusicSourceSchema,
   title: z.string().min(1),
   artistIds: z.array(z.string().min(1)).min(1),
   artistNames: z.array(z.string().min(1)).min(1),
-  coverUrl: z.string().min(1).nullable(),
+  coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
   releaseDate: z.string().min(1).nullable(),
-  totalTracks: z.number().int().positive().nullable(),
-  externalUrl: z.string().url().nullable(),
+  totalTracks: z.number().int().nonnegative().nullable(),
+  ownerUserId: z.string().min(1).nullable().optional(),
 });
 
 export const ArtistDtoSchema = z.object({
   id: z.string().min(1),
-  source: MusicSourceSchema,
   name: z.string().min(1),
-  coverUrl: z.string().min(1).nullable(),
-  externalUrl: z.string().url().nullable(),
+  bio: z.string().nullable().optional(),
+  coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
+  ownerUserId: z.string().min(1).nullable().optional(),
 });
 
 export const PlaylistCreateSchema = z
@@ -88,7 +103,6 @@ export const PlaylistPatchSchema = z
 
 export const PlaylistAddTrackSchema = z
   .object({
-    source: z.literal('demo'),
     trackId: z.string().trim().min(1).max(64),
     version: z.number().int().nonnegative(),
   })
@@ -103,9 +117,15 @@ export const PlaylistReorderSchema = z
 
 export const HistoryCreateSchema = z
   .object({
-    demoTrackId: z.string().trim().min(1).max(64),
+    trackId: z.string().trim().min(1).max(64),
     playbackSessionId: z.string().uuid(),
     listenedMs: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const GuestPlayEventSchema = z
+  .object({
+    playbackSessionId: z.string().uuid(),
   })
   .strict();
 
@@ -118,6 +138,66 @@ export const PreferencesPatchSchema = z
 export const DeleteAccountSchema = z
   .object({
     confirmText: z.literal('DELETE'),
+  })
+  .strict();
+
+export const CreatorArtistUpsertSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    bio: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+
+export const CreatorAlbumUpsertSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    releaseDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Release date must be YYYY-MM-DD')
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export const CreatorTrackPatchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    trackNumber: z.number().int().positive().optional(),
+  })
+  .strict()
+  .refine((val) => val.title !== undefined || val.trackNumber !== undefined, {
+    message: 'At least one of title or trackNumber must be provided',
+  });
+
+export const CreatorRequestCreateSchema = z
+  .object({
+    stageName: z.string().trim().min(2).max(80),
+    bio: z.string().trim().min(10).max(500),
+    portfolioUrl: z
+      .string()
+      .trim()
+      .url()
+      .refine((url) => url.startsWith('https://'), 'Portfolio URL must use https://')
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export const CreatorRequestReviewSchema = z
+  .object({
+    reviewNote: z.string().trim().max(300).nullable().optional(),
+  })
+  .strict();
+
+export const AdminTrackVisibilitySchema = z
+  .object({
+    status: TrackStatusSchema,
+  })
+  .strict();
+
+export const AdminUserRolePatchSchema = z
+  .object({
+    role: UserRoleSchema,
   })
   .strict();
 

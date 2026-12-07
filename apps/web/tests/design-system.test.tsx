@@ -46,48 +46,37 @@ function contrastRatio(fgHex: string, bgHex: string): number {
 
 const SAMPLE_ALBUM: AlbumDto = {
   id: 'demo-album-001',
-  source: 'demo',
   title: 'Velvet Nights',
   artistIds: ['demo-artist-001'],
   artistNames: ['Luna Collective'],
   coverUrl: '/assets/covers/melofy-01.svg',
   releaseDate: '2026-03-15',
   totalTracks: 6,
-  externalUrl: null,
+  ownerUserId: null,
 };
 
 const SAMPLE_ARTIST: ArtistDto = {
   id: 'demo-artist-001',
-  source: 'demo',
   name: 'Luna Collective',
   coverUrl: null,
-  externalUrl: null,
+  ownerUserId: null,
 };
 
-const SAMPLE_DEMO_TRACK: TrackDto = {
+const SAMPLE_TRACK: TrackDto = {
   id: 'demo-track-001',
-  source: 'demo',
   title: 'Midnight Dreams',
   artistIds: ['demo-artist-001'],
   artistNames: ['Luna Collective'],
   albumId: 'demo-album-001',
   albumTitle: 'Velvet Nights',
+  trackNumber: 1,
   durationMs: 222_000,
+  audioUrl: '/api/v1/media/seed/demo-track-001.mp3',
   coverUrl: '/assets/covers/melofy-01.svg',
-  externalUrl: null,
-};
-
-const SAMPLE_SPOTIFY_TRACK: TrackDto = {
-  id: 'sp-track-1',
-  source: 'spotify',
-  title: 'External Track',
-  artistIds: ['sp-artist-1'],
-  artistNames: ['External Artist'],
-  albumId: 'sp-album-1',
-  albumTitle: 'External Album',
-  durationMs: 185_000,
-  coverUrl: null,
-  externalUrl: 'https://open.spotify.com/track/sp-track-1',
+  playCount: 1480,
+  status: 'PUBLISHED',
+  ownerUserId: null,
+  createdAt: '2026-12-04T00:00:00.000Z',
 };
 
 describe('A02 Design system & reusable components', () => {
@@ -379,18 +368,12 @@ describe('A02 Design system & reusable components', () => {
     render(
       <MemoryRouter>
         <AlbumCard album={SAMPLE_ALBUM} onPlay={vi.fn()} />
-        <ArtistCard artist={SAMPLE_ARTIST} showSourceBadge />
+        <ArtistCard artist={SAMPLE_ARTIST} />
         <TrackRow
-          track={SAMPLE_DEMO_TRACK}
+          track={SAMPLE_TRACK}
           index={0}
           isActive
           isLiked
-          onPlay={onPlayTrack}
-          onToggleLike={onToggleLike}
-        />
-        <TrackRow
-          track={SAMPLE_SPOTIFY_TRACK}
-          index={1}
           onPlay={onPlayTrack}
           onToggleLike={onToggleLike}
         />
@@ -399,32 +382,25 @@ describe('A02 Design system & reusable components', () => {
 
     expect(screen.getByRole('link', { name: 'Velvet Nights' })).toHaveAttribute(
       'href',
-      '/album/demo-album-001?source=demo',
+      '/album/demo-album-001',
     );
     expect(screen.getByRole('link', { name: 'Luna Collective' })).toHaveAttribute(
       'href',
-      '/artist/demo-artist-001?source=demo',
+      '/artist/demo-artist-001',
     );
+    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
 
     const artistImg = screen.getByAltText('Luna Collective');
     expect(artistImg).toHaveAttribute('src', '/assets/covers/melofy-placeholder.svg');
 
     await user.click(screen.getByRole('button', { name: 'Play Midnight Dreams' }));
-    expect(onPlayTrack).toHaveBeenCalledWith(SAMPLE_DEMO_TRACK);
+    expect(onPlayTrack).toHaveBeenCalledWith(SAMPLE_TRACK);
 
     const unlikeBtn = screen.getByRole('button', {
       name: 'Remove Midnight Dreams from liked songs',
     });
     expect(unlikeBtn).toHaveAttribute('aria-pressed', 'true');
     await user.click(unlikeBtn);
-    expect(onToggleLike).toHaveBeenCalledWith(SAMPLE_DEMO_TRACK);
-
-    // Spotify track shows external link only, never demo play/like buttons
-    expect(screen.getByRole('link', { name: 'Open External Track in Spotify' })).toHaveAttribute(
-      'href',
-      'https://open.spotify.com/track/sp-track-1',
-    );
-    expect(screen.queryByRole('button', { name: 'Play External Track' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Like External Track/i })).not.toBeInTheDocument();
+    expect(onToggleLike).toHaveBeenCalledWith(SAMPLE_TRACK);
   });
 });

@@ -43,9 +43,9 @@ export function QueuePage() {
     <div className="space-y-8">
       <SectionHeader
         as="h1"
-        eyebrow="Demo Player"
+        eyebrow="Melofy Audio"
         title="Play queue"
-        subtitle="Manage what comes next in the simulation."
+        subtitle="Manage what comes next in your playback queue."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -68,7 +68,7 @@ export function QueuePage() {
             </Button>
 
             <Dropdown
-              triggerLabel="Add demo track to queue"
+              triggerLabel="Add track to queue"
               triggerClassName="min-h-9 w-auto whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 py-1.5 text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
               triggerIcon={
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium">
@@ -85,7 +85,7 @@ export function QueuePage() {
       {queue.length === 0 ? (
         <EmptyState
           title="Nothing queued yet"
-          description="Add a demo track or load a sample queue for silent simulation playback."
+          description="Add a track from the catalog or load a sample queue to start listening."
           icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -129,7 +129,7 @@ export function QueuePage() {
                     >
                       {isPlaying ? 'Pause' : 'Play'}
                     </Button>
-                    <Badge tone="demo">Simulation · No audio</Badge>
+                    <Badge tone="accent">Audio Queue</Badge>
                   </div>
                 }
               />
@@ -179,7 +179,7 @@ export function QueuePage() {
 
             {upcomingItems.length === 0 ? (
               <div className="rounded-[var(--melofy-radius-md)] border border-dashed border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-6 text-center text-sm text-[var(--melofy-muted)]">
-                No upcoming demo tracks queued. Use &ldquo;Add track&rdquo; to append more tracks.
+                No upcoming tracks queued. Use &ldquo;Add track&rdquo; to append more tracks.
               </div>
             ) : (
               <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
@@ -215,8 +215,7 @@ export function QueuePage() {
             )}
 
             <p className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-3 text-xs text-[var(--melofy-muted)]">
-              Use Move up / Move down controls to change order. No audio is streamed, and Spotify
-              tracks are never added to the demo queue.
+              Use Move up / Move down controls to reorder upcoming tracks in your audio queue.
             </p>
           </section>
         </>
@@ -230,7 +229,7 @@ export function QueuePage() {
           setIsClearAllOpen(false);
         }}
         title="Clear entire play queue?"
-        description="This removes the active demo track and all upcoming tracks from the simulation queue."
+        description="This removes the active track and all upcoming tracks from your play queue."
         confirmLabel="Clear all"
         tone="danger"
       />

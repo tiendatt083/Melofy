@@ -1,4 +1,4 @@
-import { DEMO_TRACKS, type AuthMeDto, type MusicSource } from '@melofy/shared';
+import { DEMO_TRACKS, type AuthMeDto } from '@melofy/shared';
 import { act, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,16 +10,15 @@ import {
   usePlayerProgress,
   usePlayerState,
 } from '../src/features/player/index.js';
+import type { AuthSessionContextValue } from '../src/shared/navigation/AuthGuard.js';
+import { api, clearCsrfToken, setCsrfToken } from '../src/shared/services/index.js';
 import {
   addMockFaultRule,
   clearMockFaultRules,
   getMockState,
   resetMockApiState,
   setMockAuthenticatedUser,
-} from '../src/mocks/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
-import type { AuthSessionContextValue } from '../src/shared/navigation/AuthGuard.js';
-import { api, clearCsrfToken, setCsrfToken } from '../src/shared/services/index.js';
+} from './helpers/mocks/index.js';
 
 const track1 = DEMO_TRACKS[0]!; // 222_000ms
 const shortTrack = DEMO_TRACKS.find((t) => t.id === 'demo-track-028')!; // 8_000ms (< 10s)
@@ -28,8 +27,10 @@ const AUTHENTICATED_USER: AuthMeDto = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   displayName: 'Melofy Demo User',
   avatarUrl: null,
+  role: 'USER',
+  creatorRequestStatus: null,
   providers: ['GOOGLE'],
-  connected: { google: true, spotify: false },
+  connected: { google: true },
   preferences: { theme: 'SYSTEM' },
   csrfToken: 'csrf_mock_session_token',
   lastAuthenticatedAt: '2026-12-04T00:00:00.000Z',
@@ -74,16 +75,12 @@ function PlayerProbe() {
 function renderPlayerRuntime(
   options: {
     authState?: AuthSessionContextValue;
-    playerSource?: MusicSource;
     strict?: boolean;
   } = {},
 ) {
   const tree = (
     <MemoryRouter>
-      <AppProviders
-        authState={options.authState ?? { status: 'unauthenticated', user: null }}
-        playerSource={options.playerSource ?? 'demo'}
-      >
+      <AppProviders authState={options.authState ?? { status: 'unauthenticated', user: null }}>
         <PlayerProbe />
       </AppProviders>
     </MemoryRouter>
@@ -92,26 +89,25 @@ function renderPlayerRuntime(
   return render(options.strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
-describe('A11 Playback timer and session tracking', () => {
+describe('A11/A14B Playback timer and Guest + User playCount tracking', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetMockApiState();
     clearMockFaultRules();
     clearCsrfToken();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     clearCsrfToken();
-    setMockApiEnabled(null);
   });
 
-  it('tracks monotonic elapsed time, ignores pause/seek in listenedMs, and emits history once at 10s', async () => {
+  it('tracks monotonic elapsed time, ignores pause/seek in listenedMs, and emits POST /history once at 10s for authenticated users', async () => {
     setMockAuthenticatedUser(AUTHENTICATED_USER);
     setCsrfToken(AUTHENTICATED_USER.csrfToken);
     const postSpy = vi.spyOn(api, 'post');
+    const initialPlayCount = getMockState().tracks.find((t) => t.id === track1.id)!.playCount;
 
     renderPlayerRuntime({
       authState: { status: 'authenticated', user: AUTHENTICATED_USER },
@@ -175,7 +171,7 @@ describe('A11 Playback timer and session tracking', () => {
     expect(screen.getByTestId('probe-acc')).toHaveTextContent('10000');
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(postSpy).toHaveBeenCalledWith('/history', {
-      demoTrackId: track1.id,
+      trackId: track1.id,
       playbackSessionId: sessionUuid,
       listenedMs: 10_000,
     });
@@ -186,6 +182,9 @@ describe('A11 Playback timer and session tracking', () => {
     });
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(getMockState().history).toHaveLength(1);
+    expect(getMockState().tracks.find((t) => t.id === track1.id)!.playCount).toBe(
+      initialPlayCount + 1,
+    );
   });
 
   it('tracks min(10s, duration) on short track auto-advance and creates fresh session UUIDs under repeat one', async () => {
@@ -214,7 +213,7 @@ describe('A11 Playback timer and session tracking', () => {
     expect(screen.getByTestId('probe-track')).toHaveTextContent(track1.id);
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(postSpy).toHaveBeenLastCalledWith('/history', {
-      demoTrackId: shortTrack.id,
+      trackId: shortTrack.id,
       playbackSessionId: session1,
       listenedMs: 8_000,
     });
@@ -239,56 +238,48 @@ describe('A11 Playback timer and session tracking', () => {
     });
     expect(postSpy).toHaveBeenCalledTimes(3);
     expect(postSpy).toHaveBeenLastCalledWith('/history', {
-      demoTrackId: shortTrack.id,
+      trackId: shortTrack.id,
       playbackSessionId: loopSessionB,
       listenedMs: 8_000,
     });
   });
 
-  it('never writes DB history for guests and cleans timers under StrictMode, unmount, and source switch', async () => {
+  it('emits Guest play event once at 10s without writing DB history and cleans timers under StrictMode & unmount', async () => {
     const postSpy = vi.spyOn(api, 'post');
     const clearIntervalSpy = vi.spyOn(window, 'clearInterval');
+    const initialPlayCount = getMockState().tracks.find((t) => t.id === track1.id)!.playCount;
 
-    const { rerender, unmount } = renderPlayerRuntime({
+    const { unmount } = renderPlayerRuntime({
       authState: { status: 'unauthenticated', user: null },
-      playerSource: 'demo',
       strict: true,
     });
 
     act(() => {
       screen.getByRole('button', { name: 'Play Long' }).click();
     });
+    const guestSessionId = screen.getByTestId('probe-session').textContent!;
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(12_000);
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
 
     expect(screen.getByTestId('probe-pos')).toHaveTextContent('12000');
-    expect(postSpy).not.toHaveBeenCalled();
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy).toHaveBeenCalledWith(
+      `/music/tracks/${encodeURIComponent(track1.id)}/play`,
+      { playbackSessionId: guestSessionId },
+      { skipAuthRedirect: true },
+    );
     expect(getMockState().history).toHaveLength(0);
-
-    // Switching source away from demo pauses and clears active interval
-    rerender(
-      <StrictMode>
-        <MemoryRouter>
-          <AppProviders
-            authState={{ status: 'unauthenticated', user: null }}
-            playerSource="spotify"
-          >
-            <PlayerProbe />
-          </AppProviders>
-        </MemoryRouter>
-      </StrictMode>,
+    expect(getMockState().tracks.find((t) => t.id === track1.id)!.playCount).toBe(
+      initialPlayCount + 1,
     );
 
-    expect(screen.getByTestId('probe-playing')).toHaveTextContent('false');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_000);
-    });
-    expect(screen.getByTestId('probe-pos')).toHaveTextContent('12000');
-    expect(clearIntervalSpy).toHaveBeenCalled();
-
     unmount();
+    expect(clearIntervalSpy).toHaveBeenCalled();
   });
 
   it('reuses exact playbackSessionId UUID on transient history retry', async () => {
@@ -328,7 +319,7 @@ describe('A11 Playback timer and session tracking', () => {
     expect(postSpy).toHaveBeenCalledTimes(2);
     expect(postSpy.mock.calls[0]?.[1]).toEqual(postSpy.mock.calls[1]?.[1]);
     expect(postSpy.mock.calls[1]?.[1]).toEqual({
-      demoTrackId: track1.id,
+      trackId: track1.id,
       playbackSessionId: sessionUuid,
       listenedMs: 10_000,
     });

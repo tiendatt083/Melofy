@@ -2,6 +2,7 @@ import { Disc3, ListMusic, Play } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../shared/components/index.js';
+import { formatPlayCount } from '../../../shared/utils/format.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
@@ -12,10 +13,10 @@ export interface NowPlayingPanelProps {
 
 /**
  * Right panel content (used in Desktop 300px aside and Tablet slide-over drawer).
- * Displays active demo artwork, artist/album links, simulation notice, and Up Next preview.
+ * Displays active track artwork, artist/album links, play count, and Up Next preview.
  */
 export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
-  const { activeTrack, activeIndex, queue } = usePlayerState();
+  const { activeTrack, activeIndex, isPlaying, queue } = usePlayerState();
   const actions = usePlayerActions();
 
   const upcomingPreview = activeIndex >= 0 ? queue.slice(activeIndex + 1, activeIndex + 4) : [];
@@ -26,7 +27,9 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[var(--melofy-text)]">Now Playing</h2>
-          <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
+          <Badge tone={isPlaying ? 'accent' : 'neutral'}>
+            {isPlaying ? 'Playing' : activeTrack ? 'Paused' : 'Ready'}
+          </Badge>
         </div>
 
         {activeTrack ? (
@@ -46,7 +49,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
 
             <div className="space-y-1">
               <Link
-                to={`/album/${encodeURIComponent(activeTrack.albumId)}?source=${activeTrack.source}`}
+                to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
                 onClick={onNavigate}
                 className="block truncate text-base font-bold text-[var(--melofy-text)] hover:underline"
               >
@@ -60,7 +63,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
                       {index > 0 && ', '}
                       {artistId ? (
                         <Link
-                          to={`/artist/${encodeURIComponent(artistId)}?source=${activeTrack.source}`}
+                          to={`/artist/${encodeURIComponent(artistId)}`}
                           onClick={onNavigate}
                           className="hover:text-[var(--melofy-text)] hover:underline"
                         >
@@ -74,7 +77,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
                 })}
               </p>
               <p className="truncate text-[11px] text-[var(--melofy-muted)]">
-                {activeTrack.albumTitle} · Demo simulation — no audio
+                {activeTrack.albumTitle} · {formatPlayCount(activeTrack.playCount)}
               </p>
             </div>
           </div>
@@ -84,10 +87,10 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
               <Disc3 className="h-7 w-7" aria-hidden="true" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[var(--melofy-text)]">
-              No demo track selected
+              No track selected
             </p>
             <p className="mt-1 text-xs text-[var(--melofy-muted)]">
-              Select a demo track or album to start silent simulation playback.
+              Select a track or album to start audio playback.
             </p>
           </div>
         )}
@@ -139,7 +142,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
             </ul>
           ) : (
             <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] p-3 text-xs text-[var(--melofy-muted)]">
-              Your demo queue stays with you as you browse.
+              Your queue stays with you as you browse.
             </div>
           )}
         </div>

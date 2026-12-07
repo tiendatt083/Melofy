@@ -9,7 +9,7 @@ export interface PlayerProgressBarProps {
 }
 
 /**
- * Isolated progress subscriber so 250ms simulation ticks only re-render this slider,
+ * Isolated progress subscriber so playback ticks only re-render this slider,
  * avoiding re-renders across the rest of the PlayerBar or application shell.
  */
 export function PlayerProgressBar({

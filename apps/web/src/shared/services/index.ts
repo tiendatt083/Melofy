@@ -1,9 +1,6 @@
-import { contractMockAdapter } from '../../mocks/contractMockAdapter.js';
 import { createApiClient, createTypedApiHelpers } from './apiClient.js';
 
-export const apiClient = createApiClient({
-  mockAdapter: import.meta.env.PROD && !import.meta.env.VITEST ? undefined : contractMockAdapter,
-});
+export const apiClient = createApiClient();
 
 export const api = createTypedApiHelpers(apiClient);
 

@@ -5,9 +5,8 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AlbumPage } from '../src/features/album/index.js';
-import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from '../src/mocks/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
-import { api, type PaginatedResult } from '../src/shared/services/index.js';
+import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
+import { api } from '../src/shared/services/index.js';
 
 function LocationTracker({
   onNavigateReady,
@@ -25,7 +24,7 @@ function LocationTracker({
 }
 
 function renderAlbum(
-  initialEntry: string = '/album/demo-album-001?source=demo',
+  initialEntry: string = '/album/demo-album-001',
   props: Parameters<typeof AlbumPage>[0] = {},
   onNavigateReady?: (nav: ReturnType<typeof useNavigate>) => void,
 ) {
@@ -46,17 +45,15 @@ describe('A09 Album detail page', () => {
   beforeEach(() => {
     resetMockApiState();
     clearMockFaultRules();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    setMockApiEnabled(null);
   });
 
-  it('loads deep-linked demo album metadata, artist link, complete duration, track list, and cover fallback', async () => {
+  it('loads deep-linked album metadata, artist link, complete duration, play counts, track list, and cover fallback', async () => {
     const user = userEvent.setup();
-    renderAlbum('/album/demo-album-001?source=demo');
+    renderAlbum('/album/demo-album-001');
 
     expect(screen.getByRole('status', { name: 'Loading album' })).toHaveAttribute(
       'aria-busy',
@@ -64,10 +61,10 @@ describe('A09 Album detail page', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Velvet Nights' })).toBeInTheDocument();
-    expect(screen.getByText(/Demo Album · 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Album · 2026/)).toBeInTheDocument();
     expect(screen.getAllByText('6 tracks')).toHaveLength(2);
     expect(screen.getByText('22 min')).toBeInTheDocument();
-    expect(screen.getByText('Playback controls unlock in A10')).toBeInTheDocument();
+    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
     expect(screen.getByText('Midnight Dreams')).toBeInTheDocument();
     expect(screen.getByText('Velvet Outro')).toBeInTheDocument();
 
@@ -76,7 +73,7 @@ describe('A09 Album detail page', () => {
     expect(coverImg.getAttribute('src')).toBe('/assets/covers/melofy-placeholder.svg');
 
     const artistLink = screen.getByRole('link', { name: 'Luna Collective' });
-    expect(artistLink).toHaveAttribute('href', '/artist/demo-artist-001?source=demo');
+    expect(artistLink).toHaveAttribute('href', '/artist/demo-artist-001');
     await user.click(artistLink);
     expect(screen.getByRole('heading', { name: 'Artist Route Stub' })).toBeInTheDocument();
   });
@@ -86,51 +83,62 @@ describe('A09 Album detail page', () => {
 
     const incompleteAlbum: AlbumDto = {
       id: 'demo-album-paged',
-      source: 'demo',
       title: 'Paged Horizon',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       coverUrl: null,
       releaseDate: null,
       totalTracks: null,
-      externalUrl: null,
+      ownerUserId: null,
     };
 
     const track1: TrackDto = {
       id: 'track-p1',
-      source: 'demo',
       title: 'Track One',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       albumId: 'demo-album-paged',
       albumTitle: 'Paged Horizon',
+      trackNumber: 1,
       durationMs: 200_000,
+      audioUrl: '/api/v1/media/seed/track-p1.mp3',
       coverUrl: null,
-      externalUrl: null,
+      playCount: 45,
+      status: 'PUBLISHED',
+      ownerUserId: null,
+      createdAt: '2026-12-04T00:00:00.000Z',
     };
     const track2: TrackDto = {
       id: 'track-p2',
-      source: 'demo',
       title: 'Track Two',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       albumId: 'demo-album-paged',
       albumTitle: 'Paged Horizon',
+      trackNumber: 2,
       durationMs: 200_000,
+      audioUrl: '/api/v1/media/seed/track-p2.mp3',
       coverUrl: null,
-      externalUrl: null,
+      playCount: 30,
+      status: 'PUBLISHED',
+      ownerUserId: null,
+      createdAt: '2026-12-04T00:00:00.000Z',
     };
     const track3: TrackDto = {
       id: 'track-p3',
-      source: 'demo',
       title: 'Track Three',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       albumId: 'demo-album-paged',
       albumTitle: 'Paged Horizon',
+      trackNumber: 3,
       durationMs: 200_000,
+      audioUrl: '/api/v1/media/seed/track-p3.mp3',
       coverUrl: null,
-      externalUrl: null,
+      playCount: 15,
+      status: 'PUBLISHED',
+      ownerUserId: null,
+      createdAt: '2026-12-04T00:00:00.000Z',
     };
 
     vi.spyOn(api, 'get').mockResolvedValue(incompleteAlbum);
@@ -146,11 +154,11 @@ describe('A09 Album detail page', () => {
         pagination: { limit: 2, offset: 2, hasMore: false },
       });
 
-    renderAlbum('/album/demo-album-paged?source=demo');
+    renderAlbum('/album/demo-album-paged');
     expect(await screen.findByRole('heading', { name: 'Paged Horizon' })).toBeInTheDocument();
 
     // No invented release year or premature total duration while hasMore: true
-    expect(screen.getByText('Demo Album')).toBeInTheDocument();
+    expect(screen.getByText('Audio Album')).toBeInTheDocument();
     expect(screen.queryByText(/\bmin\b|\bsec\b/)).not.toBeInTheDocument();
     expect(screen.getAllByText('2+ tracks').length).toBeGreaterThanOrEqual(1);
     expect(
@@ -173,7 +181,7 @@ describe('A09 Album detail page', () => {
     expect(paginatedSpy).toHaveBeenCalledTimes(3);
   });
 
-  it('wires demo-only play/like/add callbacks and keeps spotify metadata external-only', async () => {
+  it('wires play/like/add callbacks on album and tracks cleanly', async () => {
     const user = userEvent.setup();
     const onPlayAlbum = vi.fn();
     const onPlayTrack = vi.fn();
@@ -181,7 +189,7 @@ describe('A09 Album detail page', () => {
     const onAddTrackToPlaylist = vi.fn();
     const onAddAlbumToPlaylist = vi.fn();
 
-    const demoView = renderAlbum('/album/demo-album-001?source=demo', {
+    const albumView = renderAlbum('/album/demo-album-001', {
       onPlayAlbum,
       onPlayTrack,
       onToggleLikeTrack,
@@ -190,7 +198,7 @@ describe('A09 Album detail page', () => {
       onAddAlbumToPlaylist,
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Play demo' }));
+    await user.click(await screen.findByRole('button', { name: 'Play album' }));
     expect(onPlayAlbum).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Add to playlist' }));
@@ -207,64 +215,13 @@ describe('A09 Album detail page', () => {
     await user.click(screen.getByRole('button', { name: 'More actions for Midnight Dreams' }));
     await user.click(screen.getByRole('menuitem', { name: 'Add to playlist' }));
     expect(onAddTrackToPlaylist).toHaveBeenCalledTimes(1);
-    demoView.unmount();
-
-    // Spotify album: strictly external only, even if demo callbacks are passed
-    const spotifyAlbum: AlbumDto = {
-      id: 'sp-album-1',
-      source: 'spotify',
-      title: 'Spotify Release',
-      artistIds: ['sp-artist-1'],
-      artistNames: ['Spotify Artist'],
-      coverUrl: '/assets/covers/melofy-02.svg',
-      releaseDate: '2026-05-01',
-      totalTracks: 1,
-      externalUrl: 'https://open.spotify.com/album/sp-album-1',
-    };
-    const spotifyTrack: TrackDto = {
-      id: 'sp-track-1',
-      source: 'spotify',
-      title: 'Spotify External Track',
-      artistIds: ['sp-artist-1'],
-      artistNames: ['Spotify Artist'],
-      albumId: 'sp-album-1',
-      albumTitle: 'Spotify Release',
-      durationMs: 180_000,
-      coverUrl: '/assets/covers/melofy-02.svg',
-      externalUrl: 'https://open.spotify.com/track/sp-track-1',
-    };
-
-    vi.spyOn(api, 'get').mockResolvedValue(spotifyAlbum);
-    vi.spyOn(api, 'getPaginated').mockResolvedValue({
-      items: [spotifyTrack],
-      pagination: { limit: 20, offset: 0, hasMore: false },
-    } as PaginatedResult<unknown>);
-
-    renderAlbum('/album/sp-album-1?source=spotify', {
-      onPlayAlbum,
-      onPlayTrack,
-      onToggleLikeTrack,
-      onAddTrackToPlaylist,
-      onAddAlbumToPlaylist,
-    });
-
-    expect(await screen.findByRole('heading', { name: 'Spotify Release' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open in Spotify' })).toHaveAttribute(
-      'href',
-      'https://open.spotify.com/album/sp-album-1',
-    );
-    expect(screen.getByText('External metadata only')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Play demo' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add to playlist' })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Play Spotify External Track' }),
-    ).not.toBeInTheDocument();
+    albumView.unmount();
   });
 
   it('handles 404 missing album, ID-change cancellation, and 502 error retry recovery', async () => {
     const user = userEvent.setup();
 
-    const notFoundView = renderAlbum('/album/missing-album-404?source=demo');
+    const notFoundView = renderAlbum('/album/missing-album-404');
     expect(await screen.findByRole('heading', { name: 'Album not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Explore catalog' })).toHaveAttribute(
       'href',
@@ -281,7 +238,7 @@ describe('A09 Album detail page', () => {
       once: true,
     });
 
-    renderAlbum('/album/demo-album-002?source=demo');
+    renderAlbum('/album/demo-album-002');
     expect(
       await screen.findByRole('heading', { name: 'Unable to load album' }),
     ).toBeInTheDocument();
@@ -301,14 +258,14 @@ describe('A09 Album detail page', () => {
       () => new Promise(() => {}) as ReturnType<typeof api.getPaginated>,
     );
 
-    renderAlbum('/album/demo-album-001?source=demo', {}, (nav) => {
+    renderAlbum('/album/demo-album-001', {}, (nav) => {
       navRef = nav;
     });
     expect(signals).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(false);
 
     await act(async () => {
-      navRef?.('/album/demo-album-002?source=demo');
+      navRef?.('/album/demo-album-002');
     });
     expect(signals).toHaveLength(2);
     expect(signals[0]?.aborted).toBe(true);

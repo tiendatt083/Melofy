@@ -80,7 +80,7 @@ export function MobileMiniPlayer() {
   const artistsLabel =
     activeTrack && activeTrack.artistNames.length > 0
       ? activeTrack.artistNames.join(', ')
-      : 'Demo Artist';
+      : 'Melofy Artist';
 
   const closeSheet = () => {
     setExpanded(false);
@@ -98,7 +98,7 @@ export function MobileMiniPlayer() {
             type="button"
             aria-expanded={expanded}
             aria-label={
-              activeTrack ? `Expand player for ${activeTrack.title}` : 'Open expanded demo player'
+              activeTrack ? `Expand player for ${activeTrack.title}` : 'Open expanded player'
             }
             onClick={() => setExpanded(true)}
             className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[var(--melofy-radius-sm)] px-1 text-left transition-colors hover:bg-[var(--melofy-surface-hover)] motion-reduce:transition-none"
@@ -122,10 +122,12 @@ export function MobileMiniPlayer() {
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-[var(--melofy-text)]">
-                {activeTrack ? activeTrack.title : 'Demo player idle'}
+                {activeTrack ? activeTrack.title : 'Audio player idle'}
               </p>
               <p className="truncate text-[11px] text-[var(--melofy-muted)]">
-                {activeTrack ? `${artistsLabel} · Demo · No audio` : 'Simulation · No audio'}
+                {activeTrack
+                  ? `${artistsLabel} · ${activeTrack.albumTitle}`
+                  : 'Select a track to play'}
               </p>
             </div>
 
@@ -171,7 +173,7 @@ export function MobileMiniPlayer() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Expanded demo player"
+          aria-label="Expanded audio player"
           className="fixed inset-0 z-50 flex flex-col justify-between bg-[var(--melofy-bg)] px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)] text-[var(--melofy-text)] md:hidden"
         >
           {/* Sheet top header */}
@@ -186,7 +188,9 @@ export function MobileMiniPlayer() {
               <ChevronDown className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
+            <Badge tone={isPlaying ? 'accent' : 'neutral'}>
+              {isPlaying ? 'Now Playing' : 'Audio Player'}
+            </Badge>
 
             <Link
               to="/queue"
@@ -226,15 +230,15 @@ export function MobileMiniPlayer() {
                 <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[var(--melofy-accent-soft)] text-[var(--melofy-accent)]">
                   <Disc3 className="h-12 w-12" aria-hidden="true" />
                 </div>
-                <h2 className="text-lg font-bold">No demo track selected</h2>
+                <h2 className="text-lg font-bold">No track selected</h2>
                 <p className="text-sm text-[var(--melofy-muted)]">
-                  Pick a demo track from Home, Search, or Queue to start silent simulation.
+                  Pick a track from Home, Search, or Queue to start listening.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Interactive transport, seekbar, and simulated volume */}
+          {/* Interactive transport, seekbar, and audio volume */}
           <div className="mx-auto w-full max-w-sm space-y-5">
             <PlayerProgressBar disabled={!hasTrack} />
 
@@ -303,9 +307,10 @@ export function MobileMiniPlayer() {
               />
             </div>
 
+            {/* Interactive transport, seekbar, and volume */}
             <div className="flex items-center gap-3 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 py-2">
               <IconButton
-                label={volume === 0 ? 'Unmute simulated volume' : 'Mute simulated volume'}
+                label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
                 size="sm"
                 onClick={() =>
                   actions.setVolume(
@@ -326,8 +331,8 @@ export function MobileMiniPlayer() {
                 max={1}
                 step={0.05}
                 value={volume}
-                aria-label="Simulated volume"
-                aria-valuetext={`${Math.round(volume * 100)}% simulated volume`}
+                aria-label="Audio volume"
+                aria-valuetext={`${Math.round(volume * 100)}% volume`}
                 onChange={(event) => actions.setVolume(Number(event.target.value))}
                 style={{
                   background: `linear-gradient(to right, var(--melofy-primary) ${Math.round(volume * 100)}%, var(--melofy-border) ${Math.round(volume * 100)}%)`,

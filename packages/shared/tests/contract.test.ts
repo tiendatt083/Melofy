@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUTH_PROVIDERS,
+  AdminTrackVisibilitySchema,
+  AdminUserRolePatchSchema,
   AlbumDtoSchema,
   ArtistDtoSchema,
+  CREATOR_REQUEST_STATUSES,
+  CreatorAlbumUpsertSchema,
+  CreatorArtistUpsertSchema,
+  CreatorRequestCreateSchema,
+  CreatorRequestReviewSchema,
+  CreatorTrackPatchSchema,
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_TRACKS,
   DeleteAccountSchema,
   ErrorResponseSchema,
+  GuestPlayEventSchema,
   HistoryCreateSchema,
   MELOFY_LIMITS,
   PlaylistAddTrackSchema,
@@ -14,14 +24,27 @@ import {
   PlaylistPatchSchema,
   PlaylistReorderSchema,
   PreferencesPatchSchema,
+  TRACK_STATUSES,
   TrackDtoSchema,
+  USER_ROLES,
   getHistoryThresholdMs,
   isSafeReturnTo,
   sanitizeReturnTo,
 } from '../src/index.js';
 
-describe('Shared contract schemas & boundaries', () => {
-  it('validates all canonical demo DTO fixtures against Zod schemas', () => {
+describe('Shared contract schemas & boundaries (v2.0.0)', () => {
+  it('exposes v2.0.0 RBAC, media upload limits, and Google-only auth providers', () => {
+    expect(AUTH_PROVIDERS).toEqual(['GOOGLE']);
+    expect(USER_ROLES).toEqual(['USER', 'CREATOR', 'ADMIN']);
+    expect(TRACK_STATUSES).toEqual(['PUBLISHED', 'HIDDEN']);
+    expect(CREATOR_REQUEST_STATUSES).toEqual(['PENDING', 'APPROVED', 'REJECTED']);
+    expect(MELOFY_LIMITS.MAX_AUDIO_SIZE_BYTES).toBe(15 * 1024 * 1024);
+    expect(MELOFY_LIMITS.MAX_COVER_SIZE_BYTES).toBe(2 * 1024 * 1024);
+    expect(MELOFY_LIMITS.ALLOWED_AUDIO_MIME_TYPES).toContain('audio/mpeg');
+    expect(MELOFY_LIMITS.ALLOWED_IMAGE_MIME_TYPES).toContain('image/webp');
+  });
+
+  it('validates all canonical seed DTO fixtures against Zod schemas', () => {
     for (const track of DEMO_TRACKS) {
       expect(TrackDtoSchema.safeParse(track).success).toBe(true);
     }
@@ -46,15 +69,14 @@ describe('Shared contract schemas & boundaries', () => {
 
     expect(
       PlaylistAddTrackSchema.safeParse({
-        source: 'demo',
         trackId: 'demo-track-001',
         version: 0,
       }).success,
     ).toBe(true);
     expect(
       PlaylistAddTrackSchema.safeParse({
-        source: 'spotify',
-        trackId: 'sp-123',
+        source: 'demo',
+        trackId: 'demo-track-001',
         version: 0,
       }).success,
     ).toBe(false);
@@ -73,21 +95,28 @@ describe('Shared contract schemas & boundaries', () => {
     ).toBe(false);
   });
 
-  it('validates history, preferences, delete confirmation, and error envelope', () => {
+  it('validates history, guest play events, preferences, delete confirmation, and error envelope', () => {
     expect(
       HistoryCreateSchema.safeParse({
-        demoTrackId: 'demo-track-001',
+        trackId: 'demo-track-001',
         playbackSessionId: '550e8400-e29b-41d4-a716-446655440000',
         listenedMs: 10_000,
       }).success,
     ).toBe(true);
     expect(
       HistoryCreateSchema.safeParse({
-        demoTrackId: 'demo-track-001',
+        trackId: 'demo-track-001',
         playbackSessionId: '550e8400-e29b-41d4-a716-446655440000',
         listenedMs: -1,
       }).success,
     ).toBe(false);
+
+    expect(
+      GuestPlayEventSchema.safeParse({
+        playbackSessionId: '550e8400-e29b-41d4-a716-446655440000',
+      }).success,
+    ).toBe(true);
+    expect(GuestPlayEventSchema.safeParse({ playbackSessionId: 'bad-id' }).success).toBe(false);
 
     expect(PreferencesPatchSchema.safeParse({ theme: 'DARK' }).success).toBe(true);
     expect(PreferencesPatchSchema.safeParse({ theme: 'dark' }).success).toBe(false);
@@ -106,6 +135,56 @@ describe('Shared contract schemas & boundaries', () => {
         requestId: 'req_123',
       }).success,
     ).toBe(true);
+  });
+
+  it('validates Creator and Admin RBAC mutation schemas', () => {
+    expect(
+      CreatorArtistUpsertSchema.safeParse({
+        name: '  Moonlight Ensemble  ',
+        bio: 'Ambient indie studio.',
+      }).success,
+    ).toBe(true);
+    expect(CreatorArtistUpsertSchema.safeParse({ name: 'A' }).success).toBe(false);
+
+    expect(
+      CreatorAlbumUpsertSchema.safeParse({
+        title: 'Midnight Tape',
+        releaseDate: '2026-12-01',
+      }).success,
+    ).toBe(true);
+    expect(
+      CreatorAlbumUpsertSchema.safeParse({
+        title: 'Midnight Tape',
+        releaseDate: '12/01/2026',
+      }).success,
+    ).toBe(false);
+
+    expect(CreatorTrackPatchSchema.safeParse({ title: 'Updated Track' }).success).toBe(true);
+    expect(CreatorTrackPatchSchema.safeParse({}).success).toBe(false);
+
+    expect(
+      CreatorRequestCreateSchema.safeParse({
+        stageName: 'Luna Beats',
+        bio: 'Producing chill electronic instrumentals.',
+        portfolioUrl: 'https://melofy.example/luna',
+      }).success,
+    ).toBe(true);
+    expect(
+      CreatorRequestCreateSchema.safeParse({
+        stageName: 'Luna Beats',
+        bio: 'Producing chill electronic instrumentals.',
+        portfolioUrl: 'http://insecure.example',
+      }).success,
+    ).toBe(false);
+
+    expect(CreatorRequestReviewSchema.safeParse({ reviewNote: 'Verified artist.' }).success).toBe(
+      true,
+    );
+    expect(AdminTrackVisibilitySchema.safeParse({ status: 'HIDDEN' }).success).toBe(true);
+    expect(AdminTrackVisibilitySchema.safeParse({ status: 'ARCHIVED' }).success).toBe(false);
+
+    expect(AdminUserRolePatchSchema.safeParse({ role: 'CREATOR' }).success).toBe(true);
+    expect(AdminUserRolePatchSchema.safeParse({ role: 'SUPERADMIN' }).success).toBe(false);
   });
 
   it('computes history threshold and sanitizes returnTo safely', () => {

@@ -3,12 +3,16 @@ import { useEffect, useRef } from 'react';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { usePlayerProgress, usePlayerState } from '../context/PlayerContext.js';
-import { recordPlaybackHistory, type HistoryCreatePayload } from '../services/historyApi.js';
+import {
+  recordGuestTrackPlay,
+  recordPlaybackHistory,
+  type HistoryCreatePayload,
+} from '../services/historyApi.js';
 
 export const MAX_HISTORY_RETRIES = 1;
 export const HISTORY_RETRY_DELAY_MS = 1_500;
 
-function isRetryableHistoryError(status: number, code: string): boolean {
+function isRetryableTrackingError(status: number, code: string): boolean {
   if (code === 'ABORTED') {
     return false;
   }
@@ -16,9 +20,10 @@ function isRetryableHistoryError(status: number, code: string): boolean {
 }
 
 /**
- * Emits `POST /api/v1/history` at most once per qualifying authenticated demo playback session
- * (`accumulatedPlayedMs >= min(10s, durationMs)`), using the exact same UUID across retries.
- * Guests never persist history to DB.
+ * Tracks qualifying playback sessions (`accumulatedPlayedMs >= min(10s, durationMs)`):
+ * - `authenticated`: emits `POST /api/v1/history` (saves history + increments DB `playCount`).
+ * - `unauthenticated` (Guest): emits `POST /api/v1/music/tracks/:id/play` once per `playbackSessionId`.
+ * Waits while `authStatus === 'unknown'` so initial session check never triggers duplicate Guest plays.
  */
 export function usePlaybackSessionTracker(): void {
   const { status: authStatus } = useAuthSession();
@@ -48,18 +53,16 @@ export function usePlaybackSessionTracker(): void {
     };
   }, []);
 
-  // Reset user-scoped tracking state whenever session logs out or changes away from authenticated
+  // Reset tracking timers when auth state transitions between Guest and Authenticated
   useEffect(() => {
-    if (authStatus !== 'authenticated') {
-      clearAllRetryTimers();
-      recordedSessionsRef.current.clear();
-      inFlightSessionsRef.current.clear();
-      failedSessionsRef.current.clear();
-    }
+    clearAllRetryTimers();
+    recordedSessionsRef.current.clear();
+    inFlightSessionsRef.current.clear();
+    failedSessionsRef.current.clear();
   }, [authStatus]);
 
   useEffect(() => {
-    if (authStatus !== 'authenticated') {
+    if (authStatus === 'unknown') {
       return;
     }
 
@@ -67,12 +70,11 @@ export function usePlaybackSessionTracker(): void {
 
     if (
       activeTrack &&
-      activeTrack.source === 'demo' &&
       playbackSessionId &&
       accumulatedPlayedMs >= getHistoryThresholdMs(activeTrack.durationMs)
     ) {
       candidates.push({
-        demoTrackId: activeTrack.id,
+        trackId: activeTrack.id,
         playbackSessionId,
         listenedMs: Math.min(Math.round(accumulatedPlayedMs), activeTrack.durationMs),
       });
@@ -83,7 +85,7 @@ export function usePlaybackSessionTracker(): void {
       lastCompletedSession.listenedMs >= getHistoryThresholdMs(lastCompletedSession.durationMs)
     ) {
       candidates.push({
-        demoTrackId: lastCompletedSession.demoTrackId,
+        trackId: lastCompletedSession.trackId,
         playbackSessionId: lastCompletedSession.playbackSessionId,
         listenedMs: Math.min(
           Math.round(lastCompletedSession.listenedMs),
@@ -92,10 +94,13 @@ export function usePlaybackSessionTracker(): void {
       });
     }
 
+    const expectedMode = authStatus;
+
     const attemptSubmit = async (payload: HistoryCreatePayload, attempt: number): Promise<void> => {
       const sessionId = payload.playbackSessionId;
       if (
         !isMountedRef.current ||
+        authStatusRef.current !== expectedMode ||
         recordedSessionsRef.current.has(sessionId) ||
         inFlightSessionsRef.current.has(sessionId) ||
         failedSessionsRef.current.has(sessionId)
@@ -106,21 +111,27 @@ export function usePlaybackSessionTracker(): void {
       inFlightSessionsRef.current.add(sessionId);
 
       try {
-        await recordPlaybackHistory(payload);
+        if (expectedMode === 'authenticated') {
+          await recordPlaybackHistory(payload);
+        } else {
+          await recordGuestTrackPlay(payload.trackId, {
+            playbackSessionId: payload.playbackSessionId,
+          });
+        }
         inFlightSessionsRef.current.delete(sessionId);
-        if (isMountedRef.current && authStatusRef.current === 'authenticated') {
+        if (isMountedRef.current && authStatusRef.current === expectedMode) {
           recordedSessionsRef.current.add(sessionId);
         }
       } catch (err) {
         inFlightSessionsRef.current.delete(sessionId);
-        if (!isMountedRef.current || authStatusRef.current !== 'authenticated') {
+        if (!isMountedRef.current || authStatusRef.current !== expectedMode) {
           return;
         }
 
         const normalized = normalizeAxiosError(err);
         if (
           attempt < MAX_HISTORY_RETRIES &&
-          isRetryableHistoryError(normalized.status, normalized.code)
+          isRetryableTrackingError(normalized.status, normalized.code)
         ) {
           const delayMs =
             normalized.retryAfter !== undefined

@@ -15,9 +15,8 @@ import {
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
-  DEMO_TOP_SAMPLE_RANKINGS,
-  DEMO_TRACKS,
   DeleteAccountSchema,
+  GuestPlayEventSchema,
   HistoryCreateSchema,
   MELOFY_LIMITS,
   PlaylistAddTrackSchema,
@@ -27,7 +26,6 @@ import {
   PreferencesPatchSchema,
   findDemoAlbumById,
   findDemoArtistById,
-  findDemoTrackById,
   getHistoryThresholdMs,
 } from '@melofy/shared';
 import {
@@ -283,15 +281,32 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     if (!state.providers.devDemoAuthEnabled || (import.meta.env.PROD && !import.meta.env.VITEST)) {
       throw buildErrorResponse(config, 404, 'NOT_FOUND', 'Route not found');
     }
-    const body = (parsedBody as { userSlot?: 'primary' | 'secondary' } | undefined) ?? {};
+    const body =
+      (parsedBody as { userSlot?: 'primary' | 'secondary' | 'creator' | 'admin' } | undefined) ??
+      {};
     const user =
       body.userSlot === 'secondary'
         ? setMockAuthenticatedUser({
             id: '660e8400-e29b-41d4-a716-446655440001',
             displayName: 'Secondary Demo User',
+            role: 'USER',
             csrfToken: 'csrf_mock_secondary_token',
           })
-        : setMockAuthenticatedUser({});
+        : body.userSlot === 'creator'
+          ? setMockAuthenticatedUser({
+              id: '770e8400-e29b-41d4-a716-446655440002',
+              displayName: 'Melofy Creator',
+              role: 'CREATOR',
+              csrfToken: 'csrf_mock_creator_token',
+            })
+          : body.userSlot === 'admin'
+            ? setMockAuthenticatedUser({
+                id: '880e8400-e29b-41d4-a716-446655440003',
+                displayName: 'Melofy Admin',
+                role: 'ADMIN',
+                csrfToken: 'csrf_mock_admin_token',
+              })
+            : setMockAuthenticatedUser({ role: 'USER' });
     return buildSuccessResponse(config, 200, { success: true, data: user });
   }
 
@@ -330,18 +345,10 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
   }
 
   // --- Music Catalog ---
+  const findTrack = (id: string) => state.tracks.find((item) => item.id === id);
+
   if (method === 'GET' && path === '/music/home') {
-    const source = params.get('source') ?? 'demo';
-    if (source !== 'demo') {
-      if (!state.providers.spotifyCatalogEnabled) {
-        throw buildErrorResponse(config, 503, 'FEATURE_DISABLED', 'Spotify catalog is disabled');
-      }
-      if (!state.authenticatedUser?.connected.spotify) {
-        throw buildErrorResponse(config, 403, 'SPOTIFY_FORBIDDEN', 'Spotify account not connected');
-      }
-    }
     const homeData: HomeResponseDto = {
-      source: 'demo',
       hero: {
         eyebrow: 'FIND YOUR FREQUENCY',
         title: 'Music for every mood.',
@@ -355,22 +362,17 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           .map((id) => findDemoAlbumById(id))
           .filter((item): item is AlbumDto => Boolean(item)),
         freshPicks: DEMO_HOME_FEATURED.freshPickTrackIds
-          .map((id) => findDemoTrackById(id))
+          .map((id) => findTrack(id))
           .filter((item): item is TrackDto => Boolean(item)),
         featuredArtists: DEMO_HOME_FEATURED.featuredArtistIds
           .map((id) => findDemoArtistById(id))
           .filter((item): item is ArtistDto => Boolean(item)),
       },
-      attribution: null,
     };
     return buildSuccessResponse(config, 200, { success: true, data: homeData });
   }
 
   if (method === 'GET' && path === '/music/search') {
-    const source = params.get('source') ?? 'demo';
-    if (source !== 'demo' && !state.providers.spotifyCatalogEnabled) {
-      throw buildErrorResponse(config, 503, 'FEATURE_DISABLED', 'Spotify catalog is disabled');
-    }
     const q = (params.get('q') ?? '').trim();
     const type = (params.get('type') ?? 'all') as 'all' | 'track' | 'artist' | 'album';
     if (q.length < MELOFY_LIMITS.SEARCH_MIN_CHARS || q.length > MELOFY_LIMITS.SEARCH_MAX_CHARS) {
@@ -382,8 +384,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         { details: [{ path: 'q', message: 'Minimum 2 characters required' }] },
       );
     }
-    const maxLimit = source === 'spotify' ? MELOFY_LIMITS.SPOTIFY_SEARCH_MAX_LIMIT : 100;
-    const paging = parseLimitOffset(params, 10, maxLimit);
+    const paging = parseLimitOffset(params, MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT, 100);
     if (!paging) {
       throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination parameters');
     }
@@ -392,11 +393,12 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     const artistsOffset = Number(params.get('artistsOffset') ?? paging.offset);
     const albumsOffset = Number(params.get('albumsOffset') ?? paging.offset);
 
-    const matchedTracks = DEMO_TRACKS.filter(
+    const matchedTracks = state.tracks.filter(
       (t) =>
-        t.title.toLowerCase().includes(term) ||
-        t.artistNames.some((n) => n.toLowerCase().includes(term)) ||
-        t.albumTitle.toLowerCase().includes(term),
+        t.status === 'PUBLISHED' &&
+        (t.title.toLowerCase().includes(term) ||
+          t.artistNames.some((n) => n.toLowerCase().includes(term)) ||
+          t.albumTitle.toLowerCase().includes(term)),
     );
     const matchedArtists = DEMO_ARTISTS.filter((a) => a.name.toLowerCase().includes(term));
     const matchedAlbums = DEMO_ALBUMS.filter(
@@ -406,7 +408,6 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     );
 
     const payload: SearchResponseDto = {
-      source: 'demo',
       query: q,
       type,
       ...(type === 'all' || type === 'track'
@@ -422,9 +423,37 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     return buildSuccessResponse(config, 200, { success: true, data: payload });
   }
 
+  if (method === 'POST' && path.startsWith('/music/tracks/') && path.endsWith('/play')) {
+    const rawId = path.slice('/music/tracks/'.length, -'/play'.length);
+    const id = decodeURIComponent(rawId);
+    const parsed = GuestPlayEventSchema.safeParse(parsedBody);
+    if (!parsed.success) {
+      throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid guest play event');
+    }
+    const track = findTrack(id);
+    if (!track || track.status !== 'PUBLISHED') {
+      throw buildErrorResponse(config, 404, 'RESOURCE_NOT_FOUND', 'Track not found');
+    }
+    const dedupeKey = `${track.id}::${parsed.data.playbackSessionId}`;
+    let counted = false;
+    if (!state.guestPlaySessions.has(dedupeKey)) {
+      state.guestPlaySessions.add(dedupeKey);
+      track.playCount += 1;
+      counted = true;
+    }
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: {
+        trackId: track.id,
+        counted,
+        playCount: track.playCount,
+      },
+    });
+  }
+
   if (method === 'GET' && path.startsWith('/music/tracks/')) {
     const id = decodeURIComponent(path.slice('/music/tracks/'.length));
-    const track = findDemoTrackById(id);
+    const track = findTrack(id);
     if (!track) {
       throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
     }
@@ -471,7 +500,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       if (!paging) {
         throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
       }
-      const tracks = DEMO_TRACKS.filter((t) => t.albumId === album.id);
+      const tracks = state.tracks.filter((t) => t.albumId === album.id && t.status === 'PUBLISHED');
       const page = paginate(tracks, paging.limit, paging.offset);
       return buildSuccessResponse(config, 200, {
         success: true,
@@ -488,8 +517,6 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
   }
 
   if (method === 'GET' && path.startsWith('/music/top/')) {
-    const authErr = requireAuth(config, method);
-    if (authErr) throw authErr;
     const type = path.slice('/music/top/'.length);
     const timeRange = (params.get('timeRange') ?? 'medium_term') as TopTimeRange;
     if (type !== 'tracks' && type !== 'artists') {
@@ -503,12 +530,15 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
     }
     if (type === 'tracks') {
-      const all: TopTrackItemDto[] = DEMO_TOP_SAMPLE_RANKINGS.tracks[timeRange]
-        .map((id, idx) => {
-          const track = findDemoTrackById(id);
-          return track ? { rank: idx + 1, timeRange, isSample: true, track } : null;
-        })
-        .filter((x): x is TopTrackItemDto => Boolean(x));
+      const sorted = [...state.tracks]
+        .filter((t) => t.status === 'PUBLISHED')
+        .sort((a, b) => b.playCount - a.playCount);
+      const all: TopTrackItemDto[] = sorted.map((track, idx) => ({
+        rank: idx + 1,
+        timeRange,
+        periodPlayCount: track.playCount,
+        track,
+      }));
       const page = paginate(all, paging.limit, paging.offset);
       return buildSuccessResponse(config, 200, {
         success: true,
@@ -516,12 +546,22 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
       });
     }
-    const all: TopArtistItemDto[] = DEMO_TOP_SAMPLE_RANKINGS.artists[timeRange]
-      .map((id, idx) => {
-        const artist = findDemoArtistById(id);
-        return artist ? { rank: idx + 1, timeRange, isSample: true, artist } : null;
-      })
-      .filter((x): x is TopArtistItemDto => Boolean(x));
+    const artistTotals = new Map<string, number>();
+    for (const track of state.tracks) {
+      if (track.status !== 'PUBLISHED') continue;
+      for (const artistId of track.artistIds) {
+        artistTotals.set(artistId, (artistTotals.get(artistId) ?? 0) + track.playCount);
+      }
+    }
+    const sortedArtists = [...DEMO_ARTISTS].sort(
+      (a, b) => (artistTotals.get(b.id) ?? 0) - (artistTotals.get(a.id) ?? 0),
+    );
+    const all: TopArtistItemDto[] = sortedArtists.map((artist, idx) => ({
+      rank: idx + 1,
+      timeRange,
+      totalPlayCount: artistTotals.get(artist.id) ?? 0,
+      artist,
+    }));
     const page = paginate(all, paging.limit, paging.offset);
     return buildSuccessResponse(config, 200, {
       success: true,
@@ -623,9 +663,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       if (parsed.data.version !== playlist.version) {
         throw buildErrorResponse(config, 409, 'VERSION_CONFLICT', 'Playlist version conflict');
       }
-      const track = findDemoTrackById(parsed.data.trackId);
+      const track = findTrack(parsed.data.trackId);
       if (!track) {
-        throw buildErrorResponse(config, 422, 'INVALID_DEMO_TRACK', 'Unknown demo track');
+        throw buildErrorResponse(config, 422, 'INVALID_TRACK', 'Unknown track');
       }
       if (playlist.tracks.length >= MELOFY_LIMITS.MAX_TRACKS_PER_PLAYLIST) {
         throw buildErrorResponse(
@@ -741,21 +781,21 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     });
   }
 
-  if (path.startsWith('/library/liked/demo/')) {
+  if (path.startsWith('/library/liked/tracks/')) {
     const authErr = requireAuth(config, method);
     if (authErr) throw authErr;
-    const trackId = decodeURIComponent(path.slice('/library/liked/demo/'.length));
-    const track = findDemoTrackById(trackId);
+    const trackId = decodeURIComponent(path.slice('/library/liked/tracks/'.length));
+    const track = findTrack(trackId);
 
     if (method === 'GET') {
-      if (!track) throw buildErrorResponse(config, 422, 'INVALID_DEMO_TRACK', 'Unknown demo track');
+      if (!track) throw buildErrorResponse(config, 422, 'INVALID_TRACK', 'Unknown track');
       return buildSuccessResponse(config, 200, {
         success: true,
         data: { liked: state.liked.some((item) => item.track.id === trackId) },
       });
     }
     if (method === 'PUT') {
-      if (!track) throw buildErrorResponse(config, 422, 'INVALID_DEMO_TRACK', 'Unknown demo track');
+      if (!track) throw buildErrorResponse(config, 422, 'INVALID_TRACK', 'Unknown track');
       let entry = state.liked.find((item) => item.track.id === trackId);
       if (!entry) {
         entry = { id: nextMockUuid(), likedAt: new Date().toISOString(), track };
@@ -791,15 +831,15 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       if (!parsed.success) {
         throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid history payload');
       }
-      const track = findDemoTrackById(parsed.data.demoTrackId);
+      const track = findTrack(parsed.data.trackId);
       if (!track) {
-        throw buildErrorResponse(config, 422, 'INVALID_DEMO_TRACK', 'Unknown demo track');
+        throw buildErrorResponse(config, 422, 'INVALID_TRACK', 'Unknown track');
       }
       const existing = state.history.find(
         (h) => h.playbackSessionId === parsed.data.playbackSessionId,
       );
       if (existing) {
-        if (existing.demoTrackId !== parsed.data.demoTrackId) {
+        if (existing.trackId !== parsed.data.trackId) {
           throw buildErrorResponse(
             config,
             409,
@@ -821,9 +861,10 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           `listenedMs must be between ${threshold} and ${track.durationMs + MELOFY_LIMITS.HISTORY_OVERAGE_TOLERANCE_MS}`,
         );
       }
+      track.playCount += 1;
       const created = {
         id: nextMockUuid(),
-        demoTrackId: track.id,
+        trackId: track.id,
         playbackSessionId: parsed.data.playbackSessionId,
         playedAt: new Date().toISOString(),
         listenedMs: parsed.data.listenedMs,

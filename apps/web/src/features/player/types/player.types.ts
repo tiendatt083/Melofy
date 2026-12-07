@@ -11,7 +11,7 @@ export interface QueueItem {
 }
 
 export interface CompletedPlaybackSession {
-  demoTrackId: string;
+  trackId: string;
   playbackSessionId: string;
   listenedMs: number;
   durationMs: number;
@@ -68,6 +68,12 @@ export type PlayerAction =
       type: 'TICK';
       deltaMs: number;
       sessionId?: string;
+    }
+  | {
+      type: 'SYNC_PROGRESS';
+      positionMs: number;
+      durationMs?: number;
+      deltaPlayedMs?: number;
     }
   | {
       type: 'NEXT';

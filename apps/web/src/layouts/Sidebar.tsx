@@ -1,8 +1,10 @@
 import { AudioLines } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge } from '../shared/components/Badge.js';
+import { useAuthSession } from '../shared/navigation/AuthGuard.js';
 import {
   LIBRARY_NAV_ITEMS,
+  ROLE_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
   WORKSPACE_NAV_ITEMS,
   type NavItem,
@@ -34,6 +36,15 @@ function SidebarLink({ item }: { item: NavItem }) {
 }
 
 export function Sidebar() {
+  const { status, user } = useAuthSession();
+  const visibleRoleItems = ROLE_NAV_ITEMS.filter(
+    (item) =>
+      status === 'authenticated' &&
+      user &&
+      (!item.allowedRoles || item.allowedRoles.includes(user.role)),
+  );
+  const roleLabel = status === 'authenticated' && user ? user.role : 'Guest';
+
   return (
     <aside
       aria-label="Primary sidebar"
@@ -78,14 +89,32 @@ export function Sidebar() {
             ))}
           </ul>
         </div>
+
+        {visibleRoleItems.length > 0 && (
+          <div>
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
+              Studio & Admin
+            </p>
+            <ul className="space-y-1">
+              {visibleRoleItems.map((item) => (
+                <li key={item.to}>
+                  <SidebarLink item={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </nav>
 
       <div className="space-y-2 border-t border-[var(--melofy-border)] p-3">
         <SidebarLink item={SETTINGS_NAV_ITEM} />
         <div className="hidden xl:block">
-          <Badge tone="demo" className="w-full justify-start px-3 py-1.5">
+          <Badge
+            tone={status === 'authenticated' ? 'accent' : 'neutral'}
+            className="w-full justify-start px-3 py-1.5"
+          >
             <span className="h-2 w-2 rounded-full bg-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Demo mode</span>
+            <span>Role: {roleLabel}</span>
           </Badge>
         </div>
       </div>

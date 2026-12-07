@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useRef } from 'react';
 import { Link, MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
 import {
@@ -13,7 +13,6 @@ import {
   usePlayerState,
   type PlayerActions,
 } from '../src/features/player/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
 
 const track1 = DEMO_TRACKS[0]!;
 const track2 = DEMO_TRACKS[1]!;
@@ -51,7 +50,7 @@ function MetaSubscriber({
         Simulate Tick
       </button>
       <Link to="/search">Go Search</Link>
-      <Link to="/album/demo-album-001?source=demo">Go Album</Link>
+      <Link to="/album/demo-album-001">Go Album</Link>
     </div>
   );
 }
@@ -67,15 +66,7 @@ function ProgressSubscriber() {
 }
 
 describe('A10 PlayerProvider mounted outside routes & split contexts', () => {
-  beforeEach(() => {
-    setMockApiEnabled(true);
-  });
-
-  afterEach(() => {
-    setMockApiEnabled(null);
-  });
-
-  it('preserves playback state across route transitions without audio elements and keeps dispatch stable', async () => {
+  it('preserves playback state across route transitions and keeps dispatch stable', async () => {
     const user = userEvent.setup();
     const seenActions: PlayerActions[] = [];
     let metaRenderCount = 0;
@@ -103,7 +94,7 @@ describe('A10 PlayerProvider mounted outside routes & split contexts', () => {
 
     render(<TestHarness />);
 
-    expect(document.querySelector('audio')).toBeNull();
+    expect(document.querySelector('audio')).not.toBeNull();
     expect(screen.getByTestId('meta-track')).toHaveTextContent('none');
 
     await user.click(screen.getByRole('button', { name: 'Play Demo Track' }));
@@ -140,7 +131,10 @@ describe('A10 PlayerProvider mounted outside routes & split contexts', () => {
 
     // Actions reference never regenerated after initial mount
     expect(seenActions).toHaveLength(1);
-    expect(document.querySelector('audio')).toBeNull();
+    expect(document.querySelector('audio')).toHaveAttribute(
+      'src',
+      '/api/v1/media/seed/demo-track-001.mp3',
+    );
   });
 
   it('throws clear errors when player hooks are called outside PlayerProvider', () => {

@@ -1,7 +1,7 @@
 # Melofy — Team Decisions & Contract Change Log
 
 > **Maintainers:** Member A (Frontend) & Member B (Backend / Root Integrator)  
-> **Contract Version:** `v1.0.0` (Frozen in `S01`)  
+> **Contract Version:** `v2.0.0` (Upgraded in `S02B` via `CR-001`; supersedes Spotify/simulation sections of `v1.0.0`)  
 > **Rule:** Neither member may unilaterally alter root files, `packages/shared` DTOs, `docs/openapi.yaml`, or shared conventions. Record proposals here and obtain A + B approval before implementation.
 
 ---
@@ -42,6 +42,32 @@
 - **Required Tests:**
 - **Approval:** A [ ] / B [ ]
 ```
+
+---
+
+## 3. Approved Post-S01 Contract Upgrades
+
+### CR-001 — Self-Hosted Audio, Real Play Counts & 4-Role RBAC (`v2.0.0`)
+
+- **Proposed by:** User / Product Owner + A & B (`S02B`)
+- **Date:** 2026-12-07
+- **Reason:** Eliminate external Spotify dependency (and Spotify account/Dev-Mode allowlist restrictions), showcase backend engineering via PostgreSQL catalog + RBAC + media storage, enable real `<audio>` streaming, and count real plays for both Guests and authenticated Users.
+- **Breaking Change:** Yes (`v1.0.0` -> `v2.0.0`)
+- **Supersedes:** `DEC-002`, `DEC-013`, and Spotify/no-audio items in `DEC-006`, `DEC-009`, `DEC-010`, `DEC-011`.
+- **Key Decisions Frozen in `v2.0.0`:**
+  1. **Zero Spotify / External Music APIs:** Remove `'SPOTIFY'` from `AuthProvider` (`GOOGLE` only), remove `MusicSource` `'spotify'`, remove `spotifyAuthEnabled` / `spotifyCatalogEnabled`, remove `/auth/spotify*` and `LAST_AUTH_METHOD` / `SPOTIFY_*` codes.
+  2. **4-Role RBAC (`Guest` / `USER` / `CREATOR` / `ADMIN`):**
+     - `Guest` (unauthenticated): Browse public `PUBLISHED` catalog + `/top`, stream real `<audio>`, emit Guest play counts (`POST /music/tracks/:id/play`).
+     - `USER` (Google OAuth): Playlists, Likes, Playback History, Theme Sync, `POST /creator-requests`, Account Delete.
+     - `CREATOR`: Manage own Artist profile & Albums, upload/edit/delete own Tracks (immediately `PUBLISHED` upon upload), view play counts.
+     - `ADMIN`: Hide/restore (`PUBLISHED` <-> `HIDDEN`) or permanently delete any Track/Album, approve/reject `CreatorRequest` applications, manage user roles (`ADMIN_SELF_DEMOTION_FORBIDDEN` safeguard).
+  3. **Real Audio & Play Count Tracking:**
+     - `TrackDto` includes `audioUrl`, `trackNumber`, `playCount`, `status: 'PUBLISHED' | 'HIDDEN'`, `createdAt`.
+     - Storage adapter supports `local` (`apps/api/uploads/` + HTTP `Range` `206`) in dev/test and S3-compatible / Cloudflare R2 / Supabase Storage in production.
+     - Threshold `min(10_000, track.durationMs)` increments `tracks.play_count + 1` once per unique `playbackSessionId`: `POST /history` (authenticated, transactional) or `POST /music/tracks/:id/play` (public Guest, rate-limited & session-deduped).
+     - `GET /music/top/:type` becomes public and aggregates real `tracks.play_count` + `playback_history` / `guest_play_events`.
+- **UI / API / DB Impact & Migration:** Cleanly executed via `B09B` (Backend schema/cleanup) and `A14B` (Frontend `<audio>` upgrade/cleanup).
+- **Approval:** A [x] / B [x] (User-approved prompt migration `S02B`)
 
 ---
 

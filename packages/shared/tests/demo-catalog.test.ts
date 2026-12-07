@@ -6,7 +6,6 @@ import {
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
-  DEMO_TOP_SAMPLE_RANKINGS,
   DEMO_TRACKS,
   MELOFY_LIMITS,
   findDemoAlbumById,
@@ -17,7 +16,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_PUBLIC_DIR = path.resolve(__dirname, '../../../apps/web/public');
 
-describe('Canonical demo catalog integrity', () => {
+describe('Canonical seed catalog fixtures integrity', () => {
   it('meets minimum counts and unique stable IDs', () => {
     expect(DEMO_ARTISTS.length).toBeGreaterThanOrEqual(6);
     expect(DEMO_ALBUMS.length).toBeGreaterThanOrEqual(8);
@@ -28,14 +27,12 @@ describe('Canonical demo catalog integrity', () => {
     expect(new Set(DEMO_TRACKS.map((t) => t.id)).size).toBe(DEMO_TRACKS.length);
   });
 
-  it('maintains valid references, positive durations, and demo-only metadata', () => {
+  it('maintains valid references, positive durations, audioUrl, playCount, and trackNumber sequence', () => {
     const artistMap = new Map(DEMO_ARTISTS.map((a) => [a.id, a]));
     const albumMap = new Map(DEMO_ALBUMS.map((a) => [a.id, a]));
     const coverSet = new Set<string>(MELOFY_LIMITS.DEMO_COVER_PATHS);
 
     for (const album of DEMO_ALBUMS) {
-      expect(album.source).toBe('demo');
-      expect(album.externalUrl).toBeNull();
       expect(coverSet.has(album.coverUrl ?? '')).toBe(true);
       expect(album.artistIds.length).toBe(album.artistNames.length);
       album.artistIds.forEach((artistId, idx) => {
@@ -46,12 +43,16 @@ describe('Canonical demo catalog integrity', () => {
 
       const albumTracks = DEMO_TRACKS.filter((t) => t.albumId === album.id);
       expect(albumTracks.length).toBe(album.totalTracks);
+      expect(albumTracks.map((t) => t.trackNumber)).toEqual(albumTracks.map((_, idx) => idx + 1));
     }
 
     for (const track of DEMO_TRACKS) {
-      expect(track.source).toBe('demo');
       expect(track.durationMs).toBeGreaterThan(0);
-      expect(track.externalUrl).toBeNull();
+      expect(track.trackNumber).toBeGreaterThanOrEqual(1);
+      expect(track.audioUrl).toMatch(/^\/api\/v1\/media\/seed\/.+\.mp3$/);
+      expect(track.playCount).toBeGreaterThanOrEqual(0);
+      expect(track.status).toBe('PUBLISHED');
+      expect(track.createdAt).toBeTruthy();
       expect(coverSet.has(track.coverUrl ?? '')).toBe(true);
 
       const album = albumMap.get(track.albumId);
@@ -75,7 +76,7 @@ describe('Canonical demo catalog integrity', () => {
     }
   });
 
-  it('resolves Home featured and Top sample ranking IDs cleanly', () => {
+  it('resolves Home featured IDs cleanly', () => {
     expect(findDemoAlbumById(DEMO_HOME_FEATURED.featuredAlbumId)).toBeDefined();
     DEMO_HOME_FEATURED.discoverAlbumIds.forEach((id) =>
       expect(findDemoAlbumById(id)).toBeDefined(),
@@ -86,19 +87,10 @@ describe('Canonical demo catalog integrity', () => {
     DEMO_HOME_FEATURED.featuredArtistIds.forEach((id) =>
       expect(findDemoArtistById(id)).toBeDefined(),
     );
-
-    for (const range of ['short_term', 'medium_term', 'long_term'] as const) {
-      DEMO_TOP_SAMPLE_RANKINGS.tracks[range].forEach((id) =>
-        expect(findDemoTrackById(id)).toBeDefined(),
-      );
-      DEMO_TOP_SAMPLE_RANKINGS.artists[range].forEach((id) =>
-        expect(findDemoArtistById(id)).toBeDefined(),
-      );
-    }
   });
 
-  it('returns undefined for unknown demo entity IDs', () => {
-    expect(findDemoTrackById('spotify-track-123')).toBeUndefined();
+  it('returns undefined for unknown entity IDs', () => {
+    expect(findDemoTrackById('missing-track-123')).toBeUndefined();
     expect(findDemoAlbumById('missing-album')).toBeUndefined();
     expect(findDemoArtistById('')).toBeUndefined();
   });

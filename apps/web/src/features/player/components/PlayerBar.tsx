@@ -21,8 +21,8 @@ import { PlayerProgressBar } from './PlayerProgressBar.js';
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
 /**
- * Fixed 88px Desktop & Tablet simulation PlayerBar.
- * Controls transport, seekbar, shuffle, repeat, simulated volume, and queue link with zero audio.
+ * Fixed 88px Desktop & Tablet audio PlayerBar.
+ * Controls transport, seekbar, shuffle, repeat, real audio volume, and queue link.
  */
 export function PlayerBar() {
   const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
@@ -39,7 +39,7 @@ export function PlayerBar() {
   const artistsLabel =
     activeTrack && activeTrack.artistNames.length > 0
       ? activeTrack.artistNames.join(', ')
-      : 'Demo Artist';
+      : 'Melofy Artist';
 
   const handleToggleMute = () => {
     if (volume > 0) {
@@ -53,14 +53,14 @@ export function PlayerBar() {
     <footer
       aria-label="Player bar"
       data-testid="player-bar-slot"
-      className="hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 lg:px-6 md:flex"
+      className="hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 md:flex lg:px-6"
     >
-      {/* Left: Active track summary + simulation label */}
+      {/* Left: Active track summary */}
       <div className="flex min-w-0 flex-1 items-center gap-3 md:max-w-[230px] lg:max-w-[290px]">
         {activeTrack ? (
           <>
             <Link
-              to={`/album/${encodeURIComponent(activeTrack.albumId)}?source=${activeTrack.source}`}
+              to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
               aria-label={`View album ${activeTrack.albumTitle}`}
               className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]"
             >
@@ -77,13 +77,13 @@ export function PlayerBar() {
             </Link>
             <div className="min-w-0">
               <Link
-                to={`/album/${encodeURIComponent(activeTrack.albumId)}?source=${activeTrack.source}`}
+                to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
                 className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
               >
                 {activeTrack.title}
               </Link>
               <p className="truncate text-xs text-[var(--melofy-muted)]">
-                {artistsLabel} · Demo · No audio
+                {artistsLabel} · {activeTrack.albumTitle}
               </p>
             </div>
           </>
@@ -94,10 +94,10 @@ export function PlayerBar() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
-                Melofy Simulation Player
+                Melofy Audio Player
               </p>
               <p className="truncate text-xs text-[var(--melofy-muted)]">
-                Demo simulation — no audio
+                Select a track to start listening
               </p>
             </div>
           </>
@@ -105,7 +105,7 @@ export function PlayerBar() {
       </div>
 
       {/* Center: Transport controls + isolated seekbar */}
-      <div className="flex min-w-0 flex-1 max-w-lg flex-col items-center gap-1">
+      <div className="flex min-w-0 max-w-lg flex-1 flex-col items-center gap-1">
         <div className="flex items-center gap-1.5 sm:gap-2">
           <IconButton
             label={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
@@ -178,10 +178,12 @@ export function PlayerBar() {
         <PlayerProgressBar disabled={!hasTrack} compact />
       </div>
 
-      {/* Right: Simulation badge + queue link + simulated volume slider */}
+      {/* Right: Audio status badge + queue link + volume slider */}
       <div className="flex shrink-0 items-center gap-2 lg:gap-3">
         <div className="hidden xl:block">
-          <Badge tone="simulation">SIMULATION · NO AUDIO</Badge>
+          <Badge tone={isPlaying ? 'accent' : 'neutral'}>
+            {isPlaying ? 'Now Playing' : 'Audio Ready'}
+          </Badge>
         </div>
 
         <Link
@@ -195,7 +197,7 @@ export function PlayerBar() {
 
         <div className="flex items-center gap-1.5">
           <IconButton
-            label={volume === 0 ? 'Unmute simulated volume' : 'Mute simulated volume'}
+            label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
             size="sm"
             onClick={handleToggleMute}
             icon={
@@ -212,8 +214,8 @@ export function PlayerBar() {
             max={1}
             step={0.05}
             value={volume}
-            aria-label="Simulated volume"
-            aria-valuetext={`${Math.round(volume * 100)}% simulated volume`}
+            aria-label="Audio volume"
+            aria-valuetext={`${Math.round(volume * 100)}% volume`}
             onChange={(event) => actions.setVolume(Number(event.target.value))}
             style={{
               background: `linear-gradient(to right, var(--melofy-primary) ${Math.round(volume * 100)}%, var(--melofy-border) ${Math.round(volume * 100)}%)`,

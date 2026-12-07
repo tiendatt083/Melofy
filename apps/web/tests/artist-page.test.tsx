@@ -5,8 +5,7 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArtistPage } from '../src/features/artist/index.js';
-import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from '../src/mocks/index.js';
-import { setMockApiEnabled } from '../src/shared/config/env.js';
+import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
 import { api, type PaginatedResult } from '../src/shared/services/index.js';
 
 function LocationTracker({
@@ -25,7 +24,7 @@ function LocationTracker({
 }
 
 function renderArtist(
-  initialEntry: string = '/artist/demo-artist-001?source=demo',
+  initialEntry: string = '/artist/demo-artist-001',
   onNavigateReady?: (nav: ReturnType<typeof useNavigate>) => void,
 ) {
   return render(
@@ -45,12 +44,10 @@ describe('A08 Artist detail page', () => {
   beforeEach(() => {
     resetMockApiState();
     clearMockFaultRules();
-    setMockApiEnabled(true);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    setMockApiEnabled(null);
   });
 
   it('loads deep-linked artist detail, linked albums, album tracks, image fallback, and avoids deprecated top endpoint', async () => {
@@ -58,7 +55,7 @@ describe('A08 Artist detail page', () => {
     const apiGetSpy = vi.spyOn(api, 'get');
     const apiPaginatedSpy = vi.spyOn(api, 'getPaginated');
 
-    renderArtist('/artist/demo-artist-001?source=demo');
+    renderArtist('/artist/demo-artist-001');
 
     expect(screen.getByRole('status', { name: 'Loading artist' })).toHaveAttribute(
       'aria-busy',
@@ -68,15 +65,15 @@ describe('A08 Artist detail page', () => {
     expect(await screen.findByRole('heading', { name: 'Luna Collective' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Velvet Nights' })).toHaveAttribute(
       'href',
-      '/album/demo-album-001?source=demo',
+      '/album/demo-album-001',
     );
     expect(screen.getByRole('link', { name: 'Silver Horizon' })).toHaveAttribute(
       'href',
-      '/album/demo-album-005?source=demo',
+      '/album/demo-album-005',
     );
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
     expect(screen.getByText('Silver Rain')).toBeInTheDocument();
-    expect(screen.getByText('Playback controls unlock in A10')).toBeInTheDocument();
+    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
 
     // Image onError switches cleanly to original placeholder cover
     const artistCover = screen.getByRole('img', {
@@ -95,9 +92,7 @@ describe('A08 Artist detail page', () => {
     // Navigate to an album
     await user.click(screen.getByRole('link', { name: 'Velvet Nights' }));
     expect(screen.getByRole('heading', { name: 'Album Route Stub' })).toBeInTheDocument();
-    expect(screen.getByTestId('artist-location')).toHaveTextContent(
-      '/album/demo-album-001?source=demo',
-    );
+    expect(screen.getByTestId('artist-location')).toHaveTextContent('/album/demo-album-001');
   });
 
   it('aborts in-flight requests when artist ID changes and blocks stale responses', async () => {
@@ -119,7 +114,7 @@ describe('A08 Artist detail page', () => {
       pagination: { limit: 20, offset: 0, hasMore: false },
     });
 
-    renderArtist('/artist/demo-artist-001?source=demo', (nav) => {
+    renderArtist('/artist/demo-artist-001', (nav) => {
       navRef = nav;
     });
 
@@ -127,7 +122,7 @@ describe('A08 Artist detail page', () => {
     expect(signals[0]?.aborted).toBe(false);
 
     await act(async () => {
-      navRef?.('/artist/demo-artist-002?source=demo');
+      navRef?.('/artist/demo-artist-002');
     });
 
     expect(signals).toHaveLength(2);
@@ -138,10 +133,9 @@ describe('A08 Artist detail page', () => {
     await act(async () => {
       artistResolvers[1]?.({
         id: 'demo-artist-002',
-        source: 'demo',
         name: 'Nova Sound',
         coverUrl: '/assets/covers/melofy-02.svg',
-        externalUrl: null,
+        ownerUserId: null,
       });
     });
 
@@ -151,10 +145,9 @@ describe('A08 Artist detail page', () => {
     await act(async () => {
       artistResolvers[0]?.({
         id: 'demo-artist-001',
-        source: 'demo',
         name: 'Stale Luna Collective',
         coverUrl: '/assets/covers/melofy-01.svg',
-        externalUrl: null,
+        ownerUserId: null,
       });
     });
 
@@ -167,7 +160,7 @@ describe('A08 Artist detail page', () => {
   it('handles 404 missing artist and transient upstream failure with retry recovery', async () => {
     const user = userEvent.setup();
 
-    const firstRender = renderArtist('/artist/missing-artist-id?source=demo');
+    const firstRender = renderArtist('/artist/missing-artist-id');
     expect(await screen.findByRole('heading', { name: 'Artist not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Explore catalog' })).toHaveAttribute(
       'href',
@@ -184,7 +177,7 @@ describe('A08 Artist detail page', () => {
       once: true,
     });
 
-    renderArtist('/artist/demo-artist-002?source=demo');
+    renderArtist('/artist/demo-artist-002');
     expect(
       await screen.findByRole('heading', { name: 'Unable to load artist' }),
     ).toBeInTheDocument();
@@ -200,10 +193,9 @@ describe('A08 Artist detail page', () => {
 
     const artistStub: ArtistDto = {
       id: 'demo-artist-099',
-      source: 'demo',
       name: 'Silent Horizon',
       coverUrl: null,
-      externalUrl: null,
+      ownerUserId: null,
     };
 
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue(artistStub);
@@ -212,7 +204,7 @@ describe('A08 Artist detail page', () => {
       pagination: { limit: 20, offset: 0, hasMore: false },
     });
 
-    const emptyView = renderArtist('/artist/demo-artist-099?source=demo');
+    const emptyView = renderArtist('/artist/demo-artist-099');
     expect(await screen.findByRole('heading', { name: 'Silent Horizon' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'No albums available' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Tracks from albums' })).not.toBeInTheDocument();
@@ -226,57 +218,62 @@ describe('A08 Artist detail page', () => {
     // Paginated albums flow (Page 1 -> Load more -> Page 2 + tracks)
     const album1: AlbumDto = {
       id: 'demo-album-001',
-      source: 'demo',
       title: 'Velvet Nights',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       coverUrl: '/assets/covers/melofy-01.svg',
       releaseDate: '2026-03-15',
       totalTracks: 6,
-      externalUrl: null,
+      ownerUserId: null,
     };
     const album2: AlbumDto = {
       id: 'demo-album-005',
-      source: 'demo',
       title: 'Silver Horizon',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       coverUrl: '/assets/covers/melofy-05.svg',
       releaseDate: '2025-11-12',
       totalTracks: 3,
-      externalUrl: null,
+      ownerUserId: null,
     };
     const track1: TrackDto = {
       id: 'demo-track-001',
-      source: 'demo',
       title: 'Midnight Dreams',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       albumId: 'demo-album-001',
       albumTitle: 'Velvet Nights',
+      trackNumber: 1,
       durationMs: 222_000,
+      audioUrl: '/api/v1/media/seed/demo-track-001.mp3',
       coverUrl: '/assets/covers/melofy-01.svg',
-      externalUrl: null,
+      playCount: 1480,
+      status: 'PUBLISHED',
+      ownerUserId: null,
+      createdAt: '2026-12-04T00:00:00.000Z',
     };
     const track2: TrackDto = {
       id: 'demo-track-017',
-      source: 'demo',
       title: 'Silver Rain',
       artistIds: ['demo-artist-001'],
       artistNames: ['Luna Collective'],
       albumId: 'demo-album-005',
       albumTitle: 'Silver Horizon',
+      trackNumber: 1,
       durationMs: 215_000,
+      audioUrl: '/api/v1/media/seed/demo-track-017.mp3',
       coverUrl: '/assets/covers/melofy-05.svg',
-      externalUrl: null,
+      playCount: 830,
+      status: 'PUBLISHED',
+      ownerUserId: null,
+      createdAt: '2026-12-04T00:00:00.000Z',
     };
 
     getSpy.mockResolvedValue({
       id: 'demo-artist-001',
-      source: 'demo',
       name: 'Luna Collective',
       coverUrl: '/assets/covers/melofy-01.svg',
-      externalUrl: null,
+      ownerUserId: null,
     });
 
     let albumRequestCount = 0;
@@ -306,7 +303,7 @@ describe('A08 Artist detail page', () => {
       } as PaginatedResult<unknown>;
     });
 
-    renderArtist('/artist/demo-artist-001?source=demo');
+    renderArtist('/artist/demo-artist-001');
     expect(await screen.findByRole('link', { name: 'Velvet Nights' })).toBeInTheDocument();
     expect(screen.getByText('1+ albums')).toBeInTheDocument();
 

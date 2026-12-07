@@ -1,4 +1,4 @@
-import type { AlbumDto, MusicSource, PaginationMeta, TrackDto } from '@melofy/shared';
+import type { AlbumDto, PaginationMeta, TrackDto } from '@melofy/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiClientError,
@@ -44,10 +44,7 @@ function mergeUniqueTracks(
  * Fetches album detail + paginated tracks with AbortController & generation guards.
  * Computes total duration ONLY when the full track list has finished loading.
  */
-export function useAlbumDetail(
-  albumId: string | undefined,
-  source: MusicSource = 'demo',
-): UseAlbumDetailResult {
+export function useAlbumDetail(albumId: string | undefined): UseAlbumDetailResult {
   const [album, setAlbum] = useState<AlbumDto | null>(null);
   const [tracks, setTracks] = useState<TrackDto[]>([]);
   const [tracksPagination, setTracksPagination] = useState<PaginationMeta | null>(null);
@@ -98,10 +95,10 @@ export function useAlbumDetail(
     const run = async () => {
       try {
         const [albumDto, tracksPage] = await Promise.all([
-          fetchAlbumDetail(trimmedId, source, controller.signal),
+          fetchAlbumDetail(trimmedId, controller.signal),
           fetchAlbumTracks(
             trimmedId,
-            { source, limit: DEFAULT_ALBUM_TRACKS_LIMIT, offset: 0 },
+            { limit: DEFAULT_ALBUM_TRACKS_LIMIT, offset: 0 },
             controller.signal,
           ),
         ]);
@@ -136,7 +133,7 @@ export function useAlbumDetail(
         loadMoreControllerRef.current = null;
       }
     };
-  }, [albumId, reloadTick, source]);
+  }, [albumId, reloadTick]);
 
   const loadMoreTracks = useCallback(async () => {
     const trimmedId = albumId?.trim() ?? '';
@@ -160,7 +157,6 @@ export function useAlbumDetail(
       const nextPage = await fetchAlbumTracks(
         trimmedId,
         {
-          source,
           limit: tracksPagination.limit || DEFAULT_ALBUM_TRACKS_LIMIT,
           offset: nextOffset,
         },
@@ -181,7 +177,7 @@ export function useAlbumDetail(
       setLoadMoreError(normalizeAxiosError(err));
       setIsLoadingMoreTracks(false);
     }
-  }, [album, albumId, isLoading, isLoadingMoreTracks, source, tracks.length, tracksPagination]);
+  }, [album, albumId, isLoading, isLoadingMoreTracks, tracks.length, tracksPagination]);
 
   const isTracksComplete = Boolean(
     album &&

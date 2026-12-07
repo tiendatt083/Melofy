@@ -6,7 +6,7 @@ import axios, {
   type AxiosInstance,
   type AxiosRequestConfig,
 } from 'axios';
-import { getApiBaseUrl, isMockApiEnabled } from '../config/env.js';
+import { getApiBaseUrl } from '../config/env.js';
 import { normalizeAxiosError } from './apiError.js';
 import { getCsrfToken, notifyUnauthorized } from './csrfStore.js';
 
@@ -31,8 +31,7 @@ function isAuthProbeUrl(url: string | undefined): boolean {
 export interface CreateApiClientOptions {
   baseURL?: string;
   timeoutMs?: number;
-  mockAdapter?: AxiosAdapter;
-  useMock?: () => boolean;
+  adapter?: AxiosAdapter;
 }
 
 export function createApiClient(options: CreateApiClientOptions = {}): AxiosInstance {
@@ -40,12 +39,11 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
     baseURL: options.baseURL ?? getApiBaseUrl(),
     timeout: options.timeoutMs ?? 10_000,
     withCredentials: true,
+    adapter: options.adapter,
     headers: {
       Accept: 'application/json',
     },
   });
-
-  const shouldUseMock = options.useMock ?? (() => isMockApiEnabled());
 
   client.interceptors.request.use((config) => {
     const method = (config.method ?? 'GET').toUpperCase();
@@ -62,11 +60,6 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
     }
 
     config.headers = headers;
-
-    if (shouldUseMock() && options.mockAdapter) {
-      config.adapter = options.mockAdapter;
-    }
-
     return config;
   });
 
