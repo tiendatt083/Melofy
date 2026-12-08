@@ -57,8 +57,5 @@ export async function findUserProviders(db: DbClient, userId: string): Promise<A
     select: { provider: true },
     orderBy: { provider: 'asc' },
   });
-  // The DB enum still has a legacy SPOTIFY value until B09B's migration; contract v2.0.0 is GOOGLE only.
-  return accounts
-    .map((account) => account.provider)
-    .filter((p): p is AuthProvider => p === 'GOOGLE');
+  return accounts.map((account) => account.provider);
 }

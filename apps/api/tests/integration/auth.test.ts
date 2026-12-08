@@ -60,10 +60,8 @@ describe('POST /auth/dev-demo', () => {
       id: DEV_DEMO_USER.id,
       displayName: DEV_DEMO_USER.displayName,
       avatarUrl: null,
-      role: 'USER',
-      creatorRequestStatus: null,
       providers: [],
-      connected: { google: false },
+      connected: { google: false, spotify: false },
       preferences: { theme: 'SYSTEM' },
       reauthRequiredForDelete: false,
     });

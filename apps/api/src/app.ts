@@ -3,7 +3,6 @@ import helmet from 'helmet';
 import type { AppConfig } from './config/env.js';
 import type { Database } from './db/prisma.js';
 import { createAuthRouter } from './features/auth/auth.routes.js';
-import { createGoogleOidcClient, type GoogleOidcClient } from './features/auth/google.client.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { consoleLogger, type Logger } from './lib/logger.js';
@@ -19,8 +18,6 @@ export interface AppDependencies {
   /** Null when DATABASE_URL is unset: catalog-only demo mode, DB-backed routes answer 503. */
   db?: Database | null;
   databaseProbe?: DatabaseProbe | null;
-  /** Google token endpoint + signing keys; tests inject a local signer. */
-  googleClient?: GoogleOidcClient;
 }
 
 /** Builds the Express app without listening, so tests and serverless hosts can reuse it. */
@@ -29,7 +26,6 @@ export function createApp({
   logger = consoleLogger,
   db = null,
   databaseProbe = null,
-  googleClient = createGoogleOidcClient(),
 }: AppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -39,7 +35,7 @@ export function createApp({
   app.use(express.json({ limit: config.JSON_BODY_LIMIT }));
 
   app.use(API_PREFIX, createHealthRouter(databaseProbe));
-  app.use(`${API_PREFIX}/auth`, createAuthRouter(config, db, { googleClient, logger }));
+  app.use(`${API_PREFIX}/auth`, createAuthRouter(config, db));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));
