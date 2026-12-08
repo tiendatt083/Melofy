@@ -1,5 +1,5 @@
 import { type AuthMeDto, type AuthProvidersDto, MELOFY_LIMITS } from '@melofy/shared';
-import type { AppConfig } from '../../config/env.js';
+import { type AppConfig, googleOAuthConfig } from '../../config/env.js';
 import type { Database, DbClient } from '../../db/prisma.js';
 import { DEV_DEMO_USERS } from '../../lib/dev-identity.js';
 import { revokeSession } from '../../repositories/session.repository.js';
@@ -20,9 +20,7 @@ export function isDevDemoAuthEnabled(config: AppConfig): boolean {
 
 export function getAuthProviders(config: AppConfig): AuthProvidersDto {
   return {
-    googleEnabled: config.ENABLE_GOOGLE_AUTH,
-    spotifyAuthEnabled: config.ENABLE_SPOTIFY_AUTH,
-    spotifyCatalogEnabled: config.ENABLE_SPOTIFY_CATALOG,
+    googleEnabled: googleOAuthConfig(config) !== null,
     devDemoAuthEnabled: isDevDemoAuthEnabled(config),
   };
 }
@@ -42,8 +40,12 @@ export async function buildAuthMe(
     id: user.id,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
+    // ponytail: contract v2.0.0 fields; `users.role` and `creator_requests` arrive with B09B,
+    // until then every signed-in user is a plain USER with no Creator request.
+    role: 'USER',
+    creatorRequestStatus: null,
     providers,
-    connected: { google: providers.includes('GOOGLE'), spotify: providers.includes('SPOTIFY') },
+    connected: { google: providers.includes('GOOGLE') },
     preferences: { theme: user.theme },
     csrfToken: session.csrfToken,
     lastAuthenticatedAt: session.lastAuthenticatedAt.toISOString(),

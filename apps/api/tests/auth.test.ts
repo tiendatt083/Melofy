@@ -20,13 +20,51 @@ describe('GET /api/v1/auth/providers', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({
       success: true,
-      data: {
-        googleEnabled: false,
-        spotifyAuthEnabled: false,
-        spotifyCatalogEnabled: false,
-        devDemoAuthEnabled: true,
-      },
+      data: { googleEnabled: false, devDemoAuthEnabled: true },
     });
+  });
+
+  const google = {
+    GOOGLE_CLIENT_ID: 'client.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'test-secret',
+    GOOGLE_REDIRECT_URI: 'http://127.0.0.1:5173/api/v1/auth/google/callback',
+  };
+
+  it.each([
+    ['flag on, credentials absent', { ENABLE_GOOGLE_AUTH: 'true' }, false],
+    ['credentials set, flag off', { ...google, ENABLE_GOOGLE_AUTH: 'false' }, false],
+    [
+      'flag on, secret missing',
+      { ...google, ENABLE_GOOGLE_AUTH: 'true', GOOGLE_CLIENT_SECRET: '' },
+      false,
+    ],
+    ['flag on, all credentials', { ...google, ENABLE_GOOGLE_AUTH: 'true' }, true],
+  ])('googleEnabled with %s is %s', async (_name, env, expected) => {
+    const res = await request(appWith(loadConfig({ NODE_ENV: 'test', ...env }))).get(
+      '/api/v1/auth/providers',
+    );
+    expect(res.body.data.googleEnabled).toBe(expected);
+  });
+});
+
+describe('GET /api/v1/auth/google when disabled', () => {
+  it('start answers 503 FEATURE_DISABLED without touching the database', async () => {
+    const res = await request(appWith(loadConfig({ NODE_ENV: 'test' }))).get('/api/v1/auth/google');
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('FEATURE_DISABLED');
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('callback redirects to the web result page with FEATURE_DISABLED and clears the binding', async () => {
+    const res = await request(appWith(loadConfig({ NODE_ENV: 'test' }))).get(
+      '/api/v1/auth/google/callback?code=x&state=y',
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(
+      'http://127.0.0.1:5173/auth/result?status=error&code=FEATURE_DISABLED',
+    );
+    const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
+    expect(cookies.some((c) => c.startsWith('melofy_oauth=;'))).toBe(true);
   });
 });
 
