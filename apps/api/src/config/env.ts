@@ -17,10 +17,6 @@ const envSchema = z
       .regex(/^\d+(b|kb|mb)$/i)
       .default('100kb'),
     ENABLE_GOOGLE_AUTH: booleanFlag,
-    // Google login is active only when the flag is on AND all three are set (see googleOAuthConfig).
-    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
     ENABLE_SPOTIFY_AUTH: booleanFlag,
     ENABLE_SPOTIFY_CATALOG: booleanFlag,
     DEV_DEMO_AUTH: booleanFlag,
@@ -31,26 +27,6 @@ const envSchema = z
   });
 
 export type AppConfig = z.infer<typeof envSchema>;
-
-export interface GoogleOAuthConfig {
-  clientId: string;
-  clientSecret: string;
-  redirectUri: string;
-}
-
-/** Null (provider disabled) unless the flag is on and every credential is present. */
-export function googleOAuthConfig(config: AppConfig): GoogleOAuthConfig | null {
-  const { ENABLE_GOOGLE_AUTH, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } =
-    config;
-  if (!ENABLE_GOOGLE_AUTH || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
-    return null;
-  }
-  return {
-    clientId: GOOGLE_CLIENT_ID,
-    clientSecret: GOOGLE_CLIENT_SECRET,
-    redirectUri: GOOGLE_REDIRECT_URI,
-  };
-}
 
 /**
  * Validates process environment once at startup and fails fast.
