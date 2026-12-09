@@ -8,6 +8,7 @@ import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { createMusicRouter } from './features/music/music.routes.js';
 import { createCreatorRequestsRouter } from './features/creator/creator-requests.routes.js';
+import { createPlaylistsRouter } from './features/playlists/playlists.routes.js';
 import { createMediaRouter } from './features/storage/media.routes.js';
 import { createUsersRouter } from './features/users/users.routes.js';
 import {
@@ -63,6 +64,7 @@ export function createApp({
   const deps = { config, db, storage, logger };
   app.use(`${API_PREFIX}/users`, createUsersRouter(deps));
   app.use(`${API_PREFIX}/creator-requests`, createCreatorRequestsRouter(deps));
+  app.use(`${API_PREFIX}/playlists`, createPlaylistsRouter(deps));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));
