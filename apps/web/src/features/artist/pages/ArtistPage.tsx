@@ -20,6 +20,8 @@ export interface ArtistPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
   onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 function ArtistSkeleton() {
@@ -56,7 +58,13 @@ function ArtistSkeleton() {
   );
 }
 
-export function ArtistPage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: ArtistPageProps) {
+export function ArtistPage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: ArtistPageProps) {
   const { id } = useParams<{ id: string }>();
 
   const {
@@ -238,7 +246,9 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: A
                     key={track.id}
                     track={track}
                     index={index}
+                    isLiked={likedTrackIds?.has(track.id) ?? false}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                    onToggleLike={onToggleLikeTrack}
                     onAddToPlaylist={onAddTrackToPlaylist}
                   />
                 ))}

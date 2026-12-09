@@ -2,6 +2,7 @@ import type {
   AlbumDto,
   ApiError,
   ArtistDto,
+  CreatorRequestDto,
   HomeResponseDto,
   PlaylistDetailDto,
   PlaylistSummaryDto,
@@ -12,6 +13,7 @@ import type {
   TrackDto,
 } from '@melofy/shared';
 import {
+  CreatorRequestCreateSchema,
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
@@ -351,6 +353,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     state.playlists = [];
     state.liked = [];
     state.history = [];
+    state.creatorRequest = null;
     return buildSuccessResponse(config, 204, undefined);
   }
 
@@ -913,6 +916,67 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         data: { theme: state.theme, updatedAt: new Date().toISOString() },
       });
     }
+  }
+
+  // --- Creator Requests ---
+  if (method === 'GET' && path === '/creator-requests/me') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: state.creatorRequest,
+    });
+  }
+
+  if (method === 'POST' && path === '/creator-requests') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    if (state.authenticatedUser?.role !== 'USER') {
+      throw buildErrorResponse(
+        config,
+        403,
+        'FORBIDDEN',
+        'Only standard USER accounts can apply to become a Creator',
+      );
+    }
+    if (state.creatorRequest?.status === 'PENDING') {
+      throw buildErrorResponse(
+        config,
+        409,
+        'CREATOR_REQUEST_EXISTS',
+        'A pending Creator application already exists',
+      );
+    }
+    const parsed = CreatorRequestCreateSchema.safeParse(parsedBody);
+    if (!parsed.success) {
+      throw buildErrorResponse(
+        config,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid Creator application payload',
+      );
+    }
+    const now = new Date().toISOString();
+    const created: CreatorRequestDto = {
+      id: nextMockUuid(),
+      userId: state.authenticatedUser.id,
+      stageName: parsed.data.stageName,
+      bio: parsed.data.bio,
+      portfolioUrl: parsed.data.portfolioUrl ?? null,
+      status: 'PENDING',
+      reviewedBy: null,
+      reviewNote: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.creatorRequest = created;
+    if (state.authenticatedUser) {
+      state.authenticatedUser.creatorRequestStatus = 'PENDING';
+    }
+    return buildSuccessResponse(config, 201, {
+      success: true,
+      data: created,
+    });
   }
 
   throw buildErrorResponse(config, 404, 'NOT_FOUND', `No mock handler for ${method} ${path}`);

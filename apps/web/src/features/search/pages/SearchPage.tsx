@@ -21,6 +21,8 @@ export interface SearchPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
   onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 const SEARCH_TAB_OPTIONS: readonly TabOption<SearchType>[] = [
@@ -75,7 +77,13 @@ function SearchSkeleton() {
   );
 }
 
-export function SearchPage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: SearchPageProps) {
+export function SearchPage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: SearchPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const activeType = parseSearchType(searchParams.get('type'));
@@ -302,6 +310,8 @@ export function SearchPage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: S
         onPlayTrack={onPlayTrack}
         onPlayAlbum={onPlayAlbum}
         onAddTrackToPlaylist={onAddTrackToPlaylist}
+        likedTrackIds={likedTrackIds}
+        onToggleLikeTrack={onToggleLikeTrack}
       />
     );
   };

@@ -55,7 +55,7 @@ test.describe('A17 Playlist track add/remove/reorder E2E', () => {
     await expect(addDialog.getByRole('alert')).toContainText(
       '"Slow Motion" is already in "Study Session".',
     );
-    await addDialog.getByRole('button', { name: 'Close' }).click();
+    await addDialog.getByRole('button', { name: 'Close', exact: true }).click();
 
     // 3. Navigate to /playlist/:id -> verify 4 tracks, move Slow Motion up, trigger 409 auto-refresh, and remove track
     await page.goto(`/playlist/${DEFAULT_PLAYLIST_ID}`);

@@ -1,17 +1,25 @@
 import type { Page } from '@playwright/test';
 import {
+  CreatorRequestCreateSchema,
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
   DEMO_TRACKS,
+  DeleteAccountSchema,
   MELOFY_LIMITS,
   PlaylistAddTrackSchema,
   PlaylistCreateSchema,
   PlaylistPatchSchema,
   PlaylistReorderSchema,
   type AuthMeDto,
+  type CreatorRequestDto,
+  type LikedTrackEntryDto,
+  type PlaybackHistoryItemDto,
   type PlaylistDetailDto,
   type PlaylistSummaryDto,
+  type TopArtistItemDto,
+  type TopTimeRange,
+  type TopTrackItemDto,
   type TrackDto,
 } from '@melofy/shared';
 
@@ -54,6 +62,9 @@ export interface E2EMockApiController {
   getGuestPlayCalls: () => Array<{ trackId: string; playbackSessionId: string }>;
   getHistoryCalls: () => Array<{ trackId: string; playbackSessionId: string; listenedMs: number }>;
   bumpPlaylistVersion: (id: string, patch?: { name?: string; description?: string | null }) => void;
+  getTheme: () => 'LIGHT' | 'DARK' | 'SYSTEM';
+  getCreatorRequestCalls: () => Array<{ stageName: string; bio: string; portfolioUrl?: string }>;
+  getDeleteUserCalls: () => Array<{ confirmText: string }>;
 }
 
 export function attachUnexpectedErrorListeners(
@@ -89,7 +100,12 @@ export async function installMockApiRoutes(
     googleEnabled?: boolean;
     devDemoAuthEnabled?: boolean;
     initialPlaylists?: PlaylistDetailDto[];
+    initialLikedTrackIds?: string[];
+    initialHistory?: PlaybackHistoryItemDto[];
     maxPlaylistsPerUser?: number;
+    initialTheme?: 'LIGHT' | 'DARK' | 'SYSTEM';
+    initialCreatorRequest?: CreatorRequestDto | null;
+    reauthRequiredForDelete?: boolean;
   } = {},
 ): Promise<E2EMockApiController> {
   const tracks: TrackDto[] = DEMO_TRACKS.map((track) => ({ ...track }));
@@ -97,11 +113,32 @@ export async function installMockApiRoutes(
   const guestPlayCalls: Array<{ trackId: string; playbackSessionId: string }> = [];
   const historyCalls: Array<{ trackId: string; playbackSessionId: string; listenedMs: number }> =
     [];
+  const creatorRequestCalls: Array<{ stageName: string; bio: string; portfolioUrl?: string }> = [];
+  const deleteUserCalls: Array<{ confirmText: string }> = [];
+  const historyEntries: PlaybackHistoryItemDto[] = (options.initialHistory ?? []).map((item) => ({
+    ...item,
+    track: { ...item.track },
+  }));
   let authenticatedUser: AuthMeDto | null = null;
-  let theme: 'LIGHT' | 'DARK' | 'SYSTEM' = 'SYSTEM';
+  let theme: 'LIGHT' | 'DARK' | 'SYSTEM' = options.initialTheme ?? 'SYSTEM';
+  let creatorRequest: CreatorRequestDto | null = options.initialCreatorRequest
+    ? { ...options.initialCreatorRequest }
+    : null;
   let playlistCounter = 100;
   let itemCounter = 100;
+  let likedCounter = 100;
   const maxPlaylistsPerUser = options.maxPlaylistsPerUser ?? MELOFY_LIMITS.MAX_PLAYLISTS_PER_USER;
+  const likedEntries: LikedTrackEntryDto[] = (options.initialLikedTrackIds ?? [])
+    .map((trackId, index) => {
+      const track = tracks.find((t) => t.id === trackId);
+      if (!track) return null;
+      return {
+        id: `88888888-8888-4888-8888-${String(index + 1).padStart(12, '0')}`,
+        likedAt: '2026-12-06T00:00:00.000Z',
+        track: { ...track },
+      };
+    })
+    .filter((entry): entry is LikedTrackEntryDto => entry !== null);
   const playlists: PlaylistDetailDto[] = options.initialPlaylists
     ? options.initialPlaylists.map((pl) => ({ ...pl, tracks: [...pl.tracks] }))
     : [
@@ -200,13 +237,13 @@ export async function installMockApiRoutes(
           role === 'ADMIN' ? 'Melofy Admin' : role === 'CREATOR' ? 'Melofy Creator' : 'Melofy User',
         avatarUrl: null,
         role,
-        creatorRequestStatus: null,
+        creatorRequestStatus: creatorRequest?.status ?? null,
         providers: ['GOOGLE'],
         connected: { google: true },
         preferences: { theme },
         csrfToken: 'csrf_e2e_session_token',
         lastAuthenticatedAt: new Date().toISOString(),
-        reauthRequiredForDelete: false,
+        reauthRequiredForDelete: options.reauthRequiredForDelete ?? false,
       };
       await json(200, { success: true, data: authenticatedUser });
       return;
@@ -291,6 +328,80 @@ export async function installMockApiRoutes(
           ...(type === 'all' || type === 'album'
             ? { albums: paginate(matchedAlbums, limit, offset) }
             : {}),
+        },
+      });
+      return;
+    }
+
+    if (method === 'GET' && path.startsWith('/music/top/')) {
+      const topType = decodeURIComponent(path.slice('/music/top/'.length));
+      const timeRange = (params.get('timeRange') ?? 'medium_term') as TopTimeRange;
+      if (topType !== 'tracks' && topType !== 'artists') {
+        await json(400, {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Invalid top item type' },
+          requestId: 'req_e2e_400',
+        });
+        return;
+      }
+      if (!['short_term', 'medium_term', 'long_term'].includes(timeRange)) {
+        await json(400, {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Invalid timeRange' },
+          requestId: 'req_e2e_400',
+        });
+        return;
+      }
+      const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+      const offset = Number(params.get('offset') ?? 0);
+
+      if (topType === 'tracks') {
+        const sorted = [...tracks]
+          .filter((t) => t.status === 'PUBLISHED')
+          .sort((a, b) => b.playCount - a.playCount);
+        const all: TopTrackItemDto[] = sorted.map((track, idx) => ({
+          rank: idx + 1,
+          timeRange,
+          periodPlayCount: track.playCount,
+          track: { ...track },
+        }));
+        const pageData = paginate(all, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      const artistTotals = new Map<string, number>();
+      for (const track of tracks) {
+        if (track.status !== 'PUBLISHED') continue;
+        for (const artistId of track.artistIds) {
+          artistTotals.set(artistId, (artistTotals.get(artistId) ?? 0) + track.playCount);
+        }
+      }
+      const sortedArtists = [...DEMO_ARTISTS].sort(
+        (a, b) => (artistTotals.get(b.id) ?? 0) - (artistTotals.get(a.id) ?? 0),
+      );
+      const allArtists: TopArtistItemDto[] = sortedArtists.map((artist, idx) => ({
+        rank: idx + 1,
+        timeRange,
+        totalPlayCount: artistTotals.get(artist.id) ?? 0,
+        artist: { ...artist },
+      }));
+      const pageData = paginate(allArtists, limit, offset);
+      await json(200, {
+        success: true,
+        data: pageData.items,
+        pagination: {
+          limit: pageData.limit,
+          offset: pageData.offset,
+          hasMore: pageData.hasMore,
         },
       });
       return;
@@ -718,50 +829,283 @@ export async function installMockApiRoutes(
       }
     }
 
-    if (method === 'GET' && path === '/history') {
+    if (method === 'GET' && path === '/library/liked') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+      const offset = Number(params.get('offset') ?? 0);
+      const pageData = paginate(likedEntries, limit, offset);
       await json(200, {
         success: true,
-        data: [],
-        pagination: { limit: 20, offset: 0, hasMore: false },
+        data: pageData.items,
+        pagination: {
+          limit: pageData.limit,
+          offset: pageData.offset,
+          hasMore: pageData.hasMore,
+        },
       });
       return;
     }
 
-    if (method === 'POST' && path === '/history') {
-      const payload = request.postDataJSON() as {
-        trackId: string;
-        playbackSessionId: string;
-        listenedMs: number;
-      };
-      const track = findTrack(payload.trackId);
-      if (!track) {
-        await json(422, {
+    if (path.startsWith('/library/liked/tracks/')) {
+      if (!authenticatedUser) {
+        await json(401, {
           success: false,
-          error: { code: 'INVALID_TRACK', message: 'Unknown track' },
-          requestId: 'req_e2e_422',
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
         });
         return;
       }
-      track.playCount += 1;
-      historyCalls.push(payload);
-      await json(201, {
-        success: true,
-        data: {
-          id: '44444444-4444-4444-8444-444444444444',
+      const trackId = decodeURIComponent(path.slice('/library/liked/tracks/'.length));
+      const track = findTrack(trackId);
+      if (method === 'GET') {
+        if (!track) {
+          await json(422, {
+            success: false,
+            error: { code: 'INVALID_TRACK', message: 'Unknown track' },
+            requestId: 'req_e2e_422',
+          });
+          return;
+        }
+        await json(200, {
+          success: true,
+          data: { liked: likedEntries.some((entry) => entry.track.id === trackId) },
+        });
+        return;
+      }
+      if (method === 'PUT') {
+        if (!track) {
+          await json(422, {
+            success: false,
+            error: { code: 'INVALID_TRACK', message: 'Unknown track' },
+            requestId: 'req_e2e_422',
+          });
+          return;
+        }
+        let existing = likedEntries.find((entry) => entry.track.id === trackId);
+        if (!existing) {
+          likedCounter += 1;
+          existing = {
+            id: `88888888-8888-4888-8888-${String(likedCounter).padStart(12, '0')}`,
+            likedAt: new Date().toISOString(),
+            track: { ...track },
+          };
+          likedEntries.unshift(existing);
+        }
+        await json(200, {
+          success: true,
+          data: { liked: true, trackId, likedAt: existing.likedAt },
+        });
+        return;
+      }
+      if (method === 'DELETE') {
+        const idx = likedEntries.findIndex((entry) => entry.track.id === trackId);
+        if (idx >= 0) {
+          likedEntries.splice(idx, 1);
+        }
+        await route.fulfill({ status: 204 });
+        return;
+      }
+    }
+
+    if (path === '/history') {
+      if (method === 'GET') {
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const pageData = paginate(historyEntries, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (method === 'DELETE') {
+        historyEntries.splice(0, historyEntries.length);
+        await route.fulfill({ status: 204 });
+        return;
+      }
+
+      if (method === 'POST') {
+        const payload = request.postDataJSON() as {
+          trackId: string;
+          playbackSessionId: string;
+          listenedMs: number;
+        };
+        const track = findTrack(payload.trackId);
+        if (!track) {
+          await json(422, {
+            success: false,
+            error: { code: 'INVALID_TRACK', message: 'Unknown track' },
+            requestId: 'req_e2e_422',
+          });
+          return;
+        }
+        track.playCount += 1;
+        historyCalls.push(payload);
+        const created: PlaybackHistoryItemDto = {
+          id: `44444444-4444-4444-8444-${String(historyEntries.length + 100).padStart(12, '0')}`,
           trackId: payload.trackId,
           playbackSessionId: payload.playbackSessionId,
           playedAt: new Date().toISOString(),
           listenedMs: payload.listenedMs,
-          track,
-        },
-      });
+          track: { ...track },
+        };
+        historyEntries.unshift(created);
+        await json(201, { success: true, data: created });
+        return;
+      }
+    }
+
+    if (method === 'GET' && path === '/preferences') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      await json(200, { success: true, data: { theme, updatedAt: new Date().toISOString() } });
       return;
     }
 
     if (method === 'PATCH' && path === '/preferences') {
       const payload = request.postDataJSON() as { theme: 'LIGHT' | 'DARK' | 'SYSTEM' };
       theme = payload.theme;
+      if (authenticatedUser) {
+        authenticatedUser.preferences.theme = theme;
+      }
       await json(200, { success: true, data: { theme, updatedAt: new Date().toISOString() } });
+      return;
+    }
+
+    if (method === 'GET' && path === '/creator-requests/me') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      await json(200, { success: true, data: creatorRequest });
+      return;
+    }
+
+    if (method === 'POST' && path === '/creator-requests') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      if (authenticatedUser.role !== 'USER') {
+        await json(403, {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Creator access already granted' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+      if (creatorRequest?.status === 'PENDING') {
+        await json(409, {
+          success: false,
+          error: {
+            code: 'CREATOR_REQUEST_EXISTS',
+            message: 'A pending Creator application already exists',
+          },
+          requestId: 'req_e2e_409',
+        });
+        return;
+      }
+      const rawBody = request.postDataJSON() as {
+        stageName: string;
+        bio: string;
+        portfolioUrl?: string;
+      };
+      const parsed = CreatorRequestCreateSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        await json(400, {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.issues[0]?.message ?? 'Invalid application',
+          },
+          requestId: 'req_e2e_400',
+        });
+        return;
+      }
+      const now = new Date().toISOString();
+      creatorRequestCalls.push({
+        stageName: parsed.data.stageName,
+        bio: parsed.data.bio,
+        ...(parsed.data.portfolioUrl ? { portfolioUrl: parsed.data.portfolioUrl } : {}),
+      });
+      creatorRequest = {
+        id: '99999999-9999-4999-8999-999999999901',
+        userId: authenticatedUser.id,
+        stageName: parsed.data.stageName,
+        bio: parsed.data.bio,
+        portfolioUrl: parsed.data.portfolioUrl ?? null,
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewNote: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      authenticatedUser.creatorRequestStatus = 'PENDING';
+      await json(201, { success: true, data: creatorRequest });
+      return;
+    }
+
+    if (method === 'DELETE' && path === '/users/me') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      const rawBody = request.postDataJSON() as { confirmText?: string };
+      const parsed = DeleteAccountSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        await json(400, {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Confirmation text must be DELETE' },
+          requestId: 'req_e2e_400',
+        });
+        return;
+      }
+      if (authenticatedUser.reauthRequiredForDelete) {
+        await json(403, {
+          success: false,
+          error: { code: 'REAUTH_REQUIRED', message: 'Recent re-authentication required' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+      deleteUserCalls.push(parsed.data);
+      authenticatedUser = null;
+      playlists.splice(0, playlists.length);
+      likedEntries.splice(0, likedEntries.length);
+      historyEntries.splice(0, historyEntries.length);
+      creatorRequest = null;
+      await route.fulfill({ status: 204 });
       return;
     }
 
@@ -783,5 +1127,8 @@ export async function installMockApiRoutes(
       if (patch?.description !== undefined) target.description = patch.description;
       target.updatedAt = new Date().toISOString();
     },
+    getTheme: () => theme,
+    getCreatorRequestCalls: () => creatorRequestCalls,
+    getDeleteUserCalls: () => deleteUserCalls,
   };
 }

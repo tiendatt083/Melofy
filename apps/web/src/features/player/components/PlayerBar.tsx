@@ -1,5 +1,6 @@
 import {
   Disc3,
+  Heart,
   ListMusic,
   Pause,
   Play,
@@ -14,6 +15,8 @@ import {
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, IconButton } from '../../../shared/components/index.js';
+import { cn } from '../../../shared/utils/cn.js';
+import { useOptionalLikedSongs } from '../../library/context/LikedSongsContext.js';
 import { DEFAULT_PLAYER_VOLUME } from '../types/player.types.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 import { PlayerProgressBar } from './PlayerProgressBar.js';
@@ -27,6 +30,7 @@ const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 export function PlayerBar() {
   const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
   const actions = usePlayerActions();
+  const likedContext = useOptionalLikedSongs();
   const lastNonZeroVolumeRef = useRef<number>(DEFAULT_PLAYER_VOLUME);
 
   if (volume > 0) {
@@ -75,7 +79,7 @@ export function PlayerBar() {
                 className="h-11 w-11 object-cover"
               />
             </Link>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <Link
                 to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
                 className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
@@ -86,6 +90,30 @@ export function PlayerBar() {
                 {artistsLabel} · {activeTrack.albumTitle}
               </p>
             </div>
+            {likedContext && (
+              <IconButton
+                label={
+                  likedContext.isLiked(activeTrack.id)
+                    ? `Remove ${activeTrack.title} from liked songs`
+                    : `Like ${activeTrack.title}`
+                }
+                aria-pressed={likedContext.isLiked(activeTrack.id)}
+                size="sm"
+                disabled={likedContext.pendingTrackIds.has(activeTrack.id)}
+                onClick={() => void likedContext.toggleLike(activeTrack)}
+                icon={
+                  <Heart
+                    className={cn(
+                      'h-4 w-4',
+                      likedContext.isLiked(activeTrack.id)
+                        ? 'fill-[var(--melofy-accent)] text-[var(--melofy-accent)]'
+                        : 'text-[var(--melofy-muted)]',
+                    )}
+                    aria-hidden="true"
+                  />
+                }
+              />
+            )}
           </>
         ) : (
           <>

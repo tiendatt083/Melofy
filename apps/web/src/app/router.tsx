@@ -3,13 +3,19 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { AlbumPage } from '../features/album/index.js';
 import { ArtistPage } from '../features/artist/index.js';
 import { LoginPage, OAuthResultPage } from '../features/auth/index.js';
+import { RecentlyPlayedPage } from '../features/history/index.js';
 import { HomePage } from '../features/home/index.js';
-import { LibraryPage } from '../features/library/index.js';
-import { useDiscoveryPlayback, usePlayerState } from '../features/player/index.js';
+import { LibraryPage, LikedSongsPage, useLikedSongs } from '../features/library/index.js';
+import {
+  useDiscoveryPlayback,
+  usePlayerActions,
+  usePlayerState,
+} from '../features/player/index.js';
 import { PlaylistPage, useAddToPlaylist } from '../features/playlist/index.js';
 import { QueuePage } from '../features/queue/index.js';
 import { SearchPage } from '../features/search/index.js';
-import { ThemeSegmentedControl } from '../features/settings/index.js';
+import { SettingsPage } from '../features/settings/index.js';
+import { TopMusicPage } from '../features/top-music/index.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
 import { Badge, SectionHeader } from '../shared/components/index.js';
 import { getApiBaseUrl } from '../shared/config/env.js';
@@ -78,11 +84,14 @@ function NotFoundPage() {
 function ConnectedHomePage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
   return (
     <HomePage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
       onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
     />
   );
 }
@@ -90,11 +99,14 @@ function ConnectedHomePage() {
 function ConnectedSearchPage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
   return (
     <SearchPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
       onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
     />
   );
 }
@@ -102,11 +114,14 @@ function ConnectedSearchPage() {
 function ConnectedArtistPage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
   return (
     <ArtistPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
       onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
     />
   );
 }
@@ -114,11 +129,14 @@ function ConnectedArtistPage() {
 function ConnectedAlbumPage() {
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
   return (
     <AlbumPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbumTracks}
       onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
     />
   );
 }
@@ -126,10 +144,73 @@ function ConnectedAlbumPage() {
 function ConnectedPlaylistPage() {
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
   return (
     <PlaylistPage
       onPlayAll={playAlbumTracks}
       onPlayTrack={playTrack}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedLikedSongsPage() {
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const playerActions = usePlayerActions();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <LikedSongsPage
+      onPlayAll={playAlbumTracks}
+      onShufflePlay={(tracks) => {
+        if (tracks.length === 0) return;
+        const shuffled = [...tracks].sort(() => Math.random() - 0.5);
+        playerActions.setQueue(shuffled, { startIndex: 0, autoplay: true });
+      }}
+      onPlayTrack={playTrack}
+      onAddTrackToPlaylist={openAddToPlaylist}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedRecentlyPlayedPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <RecentlyPlayedPage
+      onPlayTrack={playTrack}
+      onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedTopMusicPage() {
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const playerActions = usePlayerActions();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <TopMusicPage
+      onPlayAll={playAlbumTracks}
+      onPlayTrack={playTrack}
+      onAddToQueue={(track) => {
+        playerActions.addToQueue(track, 'end');
+      }}
+      onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
     />
@@ -145,63 +226,14 @@ export function AppRoutes() {
         <Route path="/artist/:id" element={<ConnectedArtistPage />} />
         <Route path="/album/:id" element={<ConnectedAlbumPage />} />
         <Route path="/queue" element={<QueuePage />} />
-        <Route
-          path="/top"
-          element={
-            <ShellRouteView
-              eyebrow="Charts"
-              title="Top Music"
-              description="Public Top tracks and artists ranked by real plays (full UI in A20)."
-              routePath="/top"
-            />
-          }
-        />
+        <Route path="/top" element={<ConnectedTopMusicPage />} />
 
         <Route element={<AuthGuard />}>
           <Route path="/library" element={<LibraryPage />} />
-          <Route
-            path="/liked"
-            element={
-              <ShellRouteView
-                eyebrow="Your Library"
-                title="Liked Songs"
-                description="Saved favorite tracks (full UI in A18)."
-                routePath="/liked"
-              />
-            }
-          />
+          <Route path="/liked" element={<ConnectedLikedSongsPage />} />
           <Route path="/playlist/:id" element={<ConnectedPlaylistPage />} />
-          <Route
-            path="/recently-played"
-            element={
-              <ShellRouteView
-                eyebrow="Your Activity"
-                title="Recently Played"
-                description="Playback history log (full UI in A19)."
-                routePath="/recently-played"
-              />
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <div className="space-y-6">
-                <ShellRouteView
-                  eyebrow="Your Music Space"
-                  title="Settings"
-                  description="Theme, account preferences, and Creator role request (full UI in A21)."
-                  routePath="/settings"
-                />
-                <section className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5">
-                  <h2 className="text-base font-semibold">Appearance</h2>
-                  <p className="mt-1 mb-4 text-sm text-[var(--melofy-muted)]">
-                    Choose your preferred theme.
-                  </p>
-                  <ThemeSegmentedControl />
-                </section>
-              </div>
-            }
-          />
+          <Route path="/recently-played" element={<ConnectedRecentlyPlayedPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
 
           <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
             <Route

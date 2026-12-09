@@ -28,6 +28,8 @@ import {
 export interface PlaylistPageProps {
   onPlayAll?: (tracks: readonly TrackDto[]) => void;
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;
 }
@@ -60,6 +62,8 @@ function PlaylistSkeleton() {
 export function PlaylistPage({
   onPlayAll,
   onPlayTrack,
+  likedTrackIds,
+  onToggleLikeTrack,
   activeTrackId = null,
   isPlayerPlaying = false,
 }: PlaylistPageProps) {
@@ -426,7 +430,9 @@ export function PlaylistPage({
                     showAlbum
                     isActive={isCurrent}
                     isPlaying={isCurrent && isPlayerPlaying}
+                    isLiked={likedTrackIds?.has(item.track.id) ?? false}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                    onToggleLike={onToggleLikeTrack}
                     trailingSlot={
                       <>
                         <IconButton
