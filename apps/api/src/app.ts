@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppConfig } from './config/env.js';
 import type { Database } from './db/prisma.js';
+import { createAdminRouter } from './features/admin/admin.routes.js';
 import { createAuthRouter } from './features/auth/auth.routes.js';
 import { createGoogleOidcClient, type GoogleOidcClient } from './features/auth/google.client.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
@@ -69,6 +70,7 @@ export function createApp({
   app.use(`${API_PREFIX}/users`, createUsersRouter(deps));
   app.use(`${API_PREFIX}/creator-requests`, createCreatorRequestsRouter(deps));
   app.use(`${API_PREFIX}/creator`, createStudioRouter(deps));
+  app.use(`${API_PREFIX}/admin`, createAdminRouter(deps));
   app.use(`${API_PREFIX}/playlists`, createPlaylistsRouter(deps));
   app.use(`${API_PREFIX}/library`, createLibraryRouter(deps));
   app.use(`${API_PREFIX}/history`, createHistoryRouter(deps));
