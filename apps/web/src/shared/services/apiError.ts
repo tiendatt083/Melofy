@@ -136,6 +136,16 @@ export function normalizeAxiosError(error: unknown): ApiClientError {
       });
     }
 
+    if (status === 413) {
+      return new ApiClientError({
+        status,
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Uploaded file exceeds the maximum allowed size.',
+        retryAfter: headerRetryAfter,
+        cause: error,
+      });
+    }
+
     return new ApiClientError({
       status,
       code: status >= 500 ? 'UPSTREAM_ERROR' : 'HTTP_ERROR',

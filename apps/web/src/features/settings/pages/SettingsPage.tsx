@@ -1,5 +1,5 @@
 import { LogOut, ShieldCheck, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, notify } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
@@ -18,6 +18,17 @@ export function SettingsPage() {
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const clearOnUnmountRef = useRef(false);
+  const authContextRef = useRef(authContext);
+  authContextRef.current = authContext;
+
+  useEffect(() => {
+    return () => {
+      if (clearOnUnmountRef.current) {
+        authContextRef.current?.clearLocalSession();
+      }
+    };
+  }, []);
 
   const user = authContext?.user ?? authSession.user;
 
@@ -42,11 +53,9 @@ export function SettingsPage() {
   const handleAccountDeleted = () => {
     setIsDeleteOpen(false);
     playerActions.clearQueue();
-    navigate('/login', { replace: true });
-    queueMicrotask(() => {
-      authContext?.clearLocalSession();
-    });
+    clearOnUnmountRef.current = true;
     notify.success('Your account has been permanently deleted.');
+    navigate('/login', { replace: true });
   };
 
   return (

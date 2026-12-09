@@ -1,4 +1,7 @@
 import type {
+  AdminUserDto,
+  AlbumDto,
+  ArtistDto,
   AuthMeDto,
   AuthProvidersDto,
   CreatorRequestDto,
@@ -8,7 +11,7 @@ import type {
   ThemeMode,
   TrackDto,
 } from '@melofy/shared';
-import { DEMO_TRACKS, findDemoTrackById } from '@melofy/shared';
+import { DEMO_ALBUMS, DEMO_ARTISTS, DEMO_TRACKS, findDemoTrackById } from '@melofy/shared';
 
 export interface MockFaultRule {
   method?: string;
@@ -25,11 +28,15 @@ export interface MockApiState {
   providers: AuthProvidersDto;
   authenticatedUser: AuthMeDto | null;
   tracks: TrackDto[];
+  artists: ArtistDto[];
+  albums: AlbumDto[];
   guestPlaySessions: Set<string>;
   playlists: PlaylistDetailDto[];
   liked: LikedTrackEntryDto[];
   history: PlaybackHistoryItemDto[];
   creatorRequest: CreatorRequestDto | null;
+  adminCreatorRequests: CreatorRequestDto[];
+  adminUsers: AdminUserDto[];
   theme: ThemeMode;
   faultRules: MockFaultRule[];
   simulatedDelayMs: number;
@@ -73,11 +80,65 @@ function createInitialState(): MockApiState {
     },
     authenticatedUser: null,
     tracks: cloneTracks(),
+    artists: DEMO_ARTISTS.map((artist) => ({ ...artist })),
+    albums: DEMO_ALBUMS.map((album) => ({ ...album })),
     guestPlaySessions: new Set<string>(),
     playlists: createInitialPlaylists(),
     liked: [],
     history: [],
     creatorRequest: null,
+    adminCreatorRequests: [
+      {
+        id: '99999999-9999-4999-8999-999999999901',
+        userId: '660e8400-e29b-41d4-a716-446655440001',
+        stageName: 'Amber Echoes',
+        bio: 'Acoustic & ambient instrumental songwriter.',
+        portfolioUrl: 'https://amberechoes.example.com',
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewNote: null,
+        createdAt: '2026-12-08T00:00:00.000Z',
+        updatedAt: '2026-12-08T00:00:00.000Z',
+      },
+      {
+        id: '99999999-9999-4999-8999-999999999902',
+        userId: '660e8400-e29b-41d4-a716-446655440002',
+        stageName: 'LoFi Harbor',
+        bio: 'Warm chill-hop percussion and tape loops.',
+        portfolioUrl: null,
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewNote: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+        updatedAt: '2026-12-07T00:00:00.000Z',
+      },
+    ],
+    adminUsers: [
+      {
+        id: '880e8400-e29b-41d4-a716-446655440003',
+        displayName: 'Melofy Admin',
+        avatarUrl: null,
+        role: 'ADMIN',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        trackCount: 0,
+      },
+      {
+        id: '660e8400-e29b-41d4-a716-446655440001',
+        displayName: 'Amber Listener',
+        avatarUrl: null,
+        role: 'USER',
+        createdAt: '2026-12-02T00:00:00.000Z',
+        trackCount: 0,
+      },
+      {
+        id: '660e8400-e29b-41d4-a716-446655440002',
+        displayName: 'Harbor Beats',
+        avatarUrl: null,
+        role: 'USER',
+        createdAt: '2026-12-03T00:00:00.000Z',
+        trackCount: 0,
+      },
+    ],
     theme: 'SYSTEM',
     faultRules: [],
     simulatedDelayMs: 0,
