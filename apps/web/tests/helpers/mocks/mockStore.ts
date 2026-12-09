@@ -1,6 +1,7 @@
 import type {
   AuthMeDto,
   AuthProvidersDto,
+  CreatorRequestDto,
   LikedTrackEntryDto,
   PlaybackHistoryItemDto,
   PlaylistDetailDto,
@@ -28,6 +29,7 @@ export interface MockApiState {
   playlists: PlaylistDetailDto[];
   liked: LikedTrackEntryDto[];
   history: PlaybackHistoryItemDto[];
+  creatorRequest: CreatorRequestDto | null;
   theme: ThemeMode;
   faultRules: MockFaultRule[];
   simulatedDelayMs: number;
@@ -75,6 +77,7 @@ function createInitialState(): MockApiState {
     playlists: createInitialPlaylists(),
     liked: [],
     history: [],
+    creatorRequest: null,
     theme: 'SYSTEM',
     faultRules: [],
     simulatedDelayMs: 0,

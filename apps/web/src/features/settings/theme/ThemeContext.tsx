@@ -27,6 +27,7 @@ export interface ThemeContextValue {
   syncError: string | null;
   setTheme: (nextTheme: ThemeMode) => Promise<void>;
   cycleTheme: () => Promise<void>;
+  applySyncedTheme: (nextTheme: ThemeMode, options?: { persistLocal?: boolean }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -103,6 +104,18 @@ export function ThemeProvider({ children, initialTheme, onSyncTheme }: ThemeProv
     [onSyncTheme],
   );
 
+  const applySyncedTheme = useCallback(
+    (nextInput: ThemeMode, options?: { persistLocal?: boolean }) => {
+      const validated = parseThemeMode(nextInput);
+      setThemeState(validated);
+      if (options?.persistLocal) {
+        writeStoredTheme(validated);
+      }
+      setSyncError(null);
+    },
+    [],
+  );
+
   const cycleTheme = useCallback(async () => {
     const idx = THEME_CYCLE_ORDER.indexOf(theme);
     const next = THEME_CYCLE_ORDER[(idx + 1) % THEME_CYCLE_ORDER.length] ?? 'DARK';
@@ -117,8 +130,9 @@ export function ThemeProvider({ children, initialTheme, onSyncTheme }: ThemeProv
       syncError,
       setTheme,
       cycleTheme,
+      applySyncedTheme,
     }),
-    [cycleTheme, isSyncing, resolvedTheme, setTheme, syncError, theme],
+    [applySyncedTheme, cycleTheme, isSyncing, resolvedTheme, setTheme, syncError, theme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

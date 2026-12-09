@@ -1,13 +1,23 @@
 import type { ThemeMode } from '@melofy/shared';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { AuthProvider } from '../features/auth/index.js';
+import { LikedSongsProvider } from '../features/library/index.js';
 import { PlayerProvider, PlayerRuntime, type PlayerState } from '../features/player/index.js';
-import { ThemeProvider, useTheme, type ThemeSyncHandler } from '../features/settings/index.js';
+import { AddToPlaylistProvider } from '../features/playlist/index.js';
+import {
+  ThemeProvider,
+  fetchThemePreference,
+  updateThemePreference,
+  useTheme,
+  type ThemeSyncHandler,
+} from '../features/settings/index.js';
 import { MelofyToaster } from '../shared/components/Toast.js';
 import {
   AuthSessionProvider,
+  useAuthSession,
   type AuthSessionContextValue,
 } from '../shared/navigation/AuthGuard.js';
+import { isAbortError, normalizeAxiosError } from '../shared/services/index.js';
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -22,6 +32,95 @@ function ThemedToaster() {
   return <MelofyToaster theme={resolvedTheme} />;
 }
 
+function ThemePreferencesSync({ enabled }: { enabled: boolean }) {
+  const { status, user } = useAuthSession();
+  const { applySyncedTheme } = useTheme();
+  const syncedUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    if (status !== 'authenticated' || !user) {
+      syncedUserIdRef.current = null;
+      return;
+    }
+
+    if (syncedUserIdRef.current === user.id) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const syncFromServer = async () => {
+      try {
+        const prefs = await fetchThemePreference(controller.signal);
+        if (controller.signal.aborted) {
+          return;
+        }
+        syncedUserIdRef.current = user.id;
+        applySyncedTheme(prefs.theme);
+      } catch (err) {
+        if (isAbortError(err) || controller.signal.aborted) {
+          return;
+        }
+        // Preserve local fallback theme if offline or unavailable, but hydrate from /auth/me if present
+        if (user.preferences?.theme) {
+          applySyncedTheme(user.preferences.theme);
+        }
+      }
+    };
+
+    void syncFromServer();
+
+    return () => {
+      controller.abort();
+    };
+  }, [applySyncedTheme, enabled, status, user]);
+
+  return null;
+}
+
+function AuthAwareThemeProvider({
+  children,
+  initialTheme,
+  onSyncTheme,
+  enableAutoPreferencesSync,
+}: {
+  children: ReactNode;
+  initialTheme?: ThemeMode;
+  onSyncTheme?: ThemeSyncHandler;
+  enableAutoPreferencesSync: boolean;
+}) {
+  const { status } = useAuthSession();
+
+  const handleSyncTheme = useCallback<ThemeSyncHandler>(
+    async (nextTheme) => {
+      if (onSyncTheme) {
+        await onSyncTheme(nextTheme);
+        return;
+      }
+      if (status !== 'authenticated') {
+        return;
+      }
+      try {
+        await updateThemePreference(nextTheme);
+      } catch (err) {
+        throw new Error(normalizeAxiosError(err).message, { cause: err });
+      }
+    },
+    [onSyncTheme, status],
+  );
+
+  return (
+    <ThemeProvider initialTheme={initialTheme} onSyncTheme={handleSyncTheme}>
+      <ThemePreferencesSync enabled={enableAutoPreferencesSync} />
+      {children}
+    </ThemeProvider>
+  );
+}
+
 export function AppProviders({
   children,
   authState,
@@ -30,13 +129,21 @@ export function AppProviders({
   onSyncTheme,
 }: AppProvidersProps) {
   const inner = (
-    <ThemeProvider initialTheme={initialTheme} onSyncTheme={onSyncTheme}>
+    <AuthAwareThemeProvider
+      initialTheme={initialTheme}
+      onSyncTheme={onSyncTheme}
+      enableAutoPreferencesSync={authState === undefined && initialTheme === undefined}
+    >
       <PlayerProvider initialState={initialPlayerState}>
-        <PlayerRuntime />
-        {children}
-        <ThemedToaster />
+        <LikedSongsProvider>
+          <AddToPlaylistProvider>
+            <PlayerRuntime />
+            {children}
+            <ThemedToaster />
+          </AddToPlaylistProvider>
+        </LikedSongsProvider>
       </PlayerProvider>
-    </ThemeProvider>
+    </AuthAwareThemeProvider>
   );
 
   if (authState !== undefined) {

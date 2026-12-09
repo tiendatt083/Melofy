@@ -21,6 +21,9 @@ import { useHomeData } from '../hooks/useHomeData.js';
 export interface HomePageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 function HomeSkeleton() {
@@ -47,7 +50,13 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
+export function HomePage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: HomePageProps) {
   const { status: authStatus } = useAuthSession();
   const { data, recentHistory, error, isLoading, reload } = useHomeData();
 
@@ -132,7 +141,10 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
                   key={track.id}
                   track={track}
                   index={index}
+                  isLiked={likedTrackIds?.has(track.id) ?? false}
                   onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                  onToggleLike={onToggleLikeTrack}
+                  onAddToPlaylist={onAddTrackToPlaylist}
                 />
               ))}
             </div>
@@ -182,7 +194,10 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
                 key={item.id}
                 track={item.track}
                 index={index}
+                isLiked={likedTrackIds?.has(item.track.id) ?? false}
                 onPlay={onPlayTrack ? (selected) => onPlayTrack(selected) : undefined}
+                onToggleLike={onToggleLikeTrack}
+                onAddToPlaylist={onAddTrackToPlaylist}
               />
             ))}
           </div>

@@ -27,6 +27,9 @@ export interface SearchResultsSectionProps {
   onClearSearch: () => void;
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 function formatGroupCount(group: SearchGroup<unknown>): string {
@@ -101,6 +104,9 @@ export function SearchResultsSection({
   onClearSearch,
   onPlayTrack,
   onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
 }: SearchResultsSectionProps) {
   const tracks = results.tracks;
   const albums = results.albums;
@@ -163,9 +169,12 @@ export function SearchResultsSection({
                   key={track.id}
                   track={track}
                   index={index}
+                  isLiked={likedTrackIds?.has(track.id) ?? false}
                   onPlay={
                     onPlayTrack ? (selected) => onPlayTrack(selected, tracks.items) : undefined
                   }
+                  onToggleLike={onToggleLikeTrack}
+                  onAddToPlaylist={onAddTrackToPlaylist}
                 />
               ))}
             </div>
