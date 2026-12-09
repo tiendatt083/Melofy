@@ -179,6 +179,20 @@ paths:
           $ref: '#/components/responses/CsrfInvalid'
 
   /users/me:
+    get:
+      tags: [Users]
+      summary: Current user profile (same payload as GET /auth/me)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     delete:
       tags: [Users]
       summary: Permanently delete authenticated account and cascade all owned records
@@ -304,7 +318,13 @@ paths:
                   format: uuid
       responses:
         '200':
-          description: Play event processed (counted or already deduplicated)
+          description: Playback session already counted (deduplicated; counted=false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPlaySuccessResponse'
+        '201':
+          description: New playback session counted and playCount incremented (counted=true)
           content:
             application/json:
               schema:
@@ -347,6 +367,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AlbumPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/artists/{id}/tracks:
+    get:
+      tags: [Music]
+      summary: Get paginated PUBLISHED tracks credited to an artist (most played first)
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Track DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPageSuccessResponse'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -433,20 +471,53 @@ paths:
           description: Partial byte-range audio stream
         '404':
           $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
+
+  /media/uploads/{kind}/{file}:
+    get:
+      tags: [Media]
+      summary: Stream a Creator-uploaded object from local storage (STORAGE_DRIVER=local) with HTTP Range support
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [audio, covers]
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f-]{36}\.(mp3|ogg|wav|jpg|png|webp)$'
+      responses:
+        '200':
+          description: Full media stream
+        '206':
+          description: Partial byte-range media stream
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
 
   /media/tracks/{id}:
     get:
       tags: [Media]
-      summary: Stream uploaded track audio with HTTP Range support (200 or 206)
+      summary: Stream a PUBLISHED track's audio by id (HIDDEN or missing is 404)
       parameters:
         - $ref: '#/components/parameters/EntityIdPath'
       responses:
         '200':
-          description: Full audio stream
+          description: Full audio stream (local or seed storage)
         '206':
           description: Partial byte-range audio stream
+        '302':
+          description: Redirect to the https object URL (S3 / R2 / Supabase storage)
         '404':
           $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
 
   /playlists:
     get:
@@ -759,8 +830,6 @@ paths:
                 $ref: '#/components/schemas/LikedStatusSuccessResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     put:
       tags: [Library]
       summary: Idempotently like a PUBLISHED track
@@ -819,6 +888,10 @@ paths:
     post:
       tags: [History]
       summary: Record a qualifying playback session (idempotent per playbackSessionId; increments track playCount on creation)
+      description: >-
+        422 THRESHOLD_NOT_MET when listenedMs < min(10000, durationMs); 400 VALIDATION_ERROR when
+        listenedMs > durationMs + 5000; 422 INVALID_TRACK for a missing or HIDDEN track; 409
+        PLAYBACK_SESSION_CONFLICT when the session id was already used for another track.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -1020,6 +1093,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /creator/artists/{id}:
     patch:
@@ -1057,6 +1132,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
     delete:
       tags: [Creator]
       summary: Delete an owned artist profile
@@ -1078,7 +1156,7 @@ paths:
   /creator/albums:
     get:
       tags: [Creator]
-      summary: List albums owned by the current Creator
+      summary: List albums owned by the current Creator (or all for Admin)
       security:
         - sessionCookie: []
       responses:
@@ -1128,6 +1206,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /creator/albums/{id}:
     patch:
@@ -1165,6 +1245,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
     delete:
       tags: [Creator]
       summary: Delete an owned album
@@ -1186,7 +1269,7 @@ paths:
   /creator/tracks:
     get:
       tags: [Creator]
-      summary: List tracks owned by the current Creator
+      summary: List tracks owned by the current Creator, PUBLISHED and HIDDEN (or all for Admin)
       security:
         - sessionCookie: []
       responses:
@@ -1245,6 +1328,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /creator/tracks/{id}:
     patch:
@@ -1574,7 +1659,9 @@ components:
 
   responses:
     ValidationError:
-      description: Request validation failed
+      description: >-
+        Request validation failed (VALIDATION_ERROR), or an uploaded file failed MIME, magic-byte or
+        duration checks (INVALID_MEDIA_FILE)
       content:
         application/json:
           schema:
@@ -1710,7 +1797,7 @@ components:
               message: Database readiness check failed
             requestId: req_503_01
     PayloadTooLarge:
-      description: JSON request body exceeds the server body-size limit (CR-001)
+      description: JSON body exceeds the body-size limit, or an upload exceeds 15 MiB audio / 2 MiB cover (CR-001)
       content:
         application/json:
           schema:
