@@ -19,10 +19,6 @@ function adapterErrorKind(error: Prisma.PrismaClientKnownRequestError): string |
   return typeof cause?.kind === 'string' ? cause.kind : undefined;
 }
 
-export function isPrismaError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
 /** Unique violation (P2002); `constraint` narrows it to one index name when given. */
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
