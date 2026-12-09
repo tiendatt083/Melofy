@@ -1,3 +1,4 @@
+import type { UserRole } from '@melofy/shared';
 import type { DbClient } from '../db/prisma.js';
 
 export interface SessionRecord {
@@ -6,23 +7,42 @@ export interface SessionRecord {
   expiresAt: Date;
   revokedAt: Date | null;
   lastAuthenticatedAt: Date;
+  role: UserRole;
 }
 
-export function insertSession(
+export async function insertSession(
   db: DbClient,
   data: { userId: string; tokenHash: string; expiresAt: Date; lastAuthenticatedAt: Date },
-): Promise<{ id: string; lastAuthenticatedAt: Date }> {
-  return db.session.create({ data, select: { id: true, lastAuthenticatedAt: true } });
+): Promise<{ id: string; lastAuthenticatedAt: Date; role: UserRole }> {
+  const session = await db.session.create({
+    data,
+    select: { id: true, lastAuthenticatedAt: true, user: { select: { role: true } } },
+  });
+  return {
+    id: session.id,
+    lastAuthenticatedAt: session.lastAuthenticatedAt,
+    role: session.user.role,
+  };
 }
 
-export function findSessionByTokenHash(
+export async function findSessionByTokenHash(
   db: DbClient,
   tokenHash: string,
 ): Promise<SessionRecord | null> {
-  return db.session.findUnique({
+  const session = await db.session.findUnique({
     where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true, revokedAt: true, lastAuthenticatedAt: true },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+      revokedAt: true,
+      lastAuthenticatedAt: true,
+      user: { select: { role: true } },
+    },
   });
+  if (!session) return null;
+  const { user, ...rest } = session;
+  return { ...rest, role: user.role };
 }
 
 /** Idempotent: already-revoked or unknown sessions are left untouched. */

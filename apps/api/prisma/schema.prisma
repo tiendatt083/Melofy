@@ -1,5 +1,5 @@
-// Melofy data model v1.0.0 — source of truth: docs/database-design.md
-// CHECK constraints are not expressible in Prisma; they live in the SQL migrations.
+// Melofy data model v2.0.0 — source of truth: docs/database-design.md (CR-001)
+// CHECK constraints and partial indexes are not expressible in Prisma; they live in the SQL migrations.
 
 generator client {
   provider            = "prisma-client"
@@ -15,14 +15,12 @@ datasource db {
 
 enum AuthProvider {
   GOOGLE
-  SPOTIFY
 
   @@map("auth_provider")
 }
 
 enum OAuthIntent {
   LOGIN
-  LINK
 
   @@map("oauth_intent")
 }
@@ -35,16 +33,34 @@ enum ThemeMode {
   @@map("theme_mode")
 }
 
-enum CatalogSource {
-  DEMO
+enum UserRole {
+  USER
+  CREATOR
+  ADMIN
 
-  @@map("catalog_source")
+  @@map("user_role")
+}
+
+enum TrackStatus {
+  PUBLISHED
+  HIDDEN
+
+  @@map("track_status")
+}
+
+enum CreatorRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("creator_request_status")
 }
 
 model User {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   displayName String   @map("display_name") @db.VarChar(100)
   avatarUrl   String?  @map("avatar_url")
+  role        UserRole @default(USER)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -52,24 +68,26 @@ model User {
   sessions          Session[]
   oauthTransactions OAuthTransaction[]
   preferences       UserPreferences?
+  creatorRequests   CreatorRequest[]   @relation("CreatorRequestUser")
+  reviewedRequests  CreatorRequest[]   @relation("CreatorRequestReviewer")
+  artists           Artist[]
+  albums            Album[]
+  tracks            Track[]
   playlists         Playlist[]
-  likedSongs        LikedSong[]
-  demoHistory       DemoHistory[]
+  likedTracks       LikedTrack[]
+  playbackHistory   PlaybackHistory[]
 
+  @@index([role], map: "idx_users_role")
   @@map("users")
 }
 
 model OAuthAccount {
-  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                String       @map("user_id") @db.Uuid
-  provider              AuthProvider
-  providerUserId        String       @map("provider_user_id") @db.VarChar(255)
-  accessTokenEncrypted  String?      @map("access_token_encrypted")
-  refreshTokenEncrypted String?      @map("refresh_token_encrypted")
-  expiresAt             DateTime?    @map("expires_at") @db.Timestamptz(3)
-  scopes                String?
-  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id") @db.VarChar(255)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -125,6 +143,115 @@ model UserPreferences {
   @@map("user_preferences")
 }
 
+model CreatorRequest {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String               @map("user_id") @db.Uuid
+  stageName        String               @map("stage_name") @db.VarChar(80)
+  bio              String               @db.VarChar(500)
+  portfolioUrl     String?              @map("portfolio_url")
+  status           CreatorRequestStatus @default(PENDING)
+  reviewedByUserId String?              @map("reviewed_by_user_id") @db.Uuid
+  reviewNote       String?              @map("review_note") @db.VarChar(300)
+  reviewedAt       DateTime?            @map("reviewed_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User  @relation("CreatorRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("CreatorRequestReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_creator_requests_user_created")
+  @@index([status, createdAt], map: "idx_creator_requests_status_created")
+  @@map("creator_requests")
+}
+
+model Artist {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  name        String   @db.VarChar(80)
+  bio         String?  @db.VarChar(500)
+  coverUrl    String?  @map("cover_url")
+  ownerUserId String?  @map("owner_user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner  User?         @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  albums AlbumArtist[]
+  tracks TrackArtist[]
+
+  @@index([ownerUserId], map: "idx_artists_owner")
+  @@map("artists")
+}
+
+model Album {
+  id          String    @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  title       String    @db.VarChar(120)
+  coverUrl    String?   @map("cover_url")
+  releaseDate DateTime? @map("release_date") @db.Date
+  ownerUserId String?   @map("owner_user_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner   User?         @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  artists AlbumArtist[]
+  tracks  Track[]
+
+  @@index([ownerUserId], map: "idx_albums_owner")
+  @@map("albums")
+}
+
+model AlbumArtist {
+  albumId  String @map("album_id") @db.VarChar(64)
+  artistId String @map("artist_id") @db.VarChar(64)
+  position Int    @default(0)
+
+  album  Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  artist Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, artistId])
+  @@index([artistId], map: "idx_album_artists_artist")
+  @@map("album_artists")
+}
+
+model Track {
+  id          String      @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  title       String      @db.VarChar(120)
+  albumId     String      @map("album_id") @db.VarChar(64)
+  trackNumber Int         @map("track_number")
+  durationMs  Int         @map("duration_ms")
+  audioUrl    String      @map("audio_url")
+  coverUrl    String?     @map("cover_url")
+  playCount   Int         @default(0) @map("play_count")
+  status      TrackStatus @default(PUBLISHED)
+  ownerUserId String?     @map("owner_user_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  album           Album             @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  owner           User?             @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  artists         TrackArtist[]
+  playlistItems   PlaylistItem[]
+  likedBy         LikedTrack[]
+  playbackHistory PlaybackHistory[]
+  guestPlayEvents GuestPlayEvent[]
+
+  @@index([albumId, trackNumber], map: "idx_tracks_album_number")
+  @@index([status, playCount(sort: Desc)], map: "idx_tracks_status_play_count")
+  @@index([ownerUserId], map: "idx_tracks_owner")
+  @@map("tracks")
+}
+
+model TrackArtist {
+  trackId  String @map("track_id") @db.VarChar(64)
+  artistId String @map("artist_id") @db.VarChar(64)
+  position Int    @default(0)
+
+  track  Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  artist Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@id([trackId, artistId])
+  @@index([artistId], map: "idx_track_artists_artist")
+  @@map("track_artists")
+}
+
 model Playlist {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId      String   @map("user_id") @db.Uuid
@@ -134,53 +261,72 @@ model Playlist {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tracks PlaylistTrack[]
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items PlaylistItem[]
 
   @@index([userId, updatedAt(sort: Desc)], map: "idx_playlists_user_updated")
   @@map("playlists")
 }
 
-model PlaylistTrack {
-  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  playlistId String        @map("playlist_id") @db.Uuid
-  source     CatalogSource @default(DEMO)
-  trackRef   String        @map("track_ref") @db.VarChar(64)
+model PlaylistItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  playlistId String   @map("playlist_id") @db.Uuid
+  trackId    String   @map("track_id") @db.VarChar(64)
   position   Int
-  addedAt    DateTime      @default(now()) @map("added_at") @db.Timestamptz(3)
+  addedAt    DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
 
   playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track    Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
 
-  @@unique([playlistId, trackRef])
+  @@unique([playlistId, trackId])
   @@unique([playlistId, position])
-  @@map("playlist_tracks")
+  @@index([trackId], map: "idx_playlist_items_track")
+  @@map("playlist_items")
 }
 
-model LikedSong {
-  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String        @map("user_id") @db.Uuid
-  source    CatalogSource @default(DEMO)
-  trackRef  String        @map("track_ref") @db.VarChar(64)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+model LikedTrack {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  trackId String   @map("track_id") @db.VarChar(64)
+  likedAt DateTime @default(now()) @map("liked_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, trackRef])
-  @@index([userId, createdAt(sort: Desc)], map: "idx_liked_songs_user_created")
-  @@map("liked_songs")
+  @@unique([userId, trackId])
+  @@index([userId, likedAt(sort: Desc)], map: "idx_liked_tracks_user_liked")
+  @@index([trackId], map: "idx_liked_tracks_track")
+  @@map("liked_tracks")
 }
 
-model DemoHistory {
+model PlaybackHistory {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId            String   @map("user_id") @db.Uuid
-  demoTrackId       String   @map("demo_track_id") @db.VarChar(64)
+  trackId           String   @map("track_id") @db.VarChar(64)
   playbackSessionId String   @map("playback_session_id") @db.Uuid
-  playedAt          DateTime @default(now()) @map("played_at") @db.Timestamptz(3)
   listenedMs        Int      @map("listened_ms")
+  playedAt          DateTime @default(now()) @map("played_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
 
   @@unique([userId, playbackSessionId])
-  @@index([userId, playedAt(sort: Desc)], map: "idx_demo_history_user_played")
-  @@map("demo_history")
+  @@index([userId, playedAt(sort: Desc)], map: "idx_playback_history_user_played")
+  @@index([trackId, playedAt(sort: Desc)], map: "idx_playback_history_track_played")
+  @@map("playback_history")
+}
+
+model GuestPlayEvent {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trackId           String   @map("track_id") @db.VarChar(64)
+  playbackSessionId String   @map("playback_session_id") @db.Uuid
+  ipHash            String?  @map("ip_hash") @db.VarChar(64)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([trackId, playbackSessionId])
+  @@index([trackId, createdAt(sort: Desc)], map: "idx_guest_play_events_track_created")
+  @@index([createdAt], map: "idx_guest_play_events_created")
+  @@map("guest_play_events")
 }

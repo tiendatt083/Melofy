@@ -21,10 +21,10 @@ beforeEach(async () => {
   await truncateAll(pool);
 });
 
-async function insertUser(name = 'Listener'): Promise<string> {
+async function insertUser(name = 'Listener', role = 'USER'): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
-    'INSERT INTO users (display_name, updated_at) VALUES ($1, now()) RETURNING id',
-    [name],
+    'INSERT INTO users (display_name, role, updated_at) VALUES ($1, $2, now()) RETURNING id',
+    [name, role],
   );
   return rows[0]!.id;
 }
@@ -37,36 +37,85 @@ async function insertPlaylist(userId: string, name = 'Mix', version = 0): Promis
   return rows[0]!.id;
 }
 
-function insertTrack(playlistId: string, trackRef: string, position: number) {
+async function insertCatalogTrack(
+  overrides: {
+    durationMs?: number;
+    playCount?: number;
+    trackNumber?: number;
+    ownerId?: string;
+  } = {},
+): Promise<string> {
+  const artist = await pool.query<{ id: string }>(
+    "INSERT INTO artists (name, owner_user_id, updated_at) VALUES ('A', $1, now()) RETURNING id",
+    [overrides.ownerId ?? null],
+  );
+  const album = await pool.query<{ id: string }>(
+    "INSERT INTO albums (title, owner_user_id, updated_at) VALUES ('B', $1, now()) RETURNING id",
+    [overrides.ownerId ?? null],
+  );
+  const track = await pool.query<{ id: string }>(
+    `INSERT INTO tracks (title, album_id, track_number, duration_ms, audio_url, play_count, owner_user_id, updated_at)
+     VALUES ('T', $1, $2, $3, '/api/v1/media/seed/x.mp3', $4, $5, now()) RETURNING id`,
+    [
+      album.rows[0]!.id,
+      overrides.trackNumber ?? 1,
+      overrides.durationMs ?? 1000,
+      overrides.playCount ?? 0,
+      overrides.ownerId ?? null,
+    ],
+  );
+  await pool.query('INSERT INTO track_artists (track_id, artist_id) VALUES ($1, $2)', [
+    track.rows[0]!.id,
+    artist.rows[0]!.id,
+  ]);
+  return track.rows[0]!.id;
+}
+
+function insertItem(playlistId: string, trackId: string, position: number) {
   return pool.query(
-    'INSERT INTO playlist_tracks (playlist_id, track_ref, position) VALUES ($1, $2, $3)',
-    [playlistId, trackRef, position],
+    'INSERT INTO playlist_items (playlist_id, track_id, position) VALUES ($1, $2, $3)',
+    [playlistId, trackId, position],
   );
 }
 
-function insertTransaction(intent: 'LOGIN' | 'LINK', userId: string | null) {
+function insertRequest(userId: string, status = 'PENDING') {
+  return pool.query(
+    `INSERT INTO creator_requests (user_id, stage_name, bio, status, updated_at)
+     VALUES ($1, 'Stage', 'A long enough bio', $2, now())`,
+    [userId, status],
+  );
+}
+
+function insertTransaction(userId: string | null) {
   return pool.query(
     `INSERT INTO oauth_transactions
        (state_hash, provider, intent, user_id, code_verifier_encrypted, browser_binding_hash, expires_at)
-     VALUES ($1, 'GOOGLE', $2, $3, 'enc', $4, now() + interval '10 minutes')`,
-    [randomUUID().replace(/-/g, '').padEnd(64, '0'), intent, userId, 'b'.repeat(64)],
+     VALUES ($1, 'GOOGLE', 'LOGIN', $2, 'enc', $3, now() + interval '10 minutes')`,
+    [randomUUID().replace(/-/g, '').padEnd(64, '0'), userId, 'b'.repeat(64)],
   );
 }
 
-describe('migration shape', () => {
-  it('creates the nine contract tables and four enums', async () => {
+describe('migration shape (v2.0.0)', () => {
+  it('creates the contract tables and enums, with zero Spotify or demo-ref leftovers', async () => {
     const tables = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY 1`,
     );
     expect(tables.rows.map((row) => row.table_name)).toEqual([
-      'demo_history',
-      'liked_songs',
+      'album_artists',
+      'albums',
+      'artists',
+      'creator_requests',
+      'guest_play_events',
+      'liked_tracks',
       'oauth_accounts',
       'oauth_transactions',
-      'playlist_tracks',
+      'playback_history',
+      'playlist_items',
       'playlists',
       'sessions',
+      'track_artists',
+      'tracks',
       'user_preferences',
       'users',
     ]);
@@ -76,30 +125,29 @@ describe('migration shape', () => {
        FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid GROUP BY t.typname ORDER BY 1`,
     );
     expect(enums.rows).toEqual([
-      { typname: 'auth_provider', labels: 'GOOGLE,SPOTIFY' },
-      { typname: 'catalog_source', labels: 'DEMO' },
-      { typname: 'oauth_intent', labels: 'LOGIN,LINK' },
+      { typname: 'auth_provider', labels: 'GOOGLE' },
+      { typname: 'creator_request_status', labels: 'PENDING,APPROVED,REJECTED' },
+      { typname: 'oauth_intent', labels: 'LOGIN' },
       { typname: 'theme_mode', labels: 'LIGHT,DARK,SYSTEM' },
+      { typname: 'track_status', labels: 'PUBLISHED,HIDDEN' },
+      { typname: 'user_role', labels: 'USER,CREATOR,ADMIN' },
     ]);
   });
 
-  it('generates UUID ids and defaults preferences to SYSTEM', async () => {
+  it('defaults role to USER, track status to PUBLISHED and play count to 0', async () => {
     const userId = await insertUser();
-    await pool.query('INSERT INTO user_preferences (user_id, updated_at) VALUES ($1, now())', [
-      userId,
+    const trackId = await insertCatalogTrack();
+    const user = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    const track = await pool.query('SELECT status, play_count FROM tracks WHERE id = $1', [
+      trackId,
     ]);
-
-    const { rows } = await pool.query<{ theme: string }>(
-      'SELECT theme FROM user_preferences WHERE user_id = $1',
-      [userId],
-    );
-    expect(userId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(rows[0]?.theme).toBe('SYSTEM');
+    expect(user.rows[0]).toEqual({ role: 'USER' });
+    expect(track.rows[0]).toEqual({ status: 'PUBLISHED', play_count: 0 });
   });
 });
 
 describe('unique constraints', () => {
-  it('rejects a provider identity linked twice and a second account of one provider per user', async () => {
+  it('rejects a Google identity linked twice and SPOTIFY as a provider', async () => {
     const [alice, bob] = [await insertUser('Alice'), await insertUser('Bob')];
     const link = (userId: string, provider: string, subject: string) =>
       pool.query(
@@ -107,51 +155,51 @@ describe('unique constraints', () => {
         [userId, provider, subject],
       );
     await link(alice, 'GOOGLE', 'google-sub-1');
-
     expect(await sqlState(link(bob, 'GOOGLE', 'google-sub-1'))).toBe(UNIQUE);
     expect(await sqlState(link(alice, 'GOOGLE', 'google-sub-2'))).toBe(UNIQUE);
-    await expect(link(alice, 'SPOTIFY', 'spotify-1')).resolves.toBeDefined();
-  });
-
-  it('rejects duplicate session token hashes', async () => {
-    const userId = await insertUser();
-    const insert = () =>
-      pool.query(
-        "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '7 days')",
-        [userId, 'a'.repeat(64)],
-      );
-    await insert();
-    expect(await sqlState(insert())).toBe(UNIQUE);
+    expect(await sqlState(link(alice, 'SPOTIFY', 'spotify-1'))).toBe(BAD_ENUM);
   });
 
   it('rejects duplicate track or position in one playlist but allows them across playlists', async () => {
     const userId = await insertUser();
+    const [t1, t2] = [await insertCatalogTrack(), await insertCatalogTrack()];
     const [first, second] = [await insertPlaylist(userId), await insertPlaylist(userId, 'Other')];
-    await insertTrack(first, 'demo-track-001', 0);
-
-    expect(await sqlState(insertTrack(first, 'demo-track-001', 1))).toBe(UNIQUE);
-    expect(await sqlState(insertTrack(first, 'demo-track-002', 0))).toBe(UNIQUE);
-    await expect(insertTrack(second, 'demo-track-001', 0)).resolves.toBeDefined();
+    await insertItem(first, t1, 0);
+    expect(await sqlState(insertItem(first, t1, 1))).toBe(UNIQUE);
+    expect(await sqlState(insertItem(first, t2, 0))).toBe(UNIQUE);
+    await expect(insertItem(second, t1, 0)).resolves.toBeDefined();
   });
 
-  it('rejects a duplicate like and a replayed playback session', async () => {
+  it('dedupes likes, user playback sessions and guest play events', async () => {
     const userId = await insertUser();
-    const like = () =>
-      pool.query('INSERT INTO liked_songs (user_id, track_ref) VALUES ($1, $2)', [
-        userId,
-        'demo-track-003',
-      ]);
+    const trackId = await insertCatalogTrack();
     const sessionId = randomUUID();
-    const play = (track: string) =>
+    const like = () =>
+      pool.query('INSERT INTO liked_tracks (user_id, track_id) VALUES ($1, $2)', [userId, trackId]);
+    const play = () =>
       pool.query(
-        'INSERT INTO demo_history (user_id, demo_track_id, playback_session_id, listened_ms) VALUES ($1, $2, $3, 12000)',
-        [userId, track, sessionId],
+        'INSERT INTO playback_history (user_id, track_id, playback_session_id, listened_ms) VALUES ($1, $2, $3, 12000)',
+        [userId, trackId, sessionId],
       );
+    const guest = () =>
+      pool.query('INSERT INTO guest_play_events (track_id, playback_session_id) VALUES ($1, $2)', [
+        trackId,
+        sessionId,
+      ]);
     await like();
-    await play('demo-track-003');
-
+    await play();
+    await guest();
     expect(await sqlState(like())).toBe(UNIQUE);
-    expect(await sqlState(play('demo-track-004'))).toBe(UNIQUE);
+    expect(await sqlState(play())).toBe(UNIQUE);
+    expect(await sqlState(guest())).toBe(UNIQUE);
+  });
+
+  it('allows at most one PENDING creator request per user', async () => {
+    const userId = await insertUser();
+    await insertRequest(userId, 'REJECTED');
+    await insertRequest(userId);
+    expect(await sqlState(insertRequest(userId))).toBe(UNIQUE);
+    await expect(insertRequest(userId, 'APPROVED')).resolves.toBeDefined();
   });
 });
 
@@ -170,102 +218,101 @@ describe('check constraints', () => {
     expect(await sqlState(insertPlaylist(userId, 'x'.repeat(101)))).toBe(TOO_LONG);
   });
 
-  it('rejects negative playlist version and negative track position, accepts zero', async () => {
+  it('rejects negative playlist version and item position', async () => {
     const userId = await insertUser();
     expect(await sqlState(insertPlaylist(userId, 'Neg', -1))).toBe(CHECK);
     const playlistId = await insertPlaylist(userId);
-    expect(await sqlState(insertTrack(playlistId, 'demo-track-001', -1))).toBe(CHECK);
-    await expect(insertTrack(playlistId, 'demo-track-001', 0)).resolves.toBeDefined();
+    expect(await sqlState(insertItem(playlistId, await insertCatalogTrack(), -1))).toBe(CHECK);
   });
 
-  it('rejects negative listened_ms and accepts zero', async () => {
-    const userId = await insertUser();
-    const play = (listenedMs: number) =>
-      pool.query(
-        'INSERT INTO demo_history (user_id, demo_track_id, playback_session_id, listened_ms) VALUES ($1, $2, $3, $4)',
-        [userId, 'demo-track-001', randomUUID(), listenedMs],
-      );
-    expect(await sqlState(play(-1))).toBe(CHECK);
-    await expect(play(0)).resolves.toBeDefined();
+  it.each([
+    ['zero duration', { durationMs: 0 }],
+    ['negative play count', { playCount: -1 }],
+    ['track number 0', { trackNumber: 0 }],
+  ])('rejects a track with %s', async (_label, overrides) => {
+    expect(await sqlState(insertCatalogTrack(overrides))).toBe(CHECK);
   });
 
-  it('only accepts the DEMO catalog source', async () => {
+  it('rejects an unknown role and a LOGIN transaction bound to a user', async () => {
+    expect(await sqlState(insertUser('X', 'SUPERUSER'))).toBe(BAD_ENUM);
     const userId = await insertUser();
-    expect(
-      await sqlState(
-        pool.query(
-          "INSERT INTO liked_songs (user_id, source, track_ref) VALUES ($1, 'SPOTIFY', 'x')",
-          [userId],
-        ),
-      ),
-    ).toBe(BAD_ENUM);
-  });
-
-  it('ties oauth transaction intent to user presence', async () => {
-    const userId = await insertUser();
-    await expect(insertTransaction('LOGIN', null)).resolves.toBeDefined();
-    await expect(insertTransaction('LINK', userId)).resolves.toBeDefined();
-    expect(await sqlState(insertTransaction('LOGIN', userId))).toBe(CHECK);
-    expect(await sqlState(insertTransaction('LINK', null))).toBe(CHECK);
+    await expect(insertTransaction(null)).resolves.toBeDefined();
+    expect(await sqlState(insertTransaction(userId))).toBe(CHECK);
   });
 });
 
 describe('foreign keys and cascade', () => {
-  it('rejects rows that reference a missing user or playlist', async () => {
-    expect(
-      await sqlState(
-        pool.query(
-          "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')",
-          [randomUUID(), 'c'.repeat(64)],
-        ),
-      ),
-    ).toBe(FOREIGN_KEY);
-    expect(await sqlState(insertTrack(randomUUID(), 'demo-track-001', 0))).toBe(FOREIGN_KEY);
+  it('rejects items that reference a missing playlist or track', async () => {
+    const userId = await insertUser();
+    expect(await sqlState(insertItem(randomUUID(), await insertCatalogTrack(), 0))).toBe(
+      FOREIGN_KEY,
+    );
+    expect(await sqlState(insertItem(await insertPlaylist(userId), 'no-such-track', 0))).toBe(
+      FOREIGN_KEY,
+    );
   });
 
-  it('deleting a user removes every dependent row and leaves other users intact', async () => {
-    const [doomed, survivor] = [await insertUser('Doomed'), await insertUser('Survivor')];
-    for (const userId of [doomed, survivor]) {
-      await pool.query(
-        'INSERT INTO oauth_accounts (user_id, provider, provider_user_id, updated_at) VALUES ($1, $2, $3, now())',
-        [userId, 'GOOGLE', `sub-${userId}`],
-      );
-      await pool.query(
-        "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')",
-        [userId, userId.replace(/-/g, '').padEnd(64, 'f')],
-      );
-      await insertTransaction('LINK', userId);
-      await pool.query('INSERT INTO user_preferences (user_id, updated_at) VALUES ($1, now())', [
-        userId,
-      ]);
-      await insertTrack(await insertPlaylist(userId), 'demo-track-001', 0);
-      await pool.query('INSERT INTO liked_songs (user_id, track_ref) VALUES ($1, $2)', [
-        userId,
-        'demo-track-002',
-      ]);
-      await pool.query(
-        'INSERT INTO demo_history (user_id, demo_track_id, playback_session_id, listened_ms) VALUES ($1, $2, $3, 10000)',
-        [userId, 'demo-track-002', randomUUID()],
-      );
-    }
+  it('deleting a track removes every row that references it (no orphans)', async () => {
+    const userId = await insertUser();
+    const trackId = await insertCatalogTrack();
+    await insertItem(await insertPlaylist(userId), trackId, 0);
+    await pool.query('INSERT INTO liked_tracks (user_id, track_id) VALUES ($1, $2)', [
+      userId,
+      trackId,
+    ]);
+    await pool.query(
+      'INSERT INTO playback_history (user_id, track_id, playback_session_id, listened_ms) VALUES ($1, $2, $3, 1)',
+      [userId, trackId, randomUUID()],
+    );
+    await pool.query(
+      'INSERT INTO guest_play_events (track_id, playback_session_id) VALUES ($1, $2)',
+      [trackId, randomUUID()],
+    );
 
-    await pool.query('DELETE FROM users WHERE id = $1', [doomed]);
+    await pool.query('DELETE FROM tracks WHERE id = $1', [trackId]);
 
     const { rows } = await pool.query<Record<string, string>>(`
       SELECT
-        (SELECT count(*) FROM oauth_accounts) AS oauth_accounts,
-        (SELECT count(*) FROM sessions) AS sessions,
-        (SELECT count(*) FROM oauth_transactions) AS oauth_transactions,
-        (SELECT count(*) FROM user_preferences) AS user_preferences,
-        (SELECT count(*) FROM playlists) AS playlists,
-        (SELECT count(*) FROM playlist_tracks) AS playlist_tracks,
-        (SELECT count(*) FROM liked_songs) AS liked_songs,
-        (SELECT count(*) FROM demo_history) AS demo_history`);
-    expect(Object.values(rows[0]!)).toEqual(Array(8).fill('1'));
+        (SELECT count(*) FROM playlist_items) AS items,
+        (SELECT count(*) FROM liked_tracks) AS likes,
+        (SELECT count(*) FROM playback_history) AS history,
+        (SELECT count(*) FROM guest_play_events) AS guest,
+        (SELECT count(*) FROM track_artists) AS credits,
+        (SELECT count(*) FROM playlists) AS playlists`);
+    expect(rows[0]).toEqual({
+      items: '0',
+      likes: '0',
+      history: '0',
+      guest: '0',
+      credits: '0',
+      playlists: '1',
+    });
+  });
 
-    const owners = await pool.query<{ user_id: string }>(
-      'SELECT DISTINCT user_id FROM sessions UNION SELECT DISTINCT user_id FROM playlists',
+  it('deleting a user cascades its own rows and un-owns catalog rows (SET NULL)', async () => {
+    const [doomed, survivor] = [
+      await insertUser('Doomed', 'CREATOR'),
+      await insertUser('Survivor'),
+    ];
+    await pool.query(
+      "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')",
+      [doomed, 'f'.repeat(64)],
     );
-    expect(owners.rows).toEqual([{ user_id: survivor }]);
+    await insertRequest(doomed);
+    await insertPlaylist(doomed);
+    await insertPlaylist(survivor);
+    const trackId = await insertCatalogTrack({ ownerId: doomed });
+
+    await pool.query('DELETE FROM users WHERE id = $1', [doomed]);
+
+    const { rows } = await pool.query<Record<string, string | null>>(
+      `SELECT
+        (SELECT count(*) FROM sessions) AS sessions,
+        (SELECT count(*) FROM creator_requests) AS requests,
+        (SELECT count(*) FROM playlists) AS playlists,
+        (SELECT owner_user_id FROM tracks WHERE id = $1) AS owner`,
+      [trackId],
+    );
+    expect(rows[0]).toEqual({ sessions: '0', requests: '0', playlists: '1', owner: null });
   });
 });

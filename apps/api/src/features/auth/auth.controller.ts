@@ -40,7 +40,7 @@ function oauthResultCode(error: unknown): OAuthResultCode | null {
 }
 
 const devDemoBodySchema = z.strictObject({
-  userSlot: z.enum(['primary', 'secondary']).default('primary'),
+  userSlot: z.enum(['primary', 'secondary', 'user', 'creator', 'admin']).default('primary'),
 });
 
 function ok<T>(data: T): ApiSuccess<T> {

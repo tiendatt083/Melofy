@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { MELOFY_LIMITS } from '@melofy/shared';
+import { MELOFY_LIMITS, type UserRole } from '@melofy/shared';
 import type { CookieOptions } from 'express';
 import type { DbClient } from '../../db/prisma.js';
 import { AppError } from '../../lib/app-error.js';
@@ -19,6 +19,8 @@ export interface SessionContext {
   userId: string;
   csrfToken: string;
   lastAuthenticatedAt: Date;
+  /** Read from `users.role` on every request, so promotions/demotions apply immediately. */
+  role: UserRole;
 }
 
 export function hashToken(token: string): string {
@@ -64,6 +66,7 @@ export async function createSession(
       userId,
       csrfToken: deriveCsrfToken(token),
       lastAuthenticatedAt: session.lastAuthenticatedAt,
+      role: session.role,
     },
   };
 }
@@ -84,6 +87,7 @@ export async function resolveSession(
     userId: session.userId,
     csrfToken: deriveCsrfToken(token),
     lastAuthenticatedAt: session.lastAuthenticatedAt,
+    role: session.role,
   };
 }
 

@@ -21,13 +21,35 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
-    ENABLE_SPOTIFY_AUTH: booleanFlag,
-    ENABLE_SPOTIFY_CATALOG: booleanFlag,
     DEV_DEMO_AUTH: booleanFlag,
+    // Media storage (B10). `local` writes under UPLOAD_DIR and streams via /api/v1/media;
+    // `s3` targets any S3-compatible bucket (Cloudflare R2, AWS S3, Supabase Storage).
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    UPLOAD_DIR: z.string().min(1).optional(),
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    MEDIA_PUBLIC_BASE_URL: z.url({ protocol: /^https$/ }).optional(),
+    // Number of reverse proxies in front of the API (Render/Railway/Nginx: 1), for req.ip.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.DEV_DEMO_AUTH), {
     path: ['DEV_DEMO_AUTH'],
     message: 'DEV_DEMO_AUTH must be false in production',
+  })
+  .superRefine((env, ctx) => {
+    if (env.STORAGE_DRIVER !== 's3') return;
+    const required = [
+      'S3_BUCKET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+      'MEDIA_PUBLIC_BASE_URL',
+    ] as const;
+    for (const key of required) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required` });
+    }
   });
 
 export type AppConfig = z.infer<typeof envSchema>;

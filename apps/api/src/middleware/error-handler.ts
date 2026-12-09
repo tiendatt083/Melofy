@@ -78,9 +78,12 @@ export function createErrorHandler({ logger, logStack }: ErrorHandlerOptions): E
         code: appError.code,
         message: appError.message,
         ...(appError.details ? { details: appError.details } : {}),
+        ...(appError.retryAfter !== undefined ? { retryAfter: appError.retryAfter } : {}),
       },
       requestId,
     };
+    if (appError.retryAfter !== undefined)
+      res.setHeader('Retry-After', String(appError.retryAfter));
     res.status(appError.status).json(body);
   };
 }

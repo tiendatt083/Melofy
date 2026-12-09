@@ -1,4 +1,4 @@
-import type { AuthProvider, ThemeMode } from '@melofy/shared';
+import type { AuthProvider, CreatorRequestStatus, ThemeMode, UserRole } from '@melofy/shared';
 import { isUniqueViolation } from '../db/errors.js';
 import type { Database, DbClient } from '../db/prisma.js';
 
@@ -6,6 +6,7 @@ export interface UserRecord {
   id: string;
   displayName: string;
   avatarUrl: string | null;
+  role: UserRole;
   theme: ThemeMode;
 }
 
@@ -16,6 +17,7 @@ export async function findUserById(db: DbClient, userId: string): Promise<UserRe
       id: true,
       displayName: true,
       avatarUrl: true,
+      role: true,
       preferences: { select: { theme: true } },
     },
   });
@@ -24,6 +26,7 @@ export async function findUserById(db: DbClient, userId: string): Promise<UserRe
     id: user.id,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
+    role: user.role,
     theme: user.preferences?.theme ?? 'SYSTEM',
   };
 }
@@ -34,13 +37,15 @@ export async function findUserById(db: DbClient, userId: string): Promise<UserRe
  */
 export async function ensureUser(
   db: Database,
-  user: { id: string; displayName: string },
+  user: { id: string; displayName: string; role?: UserRole },
 ): Promise<UserRecord> {
   const existing = await findUserById(db, user.id);
   if (existing) return existing;
   try {
     await db.$transaction(async (tx) => {
-      await tx.user.create({ data: { id: user.id, displayName: user.displayName } });
+      await tx.user.create({
+        data: { id: user.id, displayName: user.displayName, role: user.role ?? 'USER' },
+      });
       await tx.userPreferences.create({ data: { userId: user.id } });
     });
   } catch (error) {
@@ -57,8 +62,17 @@ export async function findUserProviders(db: DbClient, userId: string): Promise<A
     select: { provider: true },
     orderBy: { provider: 'asc' },
   });
-  // The DB enum still has a legacy SPOTIFY value until B09B's migration; contract v2.0.0 is GOOGLE only.
-  return accounts
-    .map((account) => account.provider)
-    .filter((p): p is AuthProvider => p === 'GOOGLE');
+  return accounts.map((account) => account.provider);
+}
+
+export async function findLatestCreatorRequestStatus(
+  db: DbClient,
+  userId: string,
+): Promise<CreatorRequestStatus | null> {
+  const latest = await db.creatorRequest.findFirst({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    select: { status: true },
+  });
+  return latest?.status ?? null;
 }

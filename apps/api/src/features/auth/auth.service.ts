@@ -3,7 +3,12 @@ import { type AppConfig, googleOAuthConfig } from '../../config/env.js';
 import type { Database, DbClient } from '../../db/prisma.js';
 import { DEV_DEMO_USERS } from '../../lib/dev-identity.js';
 import { revokeSession } from '../../repositories/session.repository.js';
-import { ensureUser, findUserById, findUserProviders } from '../../repositories/user.repository.js';
+import {
+  ensureUser,
+  findLatestCreatorRequestStatus,
+  findUserById,
+  findUserProviders,
+} from '../../repositories/user.repository.js';
 import {
   createSession,
   revokeSessionToken,
@@ -30,9 +35,10 @@ export async function buildAuthMe(
   session: SessionContext,
   now = new Date(),
 ): Promise<AuthMeDto> {
-  const [user, providers] = await Promise.all([
+  const [user, providers, creatorRequestStatus] = await Promise.all([
     findUserById(db, session.userId),
     findUserProviders(db, session.userId),
+    findLatestCreatorRequestStatus(db, session.userId),
   ]);
   if (!user) throw unauthorized();
   const sinceAuth = now.getTime() - session.lastAuthenticatedAt.getTime();
@@ -40,10 +46,8 @@ export async function buildAuthMe(
     id: user.id,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
-    // ponytail: contract v2.0.0 fields; `users.role` and `creator_requests` arrive with B09B,
-    // until then every signed-in user is a plain USER with no Creator request.
-    role: 'USER',
-    creatorRequestStatus: null,
+    role: user.role,
+    creatorRequestStatus,
     providers,
     connected: { google: providers.includes('GOOGLE') },
     preferences: { theme: user.theme },
