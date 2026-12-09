@@ -224,7 +224,6 @@ describe('GET /auth/google/callback', () => {
     });
     const account = await db.oAuthAccount.findFirstOrThrow();
     expect(account).toMatchObject({ provider: 'GOOGLE', providerUserId: 'google-sub-1' });
-    expect(account.accessTokenEncrypted).toBeNull();
     expect(await db.userPreferences.count()).toBe(1);
     expect((await db.oAuthTransaction.findFirstOrThrow()).consumedAt).not.toBeNull();
   });

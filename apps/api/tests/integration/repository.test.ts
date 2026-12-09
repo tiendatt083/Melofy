@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { requireOwned } from '../../src/db/ownership.js';
 import { createDatabaseProbe } from '../../src/db/prisma.js';
 import { ensureUser, findUserById } from '../../src/repositories/user.repository.js';
-import { createPlaylist, createTestDb, createUser, resetDb } from './factories.js';
+import { createCatalog, createPlaylist, createTestDb, createUser, resetDb } from './factories.js';
 
 const db = createTestDb();
 
@@ -33,9 +33,10 @@ describe('two-user isolation', () => {
   it('scopes queries and loaded-by-id rows to their owner', async () => {
     const alice = await createUser(db, { displayName: 'Alice' });
     const bob = await createUser(db, { displayName: 'Bob' });
+    const { tracks } = await createCatalog(db, 2);
     const alicePlaylist = await createPlaylist(db, alice.id, {
       name: 'Alice Mix',
-      trackRefs: ['demo-track-001', 'demo-track-002'],
+      trackIds: tracks.map((track) => track.id),
     });
     const bobPlaylist = await createPlaylist(db, bob.id, { name: 'Bob Mix' });
 
@@ -52,7 +53,7 @@ describe('two-user isolation', () => {
       where: { id: bobPlaylist.id, userId: alice.id },
     });
     expect(scopedMiss).toBeNull();
-    expect(await db.playlistTrack.count({ where: { playlist: { userId: bob.id } } })).toBe(0);
+    expect(await db.playlistItem.count({ where: { playlist: { userId: bob.id } } })).toBe(0);
   });
 });
 
@@ -67,7 +68,13 @@ describe('user repository', () => {
     const first = await ensureUser(db, { id, displayName: 'Demo Listener' });
     const second = await ensureUser(db, { id, displayName: 'Renamed Elsewhere' });
 
-    expect(first).toEqual({ id, displayName: 'Demo Listener', avatarUrl: null, theme: 'SYSTEM' });
+    expect(first).toEqual({
+      id,
+      displayName: 'Demo Listener',
+      avatarUrl: null,
+      role: 'USER',
+      theme: 'SYSTEM',
+    });
     expect(second).toEqual(first);
     expect(await db.user.count()).toBe(1);
     expect(await db.userPreferences.count()).toBe(1);

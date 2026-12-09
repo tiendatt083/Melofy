@@ -10,9 +10,10 @@ describe('loadConfig', () => {
       APP_URL: 'http://127.0.0.1:5173',
       JSON_BODY_LIMIT: '100kb',
       ENABLE_GOOGLE_AUTH: false,
-      ENABLE_SPOTIFY_AUTH: false,
-      ENABLE_SPOTIFY_CATALOG: false,
       DEV_DEMO_AUTH: false,
+      STORAGE_DRIVER: 'local',
+      S3_REGION: 'auto',
+      TRUST_PROXY: 0,
     });
   });
 
@@ -21,13 +22,13 @@ describe('loadConfig', () => {
       NODE_ENV: 'test',
       PORT: '65535',
       DATABASE_URL: 'postgresql://localhost:5432/melofy_test',
-      ENABLE_SPOTIFY_CATALOG: 'true',
+      ENABLE_GOOGLE_AUTH: 'true',
       DEV_DEMO_AUTH: 'true',
     });
 
     expect(config.PORT).toBe(65_535);
     expect(config.DATABASE_URL).toBe('postgresql://localhost:5432/melofy_test');
-    expect(config.ENABLE_SPOTIFY_CATALOG).toBe(true);
+    expect(config.ENABLE_GOOGLE_AUTH).toBe(true);
     expect(config.DEV_DEMO_AUTH).toBe(true);
   });
 
@@ -55,8 +56,25 @@ describe('loadConfig', () => {
 
   it('never echoes invalid values in the error message', () => {
     const secretish = 'sk-live-should-never-appear';
-    expect(() => loadConfig({ ENABLE_SPOTIFY_AUTH: secretish, PORT: secretish })).toThrow(
+    expect(() => loadConfig({ ENABLE_GOOGLE_AUTH: secretish, PORT: secretish })).toThrow(
       /^Invalid environment configuration: [A-Z_, ]+$/,
+    );
+  });
+
+  it('requires every S3 setting when STORAGE_DRIVER=s3, naming keys only', () => {
+    expect(() => loadConfig({ STORAGE_DRIVER: 's3', S3_BUCKET: 'b' })).toThrow(
+      'Invalid environment configuration: S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, MEDIA_PUBLIC_BASE_URL',
+    );
+    const config = loadConfig({
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_ACCESS_KEY: 's',
+      MEDIA_PUBLIC_BASE_URL: 'https://cdn.example.com',
+    });
+    expect(config.STORAGE_DRIVER).toBe('s3');
+    expect(() => loadConfig({ MEDIA_PUBLIC_BASE_URL: 'http://cdn.example.com' })).toThrow(
+      'MEDIA_PUBLIC_BASE_URL',
     );
   });
 

@@ -103,12 +103,36 @@ describe('POST /auth/dev-demo', () => {
   });
 
   it('rejects unknown fields and bad slots with 400', async () => {
-    for (const body of [{ userSlot: 'admin' }, { userSlot: 'primary', userId: 'x' }]) {
+    for (const body of [{ userSlot: 'root' }, { userSlot: 'primary', userId: 'x' }]) {
       const res = await request(app).post('/api/v1/auth/dev-demo').send(body);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     }
     expect(await db.session.count()).toBe(0);
+  });
+
+  it.each([
+    ['user', 'USER'],
+    ['creator', 'CREATOR'],
+    ['admin', 'ADMIN'],
+  ] as const)('slot %s signs in with role %s', async (slot, role) => {
+    const res = await request(app).post('/api/v1/auth/dev-demo').send({ userSlot: slot });
+    expect(res.status).toBe(200);
+    expect(res.body.data.role).toBe(role);
+    const me = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', `melofy_sid=${tokenOf(res)}`);
+    expect(me.body.data).toMatchObject({ role, creatorRequestStatus: null });
+  });
+
+  it('AuthMe reflects the latest creator request and role changes immediately', async () => {
+    const { cookie } = await login();
+    await db.creatorRequest.create({
+      data: { userId: DEV_DEMO_USER.id, stageName: 'Stage', bio: 'Some long bio' },
+    });
+    await db.user.update({ where: { id: DEV_DEMO_USER.id }, data: { role: 'CREATOR' } });
+    const me = await request(app).get('/api/v1/auth/me').set('Cookie', cookie);
+    expect(me.body.data).toMatchObject({ role: 'CREATOR', creatorRequestStatus: 'PENDING' });
   });
 
   it('rotates: logging in again revokes the previous session and issues new tokens', async () => {
