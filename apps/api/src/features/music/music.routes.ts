@@ -1,4 +1,10 @@
-import { GuestPlayEventSchema, MELOFY_LIMITS, SearchTypeSchema } from '@melofy/shared';
+import {
+  GuestPlayEventSchema,
+  MELOFY_LIMITS,
+  SearchTypeSchema,
+  TopItemTypeSchema,
+  TopTimeRangeSchema,
+} from '@melofy/shared';
 import { type RequestHandler, Router } from 'express';
 import { z } from 'zod';
 import type { Database } from '../../db/prisma.js';
@@ -6,6 +12,7 @@ import { ok, paginationSchema } from '../../lib/http.js';
 import { rateLimit } from '../../lib/rate-limit.js';
 import { databaseUnavailable, optionalSession } from '../../middleware/auth.js';
 import * as music from './music.service.js';
+import { getTop } from './top.service.js';
 
 const MINUTE = 60_000;
 export const PLAY_RATE_LIMIT_PER_MINUTE = 60;
@@ -27,6 +34,10 @@ const searchQuery = z.object({
   tracksOffset: groupOffset,
   artistsOffset: groupOffset,
   albumsOffset: groupOffset,
+});
+
+const topQuery = paginationSchema(MELOFY_LIMITS.TOP_ITEMS_MAX_LIMIT).extend({
+  timeRange: TopTimeRangeSchema.default('medium_term'),
 });
 
 /** Mounted at `/api/v1/music`. Public: Guest and every signed-in role. */
@@ -79,7 +90,13 @@ export function createMusicRouter(db: Database | null): Router {
     );
   };
 
+  const top: RequestHandler = async (req, res) => {
+    const type = TopItemTypeSchema.parse(req.params.type);
+    res.json(await getTop(requireDb(), { type, ...topQuery.parse(req.query) }));
+  };
+
   router.get('/home', home);
+  router.get('/top/:type', top);
   router.get(
     '/search',
     rateLimit({ windowMs: MINUTE, max: SEARCH_RATE_LIMIT_PER_MINUTE }),
