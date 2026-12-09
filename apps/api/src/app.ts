@@ -8,6 +8,7 @@ import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { createMusicRouter } from './features/music/music.routes.js';
 import { createCreatorRequestsRouter } from './features/creator/creator-requests.routes.js';
+import { createStudioRouter } from './features/creator/studio.routes.js';
 import { createHistoryRouter } from './features/history/history.routes.js';
 import { createLibraryRouter } from './features/library/library.routes.js';
 import { createPlaylistsRouter } from './features/playlists/playlists.routes.js';
@@ -67,6 +68,7 @@ export function createApp({
   const deps = { config, db, storage, logger };
   app.use(`${API_PREFIX}/users`, createUsersRouter(deps));
   app.use(`${API_PREFIX}/creator-requests`, createCreatorRequestsRouter(deps));
+  app.use(`${API_PREFIX}/creator`, createStudioRouter(deps));
   app.use(`${API_PREFIX}/playlists`, createPlaylistsRouter(deps));
   app.use(`${API_PREFIX}/library`, createLibraryRouter(deps));
   app.use(`${API_PREFIX}/history`, createHistoryRouter(deps));
