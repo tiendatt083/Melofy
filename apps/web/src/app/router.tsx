@@ -4,7 +4,9 @@ import { AlbumPage } from '../features/album/index.js';
 import { ArtistPage } from '../features/artist/index.js';
 import { LoginPage, OAuthResultPage } from '../features/auth/index.js';
 import { HomePage } from '../features/home/index.js';
-import { useDiscoveryPlayback } from '../features/player/index.js';
+import { LibraryPage } from '../features/library/index.js';
+import { useDiscoveryPlayback, usePlayerState } from '../features/player/index.js';
+import { PlaylistPage, useAddToPlaylist } from '../features/playlist/index.js';
 import { QueuePage } from '../features/queue/index.js';
 import { SearchPage } from '../features/search/index.js';
 import { ThemeSegmentedControl } from '../features/settings/index.js';
@@ -75,22 +77,63 @@ function NotFoundPage() {
 
 function ConnectedHomePage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <HomePage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <HomePage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={openAddToPlaylist}
+    />
+  );
 }
 
 function ConnectedSearchPage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <SearchPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <SearchPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={openAddToPlaylist}
+    />
+  );
 }
 
 function ConnectedArtistPage() {
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <ArtistPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <ArtistPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={openAddToPlaylist}
+    />
+  );
 }
 
 function ConnectedAlbumPage() {
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
-  return <AlbumPage onPlayTrack={playTrack} onPlayAlbum={playAlbumTracks} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <AlbumPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbumTracks}
+      onAddTrackToPlaylist={openAddToPlaylist}
+    />
+  );
+}
+
+function ConnectedPlaylistPage() {
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <PlaylistPage
+      onPlayAll={playAlbumTracks}
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
 }
 
 export function AppRoutes() {
@@ -115,17 +158,7 @@ export function AppRoutes() {
         />
 
         <Route element={<AuthGuard />}>
-          <Route
-            path="/library"
-            element={
-              <ShellRouteView
-                eyebrow="Your Library"
-                title="Your Library"
-                description="Personal playlists workspace (full UI in A15)."
-                routePath="/library"
-              />
-            }
-          />
+          <Route path="/library" element={<LibraryPage />} />
           <Route
             path="/liked"
             element={
@@ -137,17 +170,7 @@ export function AppRoutes() {
               />
             }
           />
-          <Route
-            path="/playlist/:id"
-            element={
-              <ShellRouteView
-                eyebrow="Private Playlist"
-                title="Playlist Detail"
-                description="Playlist editor and track reorder workspace (full UI in A16–A17)."
-                routePath="/playlist/:id"
-              />
-            }
-          />
+          <Route path="/playlist/:id" element={<ConnectedPlaylistPage />} />
           <Route
             path="/recently-played"
             element={

@@ -183,17 +183,7 @@ export function AlbumPage({
                     isLiked={likedTrackIds?.has(track.id) ?? false}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
                     onToggleLike={onToggleLikeTrack}
-                    actions={
-                      onAddTrackToPlaylist
-                        ? [
-                            {
-                              id: 'add-to-playlist',
-                              label: 'Add to playlist',
-                              onSelect: () => onAddTrackToPlaylist(track),
-                            },
-                          ]
-                        : undefined
-                    }
+                    onAddToPlaylist={onAddTrackToPlaylist}
                   />
                 ))}
               </div>

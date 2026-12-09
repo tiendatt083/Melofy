@@ -19,6 +19,7 @@ import { useArtistDetail } from '../hooks/useArtistDetail.js';
 export interface ArtistPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
 }
 
 function ArtistSkeleton() {
@@ -55,7 +56,7 @@ function ArtistSkeleton() {
   );
 }
 
-export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
+export function ArtistPage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: ArtistPageProps) {
   const { id } = useParams<{ id: string }>();
 
   const {
@@ -238,6 +239,7 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                     track={track}
                     index={index}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                    onAddToPlaylist={onAddTrackToPlaylist}
                   />
                 ))}
               </div>

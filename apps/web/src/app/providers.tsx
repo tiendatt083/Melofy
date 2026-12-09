@@ -2,6 +2,7 @@ import type { ThemeMode } from '@melofy/shared';
 import type { ReactNode } from 'react';
 import { AuthProvider } from '../features/auth/index.js';
 import { PlayerProvider, PlayerRuntime, type PlayerState } from '../features/player/index.js';
+import { AddToPlaylistProvider } from '../features/playlist/index.js';
 import { ThemeProvider, useTheme, type ThemeSyncHandler } from '../features/settings/index.js';
 import { MelofyToaster } from '../shared/components/Toast.js';
 import {
@@ -32,9 +33,11 @@ export function AppProviders({
   const inner = (
     <ThemeProvider initialTheme={initialTheme} onSyncTheme={onSyncTheme}>
       <PlayerProvider initialState={initialPlayerState}>
-        <PlayerRuntime />
-        {children}
-        <ThemedToaster />
+        <AddToPlaylistProvider>
+          <PlayerRuntime />
+          {children}
+          <ThemedToaster />
+        </AddToPlaylistProvider>
       </PlayerProvider>
     </ThemeProvider>
   );

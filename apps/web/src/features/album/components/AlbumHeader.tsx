@@ -3,7 +3,11 @@ import { Play, Plus, User } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button } from '../../../shared/components/index.js';
-import { formatPlayCount, formatReleaseYear } from '../../../shared/utils/format.js';
+import {
+  formatPlayCount,
+  formatReleaseYear,
+  formatTotalDuration,
+} from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
@@ -18,17 +22,7 @@ export interface AlbumHeaderProps {
 }
 
 export function formatAlbumTotalDuration(totalMs: number): string {
-  const totalSeconds = Math.max(0, Math.floor(totalMs / 1000));
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  if (totalMinutes >= 60) {
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return minutes > 0 ? `${hours} hr ${minutes} min` : `${hours} hr`;
-  }
-  if (totalMinutes >= 1) {
-    return `${totalMinutes} min`;
-  }
-  return `${Math.max(1, totalSeconds)} sec`;
+  return formatTotalDuration(totalMs);
 }
 
 export function AlbumHeader({

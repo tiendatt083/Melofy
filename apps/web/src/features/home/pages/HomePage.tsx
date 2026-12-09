@@ -21,6 +21,7 @@ import { useHomeData } from '../hooks/useHomeData.js';
 export interface HomePageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
 }
 
 function HomeSkeleton() {
@@ -47,7 +48,7 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
+export function HomePage({ onPlayTrack, onPlayAlbum, onAddTrackToPlaylist }: HomePageProps) {
   const { status: authStatus } = useAuthSession();
   const { data, recentHistory, error, isLoading, reload } = useHomeData();
 
@@ -133,6 +134,7 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
                   track={track}
                   index={index}
                   onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                  onAddToPlaylist={onAddTrackToPlaylist}
                 />
               ))}
             </div>
@@ -183,6 +185,7 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
                 track={item.track}
                 index={index}
                 onPlay={onPlayTrack ? (selected) => onPlayTrack(selected) : undefined}
+                onAddToPlaylist={onAddTrackToPlaylist}
               />
             ))}
           </div>

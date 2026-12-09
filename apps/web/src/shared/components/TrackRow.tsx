@@ -1,5 +1,6 @@
 import type { TrackDto } from '@melofy/shared';
 import { AudioLines, Heart, MoreHorizontal, Play } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { cn } from '../utils/cn.js';
 import { formatDuration, formatPlayCount } from '../utils/format.js';
 import { Dropdown, type DropdownItem } from './Dropdown.js';
@@ -17,7 +18,9 @@ export interface TrackRowProps {
   showPlayCount?: boolean;
   onPlay?: (track: TrackDto) => void;
   onToggleLike?: (track: TrackDto) => void;
+  onAddToPlaylist?: (track: TrackDto) => void;
   likeDisabled?: boolean;
+  trailingSlot?: ReactNode;
   actions?: readonly DropdownItem[];
   className?: string;
 }
@@ -32,13 +35,27 @@ export function TrackRow({
   showPlayCount = true,
   onPlay,
   onToggleLike,
+  onAddToPlaylist,
   likeDisabled = false,
+  trailingSlot,
   actions,
   className,
 }: TrackRowProps) {
   const artistsLabel =
     track.artistNames.length > 0 ? track.artistNames.join(', ') : 'Unknown artist';
   const canPlay = Boolean(onPlay);
+  const mergedActions: DropdownItem[] = [
+    ...(actions ?? []),
+    ...(onAddToPlaylist
+      ? [
+          {
+            id: 'add-to-playlist',
+            label: 'Add to playlist',
+            onSelect: () => onAddToPlaylist(track),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div
@@ -136,11 +153,13 @@ export function TrackRow({
         />
       )}
 
-      {actions && actions.length > 0 && (
+      {trailingSlot && <div className="flex shrink-0 items-center gap-1">{trailingSlot}</div>}
+
+      {mergedActions.length > 0 && (
         <Dropdown
           triggerLabel={`More actions for ${track.title}`}
           triggerIcon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
-          items={actions}
+          items={mergedActions}
         />
       )}
     </div>

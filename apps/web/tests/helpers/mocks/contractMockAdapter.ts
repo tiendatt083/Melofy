@@ -197,6 +197,16 @@ function parseLimitOffset(
   return { limit, offset };
 }
 
+function clonePlaylist(playlist: PlaylistDetailDto): PlaylistDetailDto {
+  return {
+    ...playlist,
+    tracks: playlist.tracks.map((item) => ({
+      ...item,
+      track: { ...item.track },
+    })),
+  };
+}
+
 function paginate<T>(items: readonly T[], limit: number, offset: number) {
   const sliced = items.slice(offset, offset + limit);
   return {
@@ -613,7 +623,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         tracks: [],
       };
       state.playlists.unshift(created);
-      return buildSuccessResponse(config, 201, { success: true, data: created });
+      return buildSuccessResponse(config, 201, { success: true, data: clonePlaylist(created) });
     }
   }
 
@@ -629,7 +639,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
 
     if (segments.length === 1) {
       if (method === 'GET') {
-        return buildSuccessResponse(config, 200, { success: true, data: playlist });
+        return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
       }
       if (method === 'PATCH') {
         const parsed = PlaylistPatchSchema.safeParse(parsedBody);
@@ -643,7 +653,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         if (parsed.data.description !== undefined) playlist.description = parsed.data.description;
         playlist.version += 1;
         playlist.updatedAt = new Date().toISOString();
-        return buildSuccessResponse(config, 200, { success: true, data: playlist });
+        return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
       }
       if (method === 'DELETE') {
         const versionRaw = params.get('version');
@@ -688,11 +698,11 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         itemId: nextMockUuid(),
         position: playlist.tracks.length,
         addedAt: now,
-        track,
+        track: { ...track },
       });
       playlist.version += 1;
       playlist.updatedAt = now;
-      return buildSuccessResponse(config, 201, { success: true, data: playlist });
+      return buildSuccessResponse(config, 201, { success: true, data: clonePlaylist(playlist) });
     }
 
     if (
@@ -729,7 +739,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       }));
       playlist.version += 1;
       playlist.updatedAt = new Date().toISOString();
-      return buildSuccessResponse(config, 200, { success: true, data: playlist });
+      return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
     }
 
     if (segments.length === 3 && segments[1] === 'tracks' && method === 'DELETE') {
