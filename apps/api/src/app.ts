@@ -6,6 +6,7 @@ import { createAuthRouter } from './features/auth/auth.routes.js';
 import { createGoogleOidcClient, type GoogleOidcClient } from './features/auth/google.client.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
+import { createMusicRouter } from './features/music/music.routes.js';
 import { consoleLogger, type Logger } from './lib/logger.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
@@ -33,6 +34,8 @@ export function createApp({
 }: AppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
+  // Behind N proxies, req.ip (rate limits) is the real client and `Secure` cookies work.
+  app.set('trust proxy', config.TRUST_PROXY);
 
   app.use(requestId);
   app.use(helmet());
@@ -40,6 +43,7 @@ export function createApp({
 
   app.use(API_PREFIX, createHealthRouter(databaseProbe));
   app.use(`${API_PREFIX}/auth`, createAuthRouter(config, db, { googleClient, logger }));
+  app.use(`${API_PREFIX}/music`, createMusicRouter(db));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));
