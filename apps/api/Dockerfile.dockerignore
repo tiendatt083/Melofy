@@ -1,0 +1,16 @@
+# Used by BuildKit for apps/api/Dockerfile (context = repository root).
+**/node_modules
+**/dist
+**/generated
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+graphify-out
+docs
+apps/web/*
+!apps/web/package.json
+apps/api/uploads
+apps/api/tests
+apps/api/coverage

@@ -15,6 +15,7 @@ export default defineConfig({
   },
   datasource: {
     // `prisma generate` needs no database, so an empty URL is allowed there.
-    url: process.env.DATABASE_URL ?? '',
+    // Migrations prefer DIRECT_URL (non-pooled, e.g. Neon) and fall back to DATABASE_URL.
+    url: process.env.DIRECT_URL || process.env.DATABASE_URL || '',
   },
 });
