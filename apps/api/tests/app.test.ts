@@ -167,3 +167,17 @@ describe('JSON body handling', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
+
+describe('trust proxy', () => {
+  type TrustFn = (address: string, hop: number) => boolean;
+
+  it('trusts no proxy by default and exactly TRUST_PROXY hops when set', () => {
+    const local = buildApp().app.get('trust proxy fn') as TrustFn;
+    expect(local('10.0.0.1', 0)).toBe(false);
+
+    // Behind Render/Railway: the platform proxy (hop 0) is trusted, a spoofed hop 1 is not.
+    const behindProxy = buildApp({ TRUST_PROXY: '1' }).app.get('trust proxy fn') as TrustFn;
+    expect(behindProxy('10.0.0.1', 0)).toBe(true);
+    expect(behindProxy('203.0.113.7', 1)).toBe(false);
+  });
+});

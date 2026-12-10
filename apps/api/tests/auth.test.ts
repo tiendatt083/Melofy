@@ -78,7 +78,11 @@ describe('POST /api/v1/auth/dev-demo guard', () => {
   });
 
   it('stays 404 in production even if the flag slipped past config validation', async () => {
-    const forced: AppConfig = { ...loadConfig({ NODE_ENV: 'production' }), DEV_DEMO_AUTH: true };
+    const forced: AppConfig = {
+      ...loadConfig({}),
+      NODE_ENV: 'production',
+      DEV_DEMO_AUTH: true,
+    };
     const app = appWith(forced);
 
     expect((await request(app).post('/api/v1/auth/dev-demo')).status).toBe(404);
