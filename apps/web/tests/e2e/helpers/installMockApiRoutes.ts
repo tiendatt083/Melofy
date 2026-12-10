@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import {
+  AdminTrackVisibilitySchema,
+  AdminUserRolePatchSchema,
   CreatorRequestCreateSchema,
+  CreatorRequestReviewSchema,
+  CreatorTrackPatchSchema,
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
@@ -11,6 +15,10 @@ import {
   PlaylistCreateSchema,
   PlaylistPatchSchema,
   PlaylistReorderSchema,
+  type AdminTrackModerationDto,
+  type AdminUserDto,
+  type AlbumDto,
+  type ArtistDto,
   type AuthMeDto,
   type CreatorRequestDto,
   type LikedTrackEntryDto,
@@ -58,6 +66,52 @@ function paginate<T>(items: readonly T[], limit: number, offset: number) {
   };
 }
 
+function parseMultipartForm(
+  contentTypeHeader: string | undefined,
+  rawBuffer: Buffer | null,
+): {
+  fields: Record<string, string>;
+  files: Record<string, { filename: string; contentType: string; size: number }>;
+} {
+  const fields: Record<string, string> = {};
+  const files: Record<string, { filename: string; contentType: string; size: number }> = {};
+  if (!contentTypeHeader || !rawBuffer) {
+    return { fields, files };
+  }
+  const match = /boundary=([^\s;]+)/i.exec(contentTypeHeader);
+  if (!match?.[1]) {
+    return { fields, files };
+  }
+  const boundary = match[1].replace(/^"|"$/g, '');
+  const raw = rawBuffer.toString('latin1');
+  const parts = raw.split(`--${boundary}`);
+
+  for (const part of parts) {
+    const headerEnd = part.indexOf('\r\n\r\n');
+    if (headerEnd < 0) continue;
+    const headerSection = part.slice(0, headerEnd);
+    let bodySection = part.slice(headerEnd + 4);
+    if (bodySection.endsWith('\r\n')) {
+      bodySection = bodySection.slice(0, -2);
+    }
+    const nameMatch = /name="([^"]+)"/i.exec(headerSection);
+    if (!nameMatch?.[1]) continue;
+    const fieldName = nameMatch[1];
+    const filenameMatch = /filename="([^"]*)"/i.exec(headerSection);
+    if (filenameMatch) {
+      const ctMatch = /content-type:\s*([^\r\n]+)/i.exec(headerSection);
+      files[fieldName] = {
+        filename: filenameMatch[1] || 'upload.bin',
+        contentType: ctMatch?.[1]?.trim() || 'application/octet-stream',
+        size: Buffer.byteLength(bodySection, 'latin1'),
+      };
+    } else {
+      fields[fieldName] = Buffer.from(bodySection, 'latin1').toString('utf8');
+    }
+  }
+  return { fields, files };
+}
+
 export interface E2EMockApiController {
   getGuestPlayCalls: () => Array<{ trackId: string; playbackSessionId: string }>;
   getHistoryCalls: () => Array<{ trackId: string; playbackSessionId: string; listenedMs: number }>;
@@ -65,6 +119,12 @@ export interface E2EMockApiController {
   getTheme: () => 'LIGHT' | 'DARK' | 'SYSTEM';
   getCreatorRequestCalls: () => Array<{ stageName: string; bio: string; portfolioUrl?: string }>;
   getDeleteUserCalls: () => Array<{ confirmText: string }>;
+  getCreatorUploadCalls: () => Array<{
+    title: string;
+    albumId: string;
+    audioFilename: string;
+    csrfHeader: string | undefined;
+  }>;
 }
 
 export function attachUnexpectedErrorListeners(
@@ -106,15 +166,89 @@ export async function installMockApiRoutes(
     initialTheme?: 'LIGHT' | 'DARK' | 'SYSTEM';
     initialCreatorRequest?: CreatorRequestDto | null;
     reauthRequiredForDelete?: boolean;
+    devDemoDefaultRole?: 'USER' | 'CREATOR' | 'ADMIN';
+    initialCreatorArtists?: ArtistDto[];
+    initialCreatorAlbums?: AlbumDto[];
+    initialCreatorTracks?: TrackDto[];
+    initialAdminCreatorRequests?: CreatorRequestDto[];
+    initialAdminUsers?: AdminUserDto[];
   } = {},
 ): Promise<E2EMockApiController> {
-  const tracks: TrackDto[] = DEMO_TRACKS.map((track) => ({ ...track }));
+  const tracks: TrackDto[] = [
+    ...DEMO_TRACKS.map((track) => ({ ...track })),
+    ...(options.initialCreatorTracks ?? []).map((track) => ({ ...track })),
+  ];
+  const creatorArtists: ArtistDto[] = (options.initialCreatorArtists ?? []).map((a) => ({ ...a }));
+  const creatorAlbums: AlbumDto[] = (options.initialCreatorAlbums ?? []).map((a) => ({ ...a }));
+  const adminCreatorRequests: CreatorRequestDto[] = (
+    options.initialAdminCreatorRequests ?? [
+      {
+        id: '99999999-9999-4999-8999-999999999901',
+        userId: '660e8400-e29b-41d4-a716-446655440001',
+        stageName: 'Amber Echoes',
+        bio: 'Acoustic & ambient instrumental songwriter.',
+        portfolioUrl: 'https://amberechoes.example.com',
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewNote: null,
+        createdAt: '2026-12-08T00:00:00.000Z',
+        updatedAt: '2026-12-08T00:00:00.000Z',
+      },
+      {
+        id: '99999999-9999-4999-8999-999999999902',
+        userId: '660e8400-e29b-41d4-a716-446655440002',
+        stageName: 'LoFi Harbor',
+        bio: 'Warm chill-hop percussion and tape loops.',
+        portfolioUrl: null,
+        status: 'PENDING',
+        reviewedBy: null,
+        reviewNote: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+        updatedAt: '2026-12-07T00:00:00.000Z',
+      },
+    ]
+  ).map((req) => ({ ...req }));
+  const adminUsers: AdminUserDto[] = (
+    options.initialAdminUsers ?? [
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        displayName: 'Melofy Admin',
+        avatarUrl: null,
+        role: 'ADMIN',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        trackCount: 0,
+      },
+      {
+        id: '660e8400-e29b-41d4-a716-446655440001',
+        displayName: 'Amber Listener',
+        avatarUrl: null,
+        role: 'USER',
+        createdAt: '2026-12-02T00:00:00.000Z',
+        trackCount: 0,
+      },
+      {
+        id: '660e8400-e29b-41d4-a716-446655440002',
+        displayName: 'Harbor Beats',
+        avatarUrl: null,
+        role: 'USER',
+        createdAt: '2026-12-03T00:00:00.000Z',
+        trackCount: 0,
+      },
+    ]
+  ).map((user) => ({ ...user }));
   const guestPlaySessions = new Set<string>();
   const guestPlayCalls: Array<{ trackId: string; playbackSessionId: string }> = [];
   const historyCalls: Array<{ trackId: string; playbackSessionId: string; listenedMs: number }> =
     [];
   const creatorRequestCalls: Array<{ stageName: string; bio: string; portfolioUrl?: string }> = [];
+  const creatorUploadCalls: Array<{
+    title: string;
+    albumId: string;
+    audioFilename: string;
+    csrfHeader: string | undefined;
+  }> = [];
   const deleteUserCalls: Array<{ confirmText: string }> = [];
+  let creatorIdCounter = 1;
   const historyEntries: PlaybackHistoryItemDto[] = (options.initialHistory ?? []).map((item) => ({
     ...item,
     track: { ...item.track },
@@ -230,7 +364,7 @@ export async function installMockApiRoutes(
           ? 'ADMIN'
           : payload.userSlot === 'creator'
             ? 'CREATOR'
-            : 'USER';
+            : (options.devDemoDefaultRole ?? 'USER');
       authenticatedUser = {
         id: '550e8400-e29b-41d4-a716-446655440000',
         displayName:
@@ -1109,6 +1243,498 @@ export async function installMockApiRoutes(
       return;
     }
 
+    if (path.startsWith('/creator/')) {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      if (authenticatedUser.role !== 'CREATOR' && authenticatedUser.role !== 'ADMIN') {
+        await json(403, {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Creator role required' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+
+      const csrfHeader = request.headers()['x-csrf-token'];
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && !csrfHeader) {
+        await json(403, {
+          success: false,
+          error: { code: 'CSRF_INVALID', message: 'Missing X-CSRF-Token' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+
+      const isOwned = (ownerUserId: string | null | undefined) =>
+        authenticatedUser!.role === 'ADMIN' || ownerUserId === authenticatedUser!.id;
+
+      if (path === '/creator/artists') {
+        if (method === 'GET') {
+          const owned = creatorArtists.filter((a) => isOwned(a.ownerUserId));
+          await json(200, {
+            success: true,
+            data: owned,
+            pagination: { limit: 100, offset: 0, hasMore: false },
+          });
+          return;
+        }
+        if (method === 'POST') {
+          const { fields, files } = parseMultipartForm(
+            request.headers()['content-type'],
+            request.postDataBuffer(),
+          );
+          const created: ArtistDto = {
+            id: `creator-artist-${String(creatorIdCounter++).padStart(4, '0')}`,
+            name: fields.name || 'Untitled Artist',
+            bio: fields.bio || null,
+            coverUrl: files.cover ? `/api/v1/media/covers/${files.cover.filename}` : null,
+            ownerUserId: authenticatedUser.id,
+          };
+          creatorArtists.unshift(created);
+          await json(201, { success: true, data: created });
+          return;
+        }
+      }
+
+      if (path.startsWith('/creator/artists/')) {
+        const artistId = decodeURIComponent(path.slice('/creator/artists/'.length));
+        const idx = creatorArtists.findIndex((a) => a.id === artistId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ARTIST_NOT_FOUND', message: 'Artist not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (method === 'PATCH') {
+          const { fields, files } = parseMultipartForm(
+            request.headers()['content-type'],
+            request.postDataBuffer(),
+          );
+          const current = creatorArtists[idx]!;
+          const updated: ArtistDto = {
+            ...current,
+            name: fields.name || current.name,
+            bio: fields.bio !== undefined ? fields.bio || null : current.bio,
+            coverUrl: files.cover
+              ? `/api/v1/media/covers/${files.cover.filename}`
+              : current.coverUrl,
+          };
+          creatorArtists[idx] = updated;
+          await json(200, { success: true, data: updated });
+          return;
+        }
+        if (method === 'DELETE') {
+          creatorArtists.splice(idx, 1);
+          await route.fulfill({ status: 204 });
+          return;
+        }
+      }
+
+      if (path === '/creator/albums') {
+        if (method === 'GET') {
+          const owned = creatorAlbums.filter((a) => isOwned(a.ownerUserId));
+          await json(200, {
+            success: true,
+            data: owned,
+            pagination: { limit: 100, offset: 0, hasMore: false },
+          });
+          return;
+        }
+        if (method === 'POST') {
+          const { fields, files } = parseMultipartForm(
+            request.headers()['content-type'],
+            request.postDataBuffer(),
+          );
+          const artist = creatorArtists.find((a) => a.id === fields.artistId);
+          const created: AlbumDto = {
+            id: `creator-album-${String(creatorIdCounter++).padStart(4, '0')}`,
+            title: fields.title || 'Untitled Album',
+            artistIds: artist ? [artist.id] : [],
+            artistNames: artist ? [artist.name] : [],
+            coverUrl: files.cover ? `/api/v1/media/covers/${files.cover.filename}` : null,
+            releaseDate: fields.releaseDate || null,
+            totalTracks: 0,
+            ownerUserId: authenticatedUser.id,
+          };
+          creatorAlbums.unshift(created);
+          await json(201, { success: true, data: created });
+          return;
+        }
+      }
+
+      if (path.startsWith('/creator/albums/')) {
+        const albumId = decodeURIComponent(path.slice('/creator/albums/'.length));
+        const idx = creatorAlbums.findIndex((a) => a.id === albumId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ALBUM_NOT_FOUND', message: 'Album not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (method === 'PATCH') {
+          const { fields, files } = parseMultipartForm(
+            request.headers()['content-type'],
+            request.postDataBuffer(),
+          );
+          const current = creatorAlbums[idx]!;
+          const updated: AlbumDto = {
+            ...current,
+            title: fields.title || current.title,
+            releaseDate:
+              fields.releaseDate !== undefined ? fields.releaseDate || null : current.releaseDate,
+            coverUrl: files.cover
+              ? `/api/v1/media/covers/${files.cover.filename}`
+              : current.coverUrl,
+          };
+          creatorAlbums[idx] = updated;
+          await json(200, { success: true, data: updated });
+          return;
+        }
+        if (method === 'DELETE') {
+          creatorAlbums.splice(idx, 1);
+          await route.fulfill({ status: 204 });
+          return;
+        }
+      }
+
+      if (path === '/creator/tracks') {
+        if (method === 'GET') {
+          const owned = tracks.filter((t) => isOwned(t.ownerUserId));
+          await json(200, {
+            success: true,
+            data: owned,
+            pagination: { limit: 100, offset: 0, hasMore: false },
+          });
+          return;
+        }
+        if (method === 'POST') {
+          const { fields, files } = parseMultipartForm(
+            request.headers()['content-type'],
+            request.postDataBuffer(),
+          );
+          const audioMeta = files.audio;
+          if (!audioMeta) {
+            await json(400, {
+              success: false,
+              error: { code: 'VALIDATION_ERROR', message: 'Audio file is required' },
+              requestId: 'req_e2e_400',
+            });
+            return;
+          }
+          const album = creatorAlbums.find((a) => a.id === fields.albumId);
+          creatorUploadCalls.push({
+            title: fields.title || 'Untitled Track',
+            albumId: fields.albumId || '',
+            audioFilename: audioMeta.filename,
+            csrfHeader,
+          });
+          const created: TrackDto = {
+            id: `creator-track-${String(creatorIdCounter++).padStart(4, '0')}`,
+            title: fields.title || 'Untitled Track',
+            artistIds: album ? [...album.artistIds] : [],
+            artistNames: album ? [...album.artistNames] : ['Melofy Creator'],
+            albumId: album?.id ?? fields.albumId ?? '',
+            albumTitle: album?.title ?? 'Creator Album',
+            trackNumber: fields.trackNumber ? Number(fields.trackNumber) : 1,
+            durationMs: fields.durationMs ? Number(fields.durationMs) : 20_000,
+            audioUrl: '/api/v1/media/seed/creator-upload.wav',
+            coverUrl: files.cover
+              ? `/api/v1/media/covers/${files.cover.filename}`
+              : (album?.coverUrl ?? null),
+            playCount: 0,
+            status: 'PUBLISHED',
+            ownerUserId: authenticatedUser.id,
+            createdAt: new Date().toISOString(),
+          };
+          tracks.unshift(created);
+          if (album) {
+            album.totalTracks = (album.totalTracks ?? 0) + 1;
+          }
+          await json(201, { success: true, data: created });
+          return;
+        }
+      }
+
+      if (path.startsWith('/creator/tracks/')) {
+        const trackId = decodeURIComponent(path.slice('/creator/tracks/'.length));
+        const idx = tracks.findIndex((t) => t.id === trackId && isOwned(t.ownerUserId));
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'TRACK_NOT_FOUND', message: 'Track not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (method === 'PATCH') {
+          const parsed = CreatorTrackPatchSchema.safeParse(request.postDataJSON());
+          if (!parsed.success) {
+            await json(400, {
+              success: false,
+              error: { code: 'VALIDATION_ERROR', message: 'Invalid track update' },
+              requestId: 'req_e2e_400',
+            });
+            return;
+          }
+          const current = tracks[idx]!;
+          const updated: TrackDto = {
+            ...current,
+            ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
+            ...(parsed.data.trackNumber !== undefined
+              ? { trackNumber: parsed.data.trackNumber }
+              : {}),
+          };
+          tracks[idx] = updated;
+          await json(200, { success: true, data: updated });
+          return;
+        }
+        if (method === 'DELETE') {
+          tracks.splice(idx, 1);
+          await route.fulfill({ status: 204 });
+          return;
+        }
+      }
+    }
+
+    if (path.startsWith('/admin/')) {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      if (authenticatedUser.role !== 'ADMIN') {
+        await json(403, {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Admin role required' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+      const csrfHeader = request.headers()['x-csrf-token'];
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && !csrfHeader) {
+        await json(403, {
+          success: false,
+          error: { code: 'CSRF_INVALID', message: 'Missing X-CSRF-Token' },
+          requestId: 'req_e2e_403',
+        });
+        return;
+      }
+
+      if (method === 'GET' && path === '/admin/tracks') {
+        const statusParam = params.get('status');
+        const q = (params.get('q') ?? '').trim().toLowerCase();
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const filtered: AdminTrackModerationDto[] = tracks
+          .filter((t) => (!statusParam ? true : t.status === statusParam))
+          .filter((t) =>
+            !q
+              ? true
+              : t.title.toLowerCase().includes(q) ||
+                t.albumTitle.toLowerCase().includes(q) ||
+                t.artistNames.some((n) => n.toLowerCase().includes(q)),
+          )
+          .map((t) => ({
+            ...t,
+            ownerDisplayName: t.artistNames[0] ?? 'Melofy Creator',
+          }));
+        const pageData = paginate(filtered, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (method === 'PATCH' && path.startsWith('/admin/tracks/') && path.endsWith('/visibility')) {
+        const trackId = decodeURIComponent(
+          path.slice('/admin/tracks/'.length, -'/visibility'.length),
+        );
+        const parsed = AdminTrackVisibilitySchema.safeParse(request.postDataJSON());
+        if (!parsed.success) {
+          await json(400, {
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid status' },
+            requestId: 'req_e2e_400',
+          });
+          return;
+        }
+        const idx = tracks.findIndex((t) => t.id === trackId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'TRACK_NOT_FOUND', message: 'Track not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const updated = { ...tracks[idx]!, status: parsed.data.status };
+        tracks[idx] = updated;
+        await json(200, {
+          success: true,
+          data: {
+            ...updated,
+            ownerDisplayName: updated.artistNames[0] ?? 'Melofy Creator',
+          },
+        });
+        return;
+      }
+
+      if (method === 'DELETE' && path.startsWith('/admin/tracks/')) {
+        const trackId = decodeURIComponent(path.slice('/admin/tracks/'.length));
+        const idx = tracks.findIndex((t) => t.id === trackId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'TRACK_NOT_FOUND', message: 'Track not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        tracks.splice(idx, 1);
+        await route.fulfill({ status: 204 });
+        return;
+      }
+
+      if (method === 'GET' && path === '/admin/creator-requests') {
+        const statusParam = params.get('status') ?? 'PENDING';
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const filtered = adminCreatorRequests.filter((r) => r.status === statusParam);
+        const pageData = paginate(filtered, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (
+        method === 'POST' &&
+        path.startsWith('/admin/creator-requests/') &&
+        (path.endsWith('/approve') || path.endsWith('/reject'))
+      ) {
+        const isApprove = path.endsWith('/approve');
+        const reqId = decodeURIComponent(
+          path.slice(
+            '/admin/creator-requests/'.length,
+            -(isApprove ? '/approve'.length : '/reject'.length),
+          ),
+        );
+        const idx = adminCreatorRequests.findIndex((r) => r.id === reqId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'CREATOR_REQUEST_NOT_FOUND', message: 'Request not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const current = adminCreatorRequests[idx]!;
+        if (current.status !== 'PENDING') {
+          await json(409, {
+            success: false,
+            error: { code: 'CREATOR_REQUEST_RESOLVED', message: 'Request already reviewed' },
+            requestId: 'req_e2e_409',
+          });
+          return;
+        }
+        const parsed = CreatorRequestReviewSchema.safeParse(request.postDataJSON() ?? {});
+        const updated: CreatorRequestDto = {
+          ...current,
+          status: isApprove ? 'APPROVED' : 'REJECTED',
+          reviewedBy: authenticatedUser.id,
+          reviewNote: parsed.success ? (parsed.data.reviewNote ?? null) : null,
+          updatedAt: new Date().toISOString(),
+        };
+        adminCreatorRequests[idx] = updated;
+        if (isApprove) {
+          const userIdx = adminUsers.findIndex((u) => u.id === current.userId);
+          if (userIdx >= 0 && adminUsers[userIdx]!.role === 'USER') {
+            adminUsers[userIdx] = { ...adminUsers[userIdx]!, role: 'CREATOR' };
+          }
+        }
+        await json(200, { success: true, data: updated });
+        return;
+      }
+
+      if (method === 'GET' && path === '/admin/users') {
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_MAX_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const pageData = paginate(adminUsers, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (method === 'PATCH' && path.startsWith('/admin/users/') && path.endsWith('/role')) {
+        const userId = decodeURIComponent(path.slice('/admin/users/'.length, -'/role'.length));
+        const parsed = AdminUserRolePatchSchema.safeParse(request.postDataJSON());
+        if (!parsed.success) {
+          await json(400, {
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid role' },
+            requestId: 'req_e2e_400',
+          });
+          return;
+        }
+        if (userId === authenticatedUser.id && parsed.data.role !== 'ADMIN') {
+          await json(409, {
+            success: false,
+            error: {
+              code: 'ADMIN_SELF_DEMOTION_FORBIDDEN',
+              message: 'Admins cannot demote their own account',
+            },
+            requestId: 'req_e2e_409',
+          });
+          return;
+        }
+        const idx = adminUsers.findIndex((u) => u.id === userId);
+        if (idx < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'USER_NOT_FOUND', message: 'User not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const updated = { ...adminUsers[idx]!, role: parsed.data.role };
+        adminUsers[idx] = updated;
+        await json(200, { success: true, data: updated });
+        return;
+      }
+    }
+
     await json(404, {
       success: false,
       error: { code: 'NOT_FOUND', message: `Unhandled mock route: ${method} ${path}` },
@@ -1130,5 +1756,6 @@ export async function installMockApiRoutes(
     getTheme: () => theme,
     getCreatorRequestCalls: () => creatorRequestCalls,
     getDeleteUserCalls: () => deleteUserCalls,
+    getCreatorUploadCalls: () => creatorUploadCalls,
   };
 }

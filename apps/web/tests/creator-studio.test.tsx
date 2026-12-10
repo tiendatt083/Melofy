@@ -1,0 +1,242 @@
+import { MELOFY_LIMITS } from '@melofy/shared';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppProviders } from '../src/app/providers.js';
+import { AppRoutes } from '../src/app/router.js';
+import { api, clearCsrfToken } from '../src/shared/services/index.js';
+import {
+  clearMockFaultRules,
+  getMockState,
+  resetMockApiState,
+  setMockAuthenticatedUser,
+} from './helpers/mocks/index.js';
+
+function renderStudioApp(initialEntry = '/studio') {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <AppProviders>
+        <AppRoutes />
+      </AppProviders>
+    </MemoryRouter>,
+  );
+}
+
+function seedCreatorWorkspace(creatorUserId: string) {
+  const state = getMockState();
+  state.artists.unshift({
+    id: 'creator-artist-seeded',
+    name: 'Seeded Creator Artist',
+    bio: 'Initial seeded bio',
+    coverUrl: null,
+    ownerUserId: creatorUserId,
+  });
+  state.albums.unshift({
+    id: 'creator-album-seeded',
+    title: 'Seeded Creator Album',
+    artistIds: ['creator-artist-seeded'],
+    artistNames: ['Seeded Creator Artist'],
+    coverUrl: null,
+    releaseDate: '2026-12-01',
+    totalTracks: 1,
+    ownerUserId: creatorUserId,
+  });
+  state.tracks.unshift({
+    id: 'creator-track-hidden',
+    title: 'Moderated Draft',
+    artistIds: ['creator-artist-seeded'],
+    artistNames: ['Seeded Creator Artist'],
+    albumId: 'creator-album-seeded',
+    albumTitle: 'Seeded Creator Album',
+    trackNumber: 1,
+    durationMs: 95_000,
+    audioUrl: '/api/v1/media/seed/moderated.mp3',
+    coverUrl: null,
+    playCount: 1250,
+    status: 'HIDDEN',
+    ownerUserId: creatorUserId,
+    createdAt: '2026-12-02T00:00:00.000Z',
+  });
+}
+
+describe('A22 Creator Studio UI (/studio)', () => {
+  beforeEach(() => {
+    resetMockApiState();
+    clearMockFaultRules();
+    clearCsrfToken();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearCsrfToken();
+  });
+
+  it('blocks standard USER role from /studio via RoleGuard', async () => {
+    setMockAuthenticatedUser({
+      displayName: 'Standard Listener',
+      role: 'USER',
+    });
+
+    renderStudioApp('/studio');
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Your account role \(USER\) does not have permission/i),
+    ).toBeInTheDocument();
+  });
+
+  it('validates cover size/type and creates Artist profile and Album for CREATOR', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const creator = setMockAuthenticatedUser({
+      id: '770e8400-e29b-41d4-a716-446655440002',
+      displayName: 'Creator Owner',
+      role: 'CREATOR',
+      csrfToken: 'csrf_creator_studio_token',
+    })!;
+    seedCreatorWorkspace(creator.id);
+
+    const postSpy = vi.spyOn(api, 'post');
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:melofy-preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    renderStudioApp('/studio');
+
+    await user.click(await screen.findByRole('button', { name: 'New artist' }));
+
+    const oversizedCover = new File(
+      [new Uint8Array(MELOFY_LIMITS.MAX_COVER_SIZE_BYTES + 10)],
+      'huge-cover.png',
+      { type: 'image/png' },
+    );
+    const artistCoverInput = screen.getByLabelText(/upload cover/i) as HTMLInputElement;
+    await user.upload(artistCoverInput, oversizedCover);
+    expect(await screen.findByText(/exceeds the 2 MB limit/i)).toBeInTheDocument();
+
+    const validCover = new File(['pngbytes'], 'artist-cover.png', { type: 'image/png' });
+    await user.upload(artistCoverInput, validCover);
+    expect(screen.queryByText(/exceeds the 2 MB limit/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/artist name/i), 'Luna Studio');
+    await user.type(screen.getByLabelText(/artist bio/i), 'Electronic & ambient composer.');
+    await user.click(screen.getByRole('button', { name: 'Create artist profile' }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/creator/artists', expect.any(FormData));
+    });
+    expect(screen.getByRole('button', { name: 'Luna Studio' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Albums' }));
+    await user.click(screen.getByRole('button', { name: 'Create album' }));
+    await user.selectOptions(screen.getByLabelText('Artist'), getMockState().artists[0]!.id);
+    await user.type(screen.getByLabelText('Album title'), 'Starlight EP');
+    await user.type(screen.getByLabelText(/release date/i), '2026-12-08');
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Create album' }));
+
+    expect(await screen.findByText('Starlight EP')).toBeInTheDocument();
+  });
+
+  it('validates audio file format/size client-side and uploads .mp3 multipart FormData with X-CSRF-Token', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const creator = setMockAuthenticatedUser({
+      id: '770e8400-e29b-41d4-a716-446655440002',
+      displayName: 'Creator Owner',
+      role: 'CREATOR',
+      csrfToken: 'csrf_creator_upload_token',
+    })!;
+    seedCreatorWorkspace(creator.id);
+
+    const postSpy = vi.spyOn(api, 'post');
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:melofy-audio-preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    renderStudioApp('/studio');
+
+    await user.click(await screen.findByRole('tab', { name: 'Upload Track' }));
+    const audioInput = screen.getByLabelText(/audio file/i) as HTMLInputElement;
+
+    const badAudio = new File(['not audio'], 'notes.txt', { type: 'text/plain' });
+    await user.upload(audioInput, badAudio);
+    expect(
+      await screen.findByText(/Only MP3, OGG, and WAV files are accepted/i),
+    ).toBeInTheDocument();
+
+    const tooBigAudio = new File(
+      [new Uint8Array(MELOFY_LIMITS.MAX_AUDIO_SIZE_BYTES + 1)],
+      'huge.mp3',
+      { type: 'audio/mpeg' },
+    );
+    await user.upload(audioInput, tooBigAudio);
+    expect(await screen.findByText(/exceeds the 15 MB limit/i)).toBeInTheDocument();
+
+    const validMp3 = new File(['ID3mockdata'], 'velvet-signal.mp3', { type: 'audio/mpeg' });
+    await user.upload(audioInput, validMp3);
+
+    expect(screen.getByLabelText('Audio preview before upload')).toBeInTheDocument();
+    const titleInput = screen.getByLabelText('Track title');
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Velvet Signal');
+
+    await user.click(screen.getByRole('button', { name: /upload & publish track/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Track published live immediately')).toBeInTheDocument();
+    });
+
+    const uploadCall = postSpy.mock.calls.find(([url]) => url === '/creator/tracks');
+    expect(uploadCall).toBeTruthy();
+    expect(uploadCall?.[1]).toBeInstanceOf(FormData);
+    const submittedFormData = uploadCall?.[1] as FormData;
+    expect(submittedFormData.get('title')).toBe('Velvet Signal');
+    expect(submittedFormData.get('audio')).toBeInstanceOf(File);
+  }, 10_000);
+
+  it('displays My Tracks playCount, HIDDEN by Admin badge, Edit modal, and ConfirmDialog delete', async () => {
+    const user = userEvent.setup();
+    const creator = setMockAuthenticatedUser({
+      id: '770e8400-e29b-41d4-a716-446655440002',
+      displayName: 'Creator Owner',
+      role: 'CREATOR',
+      csrfToken: 'csrf_creator_tracks_token',
+    })!;
+    seedCreatorWorkspace(creator.id);
+
+    renderStudioApp('/studio');
+
+    await user.click(await screen.findByRole('tab', { name: 'My Tracks' }));
+
+    expect(screen.getByText('Moderated Draft')).toBeInTheDocument();
+    expect(screen.getByText('HIDDEN by Admin')).toBeInTheDocument();
+    expect(screen.getByTestId('creator-track-plays-creator-track-hidden')).toHaveTextContent(
+      '1,250 plays',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit Moderated Draft' }));
+    expect(
+      screen.getByText(/This track is currently HIDDEN by Admin moderation/i),
+    ).toBeInTheDocument();
+    const editTitleInput = screen.getByLabelText('Track title');
+    await user.clear(editTitleInput);
+    await user.type(editTitleInput, 'Moderated Draft v2');
+    await user.click(screen.getByRole('button', { name: 'Save track' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Moderated Draft v2')).toBeInTheDocument();
+    });
+    expect(screen.getByText('HIDDEN by Admin')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Moderated Draft v2' }));
+    const confirmModal = screen.getByRole('alertdialog');
+    await user.click(within(confirmModal).getByRole('button', { name: 'Delete track' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Moderated Draft v2')).not.toBeInTheDocument();
+    });
+  });
+});
