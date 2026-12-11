@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: Melofy API
-  version: 2.0.0
+  version: 2.1.0
   description: >
     Contract v2.0.0 (CR-001) REST API for Melofy — self-hosted audio streaming,
     4-role RBAC (Guest, USER, CREATOR, ADMIN), playlists, likes, playback history,
-    and Guest + User play counting.
+    and Guest + User play counting. v2.1.0 (CR-002) adds listening-based track
+    recommendations (additive).
 servers:
   - url: /api/v1
     description: Same-origin API prefix (Vite proxy locally, Vercel rewrite in production)
@@ -19,6 +20,7 @@ tags:
   - name: Playlists
   - name: Library
   - name: History
+  - name: Recommendations
   - name: Preferences
   - name: Creator
   - name: Admin
@@ -329,6 +331,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GuestPlaySuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /music/tracks/{id}/similar:
+    get:
+      tags: [Music, Recommendations]
+      summary: Tracks similar to a PUBLISHED track, based on co-listening (public, rate-limited)
+      description: >-
+        Item-based collaborative filtering over likes, playlist adds and signed-in playback history
+        (Guest plays excluded). A co_listened pair needs at least 2 distinct users, so the result never
+        exposes one user's activity. Filled with same_album, then same_artist, then popular tracks.
+        Never contains the seed track, HIDDEN tracks or duplicates. Missing or HIDDEN seed returns 404
+        for every role.
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/RecommendationLimitQuery'
+      responses:
+        '200':
+          description: Recommended tracks, best first (not paginated)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListSuccessResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
@@ -866,6 +895,36 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/CsrfInvalid'
+
+  /recommendations/for-you:
+    get:
+      tags: [Recommendations]
+      summary: Personal track recommendations from the signed-in user's likes, playlists and history
+      description: >-
+        Never returns a track the user liked, has in one of their playlists, or played in the last 7
+        days, so the list may be shorter than limit. A co_listened pair needs at least 2 users besides
+        the requester. A user with no activity receives popular tracks only. Read-only, so no CSRF
+        header. Sent with Cache-Control no-store.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RecommendationLimitQuery'
+      responses:
+        '200':
+          description: Recommended tracks, best first (not paginated)
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /history:
     get:
@@ -1625,6 +1684,15 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+    RecommendationLimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 20
+        default: 10
     OffsetQuery:
       name: offset
       in: query
@@ -1848,6 +1916,9 @@ components:
       type: string
       enum: [short_term, medium_term, long_term]
       default: medium_term
+    RecommendationReason:
+      type: string
+      enum: [co_listened, same_album, same_artist, popular]
 
     PaginationMeta:
       type: object
@@ -2230,6 +2301,22 @@ components:
           type: integer
           minimum: 0
 
+    RecommendedTrackItemDto:
+      type: object
+      required: [track, reason, score]
+      properties:
+        track:
+          $ref: '#/components/schemas/TrackDto'
+        reason:
+          $ref: '#/components/schemas/RecommendationReason'
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Cosine similarity for co_listened (weighted mean over the user's seed tracks for
+            for-you); 0 for fallback reasons. Ordering hint only, never a percentage.
+
     CreatorRequestCreateDto:
       type: object
       additionalProperties: false
@@ -2493,6 +2580,19 @@ components:
           enum: [true]
         data:
           $ref: '#/components/schemas/GuestPlayResultDto'
+
+    RecommendationListSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/RecommendedTrackItemDto'
 
     ArtistPageSuccessResponse:
       type: object

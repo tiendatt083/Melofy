@@ -1,6 +1,7 @@
 # Track recommendations: task specs (S05, B23, A25)
 
-- **Status:** PROPOSED. Not approved and not started.
+- **Status:** `S05`, `B23` and `A25` are DONE on branch `minh_recommendations`, awaiting A review. The
+  evidence is in `docs/tasks/S05.md`, `B23.md` and `A25.md`.
 - **Goal:** Add "Recommended for you" and "Similar tracks" features. They run on CPU inside the existing
   API, using plain SQL on PostgreSQL. No GPU, no external API, no new npm dependency, no schema migration.
 - **Method:** item-based collaborative filtering on implicit feedback (likes, playlist adds and
@@ -79,18 +80,28 @@ LIMIT $3;
 ### "For you" (signed-in user `u`)
 
 ```
-score(j) = Σ_{i ∈ seeds(u)} w(u, i) · sim(i, j)
+score(j) = Σ_{i ∈ seeds(u)} w(u, i) · sim(i, j)  /  Σ_{i ∈ seeds(u)} w(u, i)
 ```
 
+- Dividing by the total seed weight makes `score` a weighted mean of cosine values, so it stays in
+  `0–1` like the `/similar` score.
+
 - `seeds(u)` = the user's top `MAX_SEEDS` (default 50) tracks by `w(u, i)`.
-- Excluded: tracks `u` already liked, and tracks `u` played in the last `RECENT_EXCLUDE_DAYS` (default 7).
+- Excluded everywhere in `for-you`: tracks `u` already liked, tracks in any of `u`'s playlists, and
+  tracks `u` played in the last `RECENT_EXCLUDE_DAYS` (default 7). The list may come back shorter than
+  `limit` rather than repeat the user's own tracks.
+- A `co_listened` candidate needs `MIN_CO_USERS` distinct users **other than `u`**, so `for-you` never
+  reveals what one other person listened to.
 
 ### Fallback chain (fills up to `limit`, dedupes, never returns the seed track itself)
 
-| Endpoint  | 1st           | 2nd                                                           | 3rd                                           | 4th                                   |
-| --------- | ------------- | ------------------------------------------------------------- | --------------------------------------------- | ------------------------------------- |
-| `similar` | `co_listened` | `same_album` (`trackNumber ASC`)                              | `same_artist` (`play_count DESC`)             | `popular` (`play_count DESC`)         |
-| `for-you` | `co_listened` | `same_artist` (artists of the seed tracks, `play_count DESC`) | `popular` (excluding liked / recently played) | `popular` (no exclusion, last resort) |
+| Endpoint  | 1st           | 2nd                                                                           | 3rd                               | 4th                           |
+| --------- | ------------- | ----------------------------------------------------------------------------- | --------------------------------- | ----------------------------- |
+| `similar` | `co_listened` | `same_album` (`trackNumber ASC`)                                              | `same_artist` (`play_count DESC`) | `popular` (`play_count DESC`) |
+| `for-you` | `co_listened` | `same_artist` (artists of every track `u` has a signal on, `play_count DESC`) | `popular` (`play_count DESC`)     | none                          |
+
+An earlier draft had a 4th `for-you` step, "popular with no exclusion". It was dropped in `B23`
+because it only ever re-recommended the user's own liked tracks.
 
 A user with no signal at all receives only `popular` items. That is correct behaviour, not an error.
 
@@ -137,11 +148,11 @@ export const RecommendationsQuerySchema = z.object({
 
 | Method & Path                   | Auth / Role                    | Response                                | Errors                                                                |
 | ------------------------------- | ------------------------------ | --------------------------------------- | --------------------------------------------------------------------- |
-| `GET /music/tracks/:id/similar` | Public (rate-limited, 120/min) | `ApiSuccess<RecommendedTrackItemDto[]>` | `404 TRACK_NOT_FOUND` (missing or `HIDDEN`), `422` bad `limit`, `429` |
-| `GET /recommendations/for-you`  | `USER+` (session cookie)       | `ApiSuccess<RecommendedTrackItemDto[]>` | `401` no session, `422` bad `limit`                                   |
+| `GET /music/tracks/:id/similar` | Public (rate-limited, 120/min) | `ApiSuccess<RecommendedTrackItemDto[]>` | `404 TRACK_NOT_FOUND` (missing or `HIDDEN`), `400` bad `limit`, `429` |
+| `GET /recommendations/for-you`  | `USER+` (session cookie)       | `ApiSuccess<RecommendedTrackItemDto[]>` | `401` no session, `400` bad `limit`                                   |
 
 - Both endpoints are read-only `GET`s, so they need no CSRF.
-- `for-you` sends `Cache-Control: private, no-store`.
+- `for-you` sends `Cache-Control: no-store` (the existing `noStore` middleware).
 - Both return a plain array, without pagination. A recommendation list has no stable "page 2".
 
 ### Done when
@@ -187,7 +198,7 @@ export const RecommendationsQuerySchema = z.object({
   fallback reasons instead.
 - `HIDDEN` tracks never appear. `/similar` on a `HIDDEN` seed returns `404`.
 - The seed track is never in its own result, and the result has no duplicates.
-- `limit` is respected. `limit=0` and `limit=21` return `422`.
+- `limit` is respected. `limit=0` and `limit=21` return `400 VALIDATION_ERROR`.
 - A user with no signal gets only `popular` items. Already-liked tracks are excluded from `for-you`.
 - `for-you` without a session returns `401`. `/similar` returns `429` after the rate limit.
 - An integration test drives the real routes with supertest, the same way the existing music tests do.
@@ -211,10 +222,10 @@ export const RecommendationsQuerySchema = z.object({
 
 ### Requirements
 
-- **Home → "Recommended for you":** a horizontal row of tracks.
+- **Home → "Recommended for you":** a list of tracks, using the same `TrackRow` list as "Fresh picks".
   - Rendered only for a signed-in `USER+`.
   - Guests see nothing, and get no locked teaser and no dead button.
-- **Queue page → "Similar to now playing":** shown when a track is playing. It reloads when the current
+- **Queue page → "Similar tracks":** shown when a track is playing. It reloads when the current
   track changes. Each item has a working play action and a working add-to-queue action that go through
   the existing player reducer actions.
 - **Reason label on every item.** Map the reason in the UI, and never show `score` as a percentage:
@@ -242,7 +253,7 @@ export const RecommendationsQuerySchema = z.object({
   - the similar list refetches when the current track changes.
 - Playwright against the real API and the seeded DB:
   - sign in and see "Recommended for you" on Home;
-  - play a track and see "Similar to now playing" on `/queue`;
+  - play a track and see "Similar tracks" on `/queue`;
   - click an item and confirm the player changes track.
 - Responsive check at 320, 768 and 1440 px, with no horizontal overflow.
 

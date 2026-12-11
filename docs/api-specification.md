@@ -1,6 +1,6 @@
-# Melofy — API Specification (`v2.0.0`)
+# Melofy — API Specification (`v2.1.0`)
 
-**Contract Version:** `2.0.0` (`CR-001`)  
+**Contract Version:** `2.1.0` (`CR-001`, `CR-002`)  
 **Base Prefix:** `/api/v1`  
 **Shared Contract Package:** `packages/shared` (`@melofy/shared`)  
 **OpenAPI Specification:** `docs/openapi.yaml`
@@ -55,6 +55,17 @@
 | `GET /music/top/:type`                                                       | Public                | Public Top Tracks or Top Artists (`type: tracks                                                                                                                    | artists`, `timeRange: short_term | medium_term | long_term`) computed from real DB plays (`playCount` / window aggregates) |
 | `POST /music/tracks/:id/play`                                                | Public (Rate-limited) | Guest play event (`{ playbackSessionId }`); atomically increments `tracks.play_count` once per `(trackId, playbackSessionId)` and returns `{ counted, playCount }` |
 | `GET /media/seed/:file` & `GET /media/tracks/:id` / `GET /media/covers/:key` | Public                | Streams self-hosted audio with HTTP `206 Partial Content` (`Accept-Ranges: bytes`, `Content-Range`, `Content-Type`) and cover images                               |
+
+### 3.2b Track Recommendations (`v2.1.0`, `CR-002`)
+
+| Method & Path                   | Auth / Role                    | Purpose                                                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /music/tracks/:id/similar` | Public (Rate-limited, 120/min) | Tracks co-listened with a `PUBLISHED` track (likes, playlist adds, signed-in history; at least 2 distinct users per pair), then `same_album`, `same_artist`, `popular` fallbacks. Missing or `HIDDEN` seed: `404` for every role             |
+| `GET /recommendations/for-you`  | `USER+`                        | Personal recommendations from the user's own activity, never returning tracks the user liked, has in a playlist, or played in the last 7 days (the list may be shorter than `limit`). No activity: `popular` only. `Cache-Control: no-store` |
+
+- **Query:** `limit` (1–20, default 10). Invalid: `400 VALIDATION_ERROR`.
+- **Response:** `{ "success": true, "data": RecommendedTrackItemDto[] }`, best first, not paginated. Each item is `{ track: TrackDto, reason: 'co_listened' | 'same_album' | 'same_artist' | 'popular', score: number }`; `score` is 0–1 and only an ordering hint.
+- **Computation:** plain SQL on PostgreSQL inside the API process. No external service, model file or GPU.
 
 ### 3.3 Playlists, Liked Tracks & Playback History (`USER+`)
 

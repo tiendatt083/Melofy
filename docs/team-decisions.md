@@ -1,7 +1,7 @@
 # Melofy — Team Decisions & Contract Change Log
 
 > **Maintainers:** Member A (Frontend) & Member B (Backend / Root Integrator)  
-> **Contract Version:** `v2.0.0` (Upgraded in `S02B` via `CR-001`; supersedes Spotify/simulation sections of `v1.0.0`)  
+> **Contract Version:** `v2.1.0` (`v2.0.0` from `S02B` via `CR-001`, which superseded the Spotify/simulation sections of `v1.0.0`; `v2.1.0` adds recommendations via `CR-002` in `S05`)  
 > **Rule:** Neither member may unilaterally alter root files, `packages/shared` DTOs, `docs/openapi.yaml`, or shared conventions. Record proposals here and obtain A + B approval before implementation.
 
 ---
@@ -86,3 +86,20 @@
 - **UI / API / DB Impact & Migration:** API emits the new codes from `B01` onward. UI may treat unknown codes generically (existing `ApiError.code` already accepts arbitrary strings), so no forced frontend change. No DB impact.
 - **Required Tests:** `apps/api` integration tests for `413 PAYLOAD_TOO_LARGE` and `500 INTERNAL_ERROR` envelopes (added in `B01`).
 - **Approval:** A [ ] (pending PR review) / B [x] (2026-12-04)
+
+### CR-002 — Listening-based track recommendations (`v2.1.0`)
+
+- **Proposed by:** B (`S05`)
+- **Date:** 2026-12-11
+- **Reason:** Add "Recommended for you" and "Similar tracks" without a GPU, an external API or a new dependency. The data already exists (`liked_tracks`, `playlist_items`, `playback_history`). The full algorithm and task split are in `docs/recommendations-spec.md`.
+- **Breaking Change:** No (additive, `v2.0.0` -> `v2.1.0`).
+- **Affected Endpoints / DTOs:**
+  - New `GET /music/tracks/:id/similar` (public, rate-limited) and `GET /recommendations/for-you` (`USER+`).
+  - New `RECOMMENDATION_REASONS` / `RecommendationReason`, `RecommendedTrackItemDto`, `RecommendationReasonSchema`, `RecommendedTrackItemDtoSchema`, `RecommendationsQuerySchema`, and `MELOFY_LIMITS.RECOMMENDATIONS_DEFAULT_LIMIT` (10) / `RECOMMENDATIONS_MAX_LIMIT` (20).
+- **Example Request / Response:**
+  - `GET /api/v1/music/tracks/demo-track-001/similar?limit=2` → `200 { "success": true, "data": [ { "track": TrackDto, "reason": "co_listened", "score": 0.71 }, { "track": TrackDto, "reason": "same_album", "score": 0 } ] }`
+  - `GET /api/v1/recommendations/for-you` without a session → `401 UNAUTHENTICATED`.
+- **Privacy:** a `co_listened` pair needs at least 2 distinct users, so the public endpoint cannot reveal one user's listening. Guest plays are not used.
+- **UI / API / DB Impact & Migration:** no DB migration. API work in `B23`, UI work in `A25`. The UI shows the `reason` as plain text and must not present `score` as a percentage or call the feature "AI that understands your taste".
+- **Required Tests:** shared schema tests (`S05`); API integration tests for the privacy guard, `HIDDEN` exclusion, limits, `401` and `429` (`B23`); UI states and Playwright flow (`A25`).
+- **Approval:** A [ ] (pending PR review) / B [x] (2026-12-11)
