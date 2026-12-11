@@ -78,10 +78,24 @@ describe('loadConfig', () => {
     );
   });
 
+  const production = {
+    NODE_ENV: 'production',
+    APP_URL: 'https://melofy.example.com',
+    DATABASE_URL: 'postgresql://u:p@db.example.com:5432/melofy',
+  };
+
   it('forbids DEV_DEMO_AUTH in production', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', DEV_DEMO_AUTH: 'true' })).toThrow(
-      'DEV_DEMO_AUTH',
+    expect(() => loadConfig({ ...production, DEV_DEMO_AUTH: 'true' })).toThrow('DEV_DEMO_AUTH');
+    expect(loadConfig(production).DEV_DEMO_AUTH).toBe(false);
+  });
+
+  it('requires DATABASE_URL and an https APP_URL in production', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(
+      'Invalid environment configuration: APP_URL, DATABASE_URL',
     );
-    expect(loadConfig({ NODE_ENV: 'production' }).DEV_DEMO_AUTH).toBe(false);
+    expect(() => loadConfig({ ...production, APP_URL: 'http://melofy.example.com' })).toThrow(
+      /: APP_URL$/,
+    );
+    expect(loadConfig(production).APP_URL).toBe('https://melofy.example.com');
   });
 });

@@ -40,6 +40,16 @@ const envSchema = z
     message: 'DEV_DEMO_AUTH must be false in production',
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') return;
+    // The default APP_URL would fail every Origin check, and Secure cookies need HTTPS.
+    if (!env.APP_URL.startsWith('https://')) {
+      ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'APP_URL must be https' });
+    }
+    if (!env.DATABASE_URL) {
+      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL is required' });
+    }
+  })
+  .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER !== 's3') return;
     const required = [
       'S3_BUCKET',
