@@ -1,7 +1,6 @@
 import {
   Disc3,
   Heart,
-  ListMusic,
   Pause,
   Play,
   Repeat,
@@ -15,7 +14,7 @@ import {
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, IconButton } from '../../../shared/components/index.js';
+import { IconButton } from '../../../shared/components/index.js';
 import { cn } from '../../../shared/utils/cn.js';
 import { useOptionalLikedSongs } from '../../library/context/LikedSongsContext.js';
 import { DEFAULT_PLAYER_VOLUME } from '../types/player.types.js';
@@ -208,23 +207,8 @@ export function PlayerBar() {
         <PlayerProgressBar disabled={!hasTrack} compact />
       </div>
 
-      {/* Right: Audio status badge + queue link + volume slider */}
+      {/* Right: Volume slider */}
       <div className="flex shrink-0 items-center gap-2 lg:gap-3">
-        <div className="hidden xl:block">
-          <Badge tone={isPlaying ? 'accent' : 'neutral'}>
-            {isPlaying ? t('player.nowPlaying') : t('player.audioReady')}
-          </Badge>
-        </div>
-
-        <Link
-          to="/queue"
-          aria-label="View queue"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] px-2.5 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
-        >
-          <ListMusic className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden lg:inline">{t('player.queue')}</span>
-        </Link>
-
         <div className="flex items-center gap-1.5">
           <IconButton
             label={volume === 0 ? 'Unmute audio' : 'Mute audio'}

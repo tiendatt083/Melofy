@@ -34,8 +34,9 @@ test.describe('A20 Top Tracks & Top Artists E2E', () => {
 
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a20-top-tracks-desktop-dark.png') });
 
-    // 2. Switch time range & Top Artists tab -> URL synced
-    await page.getByRole('tab', { name: '7 days' }).click();
+    // 2. Switch time range via dropdown & Top Artists tab -> URL synced
+    await page.getByRole('button', { name: /Chart time range/i }).click();
+    await page.getByRole('menuitem', { name: '7 days' }).click();
     await expect(page).toHaveURL(/range=short_term/);
 
     await page.getByRole('tab', { name: 'Top Artists' }).click();

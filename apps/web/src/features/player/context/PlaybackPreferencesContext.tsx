@@ -10,8 +10,8 @@ import {
 } from 'react';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 
-export const MIN_CROSSFADE_SECONDS = 0;
-export const MAX_CROSSFADE_SECONDS = 12;
+export const MIN_CROSSFADE_SECONDS = 1;
+export const MAX_CROSSFADE_SECONDS = 10;
 export const DEFAULT_CROSSFADE_SECONDS = 5;
 
 const STORAGE_KEY_PREFIX = 'melofy_playback_prefs_';
@@ -143,9 +143,9 @@ export function PlaybackPreferencesProvider({ children }: { children: ReactNode 
       const next: PlaybackPreferences = {
         automixEnabled: enabled,
         crossfadeSeconds:
-          enabled && prev.crossfadeSeconds === 0
+          prev.crossfadeSeconds < MIN_CROSSFADE_SECONDS
             ? DEFAULT_CROSSFADE_SECONDS
-            : prev.crossfadeSeconds,
+            : clampCrossfadeSeconds(prev.crossfadeSeconds),
       };
       const userId = activeUserIdRef.current;
       if (userId) {

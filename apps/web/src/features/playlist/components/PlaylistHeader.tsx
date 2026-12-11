@@ -1,7 +1,7 @@
 import type { PlaylistDetailDto, TrackDto } from '@melofy/shared';
 import { Pencil, Play, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '../../../shared/components/index.js';
+import { Badge, TooltipIconButton } from '../../../shared/components/index.js';
 import { formatShortDate, formatTotalDuration } from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
@@ -117,51 +117,31 @@ export function PlaylistHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          <button
-            type="button"
-            aria-label={t('playlist.playAll')}
+          <TooltipIconButton
+            variant="primary"
+            size="lg"
+            tooltipAlign="left"
+            label={t('playlist.playAll')}
             disabled={tracks.length === 0 || !onPlayAll}
             onClick={() => onPlayAll?.(tracks)}
-            className="group relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--melofy-primary)] text-white shadow-sm transition-colors duration-150 hover:bg-[var(--melofy-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
-            >
-              {t('playlist.playAll')}
-            </span>
-          </button>
+            icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+          />
 
-          <button
-            type="button"
-            aria-label={t('playlist.editDetails')}
+          <TooltipIconButton
+            variant="secondary"
+            size="md"
+            label={t('playlist.editDetails')}
             onClick={onOpenEdit}
-            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)] transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
-            >
-              {t('playlist.editDetails')}
-            </span>
-          </button>
+            icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+          />
 
-          <button
-            type="button"
-            aria-label={t('playlist.deletePlaylist')}
+          <TooltipIconButton
+            variant="danger"
+            size="md"
+            label={t('playlist.deletePlaylist')}
             onClick={onOpenDelete}
-            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--melofy-danger)]/40 bg-[var(--melofy-danger)]/10 text-[var(--melofy-danger)] transition-colors duration-150 hover:border-[var(--melofy-danger)] hover:bg-[var(--melofy-danger)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-danger)]"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
-            >
-              {t('playlist.deletePlaylist')}
-            </span>
-          </button>
+            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          />
         </div>
       </div>
     </section>

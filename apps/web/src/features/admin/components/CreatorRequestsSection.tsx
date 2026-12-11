@@ -3,20 +3,31 @@ import {
   type CreatorRequestDto,
   type CreatorRequestStatus,
 } from '@melofy/shared';
-import { Check, ExternalLink, UserCheck, X } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  ListFilter,
+  UserCheck,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
+  Dropdown,
   EmptyState,
   ErrorState,
   Modal,
   Skeleton,
-  Tabs,
+  TooltipIconButton,
   notify,
   type BadgeTone,
-  type TabOption,
+  type DropdownItem,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError, type ApiClientError } from '../../../shared/services/index.js';
 
@@ -53,10 +64,30 @@ export function CreatorRequestsSection({
 }: CreatorRequestsSectionProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
-  const requestStatusTabs: readonly TabOption<CreatorRequestStatus>[] = [
-    { value: 'PENDING', label: isVi ? 'Chờ duyệt' : 'Pending' },
-    { value: 'APPROVED', label: isVi ? 'Đã duyệt' : 'Approved' },
-    { value: 'REJECTED', label: isVi ? 'Từ chối' : 'Rejected' },
+  const statusLabelByValue: Record<CreatorRequestStatus, string> = {
+    PENDING: isVi ? 'Chờ duyệt' : 'Pending',
+    APPROVED: isVi ? 'Đã duyệt' : 'Approved',
+    REJECTED: isVi ? 'Từ chối' : 'Rejected',
+  };
+  const requestStatusItems: DropdownItem[] = [
+    {
+      id: 'PENDING',
+      label: statusLabelByValue.PENDING,
+      icon: <Clock className="h-4 w-4 text-[var(--melofy-warning)]" aria-hidden="true" />,
+      onSelect: () => onStatusFilterChange('PENDING'),
+    },
+    {
+      id: 'APPROVED',
+      label: statusLabelByValue.APPROVED,
+      icon: <CheckCircle2 className="h-4 w-4 text-[var(--melofy-success)]" aria-hidden="true" />,
+      onSelect: () => onStatusFilterChange('APPROVED'),
+    },
+    {
+      id: 'REJECTED',
+      label: statusLabelByValue.REJECTED,
+      icon: <XCircle className="h-4 w-4 text-[var(--melofy-danger)]" aria-hidden="true" />,
+      onSelect: () => onStatusFilterChange('REJECTED'),
+    },
   ];
   const [rejectTarget, setRejectTarget] = useState<CreatorRequestDto | null>(null);
   const [rejectNote, setRejectNote] = useState('');
@@ -130,15 +161,23 @@ export function CreatorRequestsSection({
           </p>
         </div>
 
-        <Tabs
-          ariaLabel={
+        <Dropdown
+          triggerLabel={
             isVi
               ? 'Lọc đơn đăng ký Creator theo trạng thái'
               : 'Filter Creator applications by status'
           }
-          items={requestStatusTabs}
-          value={statusFilter}
-          onChange={onStatusFilterChange}
+          triggerClassName="min-h-10 w-auto min-w-[148px] justify-between gap-2.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)] hover:bg-[var(--melofy-surface-hover)]"
+          triggerIcon={
+            <>
+              <span className="inline-flex items-center gap-2">
+                <ListFilter className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />
+                <span>{statusLabelByValue[statusFilter]}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />
+            </>
+          }
+          items={requestStatusItems}
         />
       </div>
 
@@ -214,25 +253,25 @@ export function CreatorRequestsSection({
 
                   {req.status === 'PENDING' ? (
                     <div className="flex shrink-0 items-center gap-2">
-                      <Button
+                      <TooltipIconButton
+                        variant="primary"
                         size="sm"
-                        leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        label={`Approve ${req.stageName}`}
+                        tooltip={isVi ? 'Duyệt lên Creator' : 'Approve to Creator'}
                         onClick={() => void handleApprove(req)}
                         isLoading={isPendingAction}
-                        aria-label={`Approve ${req.stageName}`}
-                      >
-                        {isVi ? 'Duyệt lên Creator' : 'Approve to Creator'}
-                      </Button>
-                      <Button
-                        variant="secondary"
+                        icon={<Check className="h-4 w-4" aria-hidden="true" />}
+                      />
+                      <TooltipIconButton
+                        variant="danger"
                         size="sm"
-                        leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
+                        tooltipAlign="right"
+                        label={`Reject ${req.stageName}`}
+                        tooltip={isVi ? 'Từ chối' : 'Reject'}
                         onClick={() => openRejectModal(req)}
                         disabled={isPendingAction}
-                        aria-label={`Reject ${req.stageName}`}
-                      >
-                        {isVi ? 'Từ chối' : 'Reject'}
-                      </Button>
+                        icon={<X className="h-4 w-4" aria-hidden="true" />}
+                      />
                     </div>
                   ) : null}
                 </div>

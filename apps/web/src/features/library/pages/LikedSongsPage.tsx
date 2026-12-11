@@ -10,6 +10,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TooltipIconButton,
   TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
@@ -202,23 +203,24 @@ export function LikedSongsPage({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Button
+                <TooltipIconButton
                   variant="primary"
+                  size="lg"
+                  tooltipAlign="left"
+                  label={t('liked.playAll')}
                   disabled={!onPlayAll}
                   onClick={() => onPlayAll?.(tracks)}
-                  leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-                >
-                  {t('liked.playAll')}
-                </Button>
+                  icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+                />
                 {onShufflePlay && (
-                  <Button
+                  <TooltipIconButton
                     variant="secondary"
+                    size="md"
+                    label={t('liked.shufflePlay')}
                     disabled={tracks.length < 2}
                     onClick={() => onShufflePlay(tracks)}
-                    leftIcon={<Shuffle className="h-4 w-4" aria-hidden="true" />}
-                  >
-                    {t('liked.shufflePlay')}
-                  </Button>
+                    icon={<Shuffle className="h-4 w-4" aria-hidden="true" />}
+                  />
                 )}
               </div>
             </div>

@@ -11,6 +11,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TooltipIconButton,
   TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
@@ -91,17 +92,14 @@ export function RecentlyPlayedPage({
         subtitle="Your listening sessions, most recent first."
         action={
           items.length > 0 && !isLoading && !error ? (
-            <Button
-              variant="secondary"
-              size="sm"
+            <TooltipIconButton
+              variant="danger"
+              size="md"
+              tooltipAlign="right"
+              label={t('recent.clearHistory')}
               onClick={() => setIsClearDialogOpen(true)}
-              leftIcon={
-                <Trash2 className="h-4 w-4 text-[var(--melofy-danger)]" aria-hidden="true" />
-              }
-              className="text-[var(--melofy-danger)] hover:border-[var(--melofy-danger)]"
-            >
-              {t('recent.clearHistory')}
-            </Button>
+              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+            />
           ) : undefined
         }
       />

@@ -338,11 +338,11 @@ export const vi: TranslationDictionary = {
     },
   },
   playback: {
-    sectionTitle: 'Phát nhạc & Tự động nối',
+    sectionTitle: 'Tự động phối',
     sectionDesc: 'Tùy chỉnh chế độ tự động phối mượt mà và thời gian chuyển tiếp giữa các bài hát.',
     automixTitle: 'Tự động phối',
     automixDesc: 'Cho phép chuyển tiếp mượt mà giữa các bài hát trong danh sách phát và hàng chờ.',
-    crossfadeTitle: 'Thời gian chuyển tiếp bài hát',
+    crossfadeTitle: 'Thời gian chuyển tiếp',
     crossfadeDesc:
       'Giảm dần âm lượng bài đang phát và tăng dần âm lượng bài kế tiếp khi sắp hết bài.',
     crossfadeOff: 'Tắt',

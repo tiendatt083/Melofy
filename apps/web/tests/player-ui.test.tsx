@@ -42,7 +42,8 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
     const playerBar = screen.getByRole('contentinfo', { name: 'Player bar' });
     expect(within(playerBar).getByText('Melofy Audio Player')).toBeInTheDocument();
     expect(within(playerBar).getByText('Select a track to start listening')).toBeInTheDocument();
-    expect(within(playerBar).getByText('Audio Ready')).toBeInTheDocument();
+    expect(within(playerBar).queryByText('Audio Ready')).not.toBeInTheDocument();
+    expect(within(playerBar).queryByRole('link', { name: 'View queue' })).not.toBeInTheDocument();
     expect(within(playerBar).getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(within(playerBar).getByRole('button', { name: 'Previous track' })).toBeDisabled();
     expect(within(playerBar).getByRole('button', { name: 'Next track' })).toBeDisabled();
@@ -155,7 +156,7 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
     expect(upNextButtons[0]).toBeDefined();
     await user.click(upNextButtons[0]!);
 
-    await user.click(within(playerBar).getByRole('link', { name: 'View queue' }));
+    await user.click(within(nowPlayingPanel).getByRole('link', { name: 'Open queue' }));
     expect(await screen.findByRole('heading', { name: 'Play queue' })).toBeInTheDocument();
     expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });

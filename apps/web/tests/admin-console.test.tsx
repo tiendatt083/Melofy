@@ -147,7 +147,10 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
       expect(screen.queryByText('LoFi Harbor')).not.toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('tab', { name: 'Rejected' }));
+    await user.click(
+      screen.getByRole('button', { name: /Filter Creator applications by status/i }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Rejected' }));
     expect(await screen.findByText('LoFi Harbor')).toBeInTheDocument();
     expect(
       screen.getByText(/Please include sample audio links before reapplying/i),
@@ -169,9 +172,28 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
       ).toBe('CREATOR');
     });
 
-    // ADMIN accounts are locked and cannot be reassigned via dropdown
+    // ADMIN accounts are locked and always pinned first across All / Creator / User filters
     expect(screen.queryByLabelText('Role for Melofy Admin')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Locked ADMIN role for Melofy Admin')).toBeInTheDocument();
+
+    const getOrderedRowTestIds = () =>
+      screen.getAllByTestId(/^admin-user-row-/).map((el) => el.getAttribute('data-testid'));
+
+    expect(getOrderedRowTestIds()[0]).toBe('admin-user-row-880e8400-e29b-41d4-a716-446655440003');
+
+    await user.click(screen.getByRole('button', { name: /Filter users by role/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Creator' }));
+    expect(getOrderedRowTestIds()[0]).toBe('admin-user-row-880e8400-e29b-41d4-a716-446655440003');
+    expect(
+      screen.getByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440002'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Filter users by role/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'User' }));
+    expect(getOrderedRowTestIds()[0]).toBe('admin-user-row-880e8400-e29b-41d4-a716-446655440003');
+    expect(
+      screen.queryByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440002'),
+    ).not.toBeInTheDocument();
   });
 
   it('moderates albums cleanly: lists albums, inspects album details & tracks, hides/restores, and deletes with ConfirmDialog', async () => {

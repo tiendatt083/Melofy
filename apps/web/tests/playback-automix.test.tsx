@@ -39,9 +39,9 @@ describe('Automix & Crossfade playback settings', () => {
   });
 
   it('clamps crossfade seconds, computes equal-power crossfade gains, and parses storage safely', () => {
-    expect(clampCrossfadeSeconds(-3)).toBe(0);
+    expect(clampCrossfadeSeconds(-3)).toBe(1);
     expect(clampCrossfadeSeconds(7.4)).toBe(7);
-    expect(clampCrossfadeSeconds(25)).toBe(12);
+    expect(clampCrossfadeSeconds(25)).toBe(10);
     expect(clampCrossfadeSeconds(Number.NaN)).toBe(5);
 
     expect(computeEqualPowerGains(0)).toEqual({ outGain: 1, inGain: 0 });
@@ -54,10 +54,10 @@ describe('Automix & Crossfade playback settings', () => {
     expect(parsePlaybackPreferences('{bad-json')).toEqual(DEFAULT_PLAYBACK_PREFERENCES);
     expect(
       parsePlaybackPreferences(JSON.stringify({ automixEnabled: true, crossfadeSeconds: 99 })),
-    ).toEqual({ automixEnabled: true, crossfadeSeconds: 12 });
+    ).toEqual({ automixEnabled: true, crossfadeSeconds: 10 });
   });
 
-  it('toggles Automix and sets Crossfade duration in Settings and persists per user cleanly', async () => {
+  it('toggles Automix and shows 1-10s Crossfade slider only when enabled', async () => {
     await setAppLanguage('vi');
     const user = userEvent.setup();
 
@@ -69,19 +69,19 @@ describe('Automix & Crossfade playback settings', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByRole('heading', { name: 'Phát nhạc & Tự động nối' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tự động phối' })).toBeInTheDocument();
 
     const automixSwitch = screen.getByTestId('automix-switch');
     expect(automixSwitch).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('crossfade-value-label')).toHaveTextContent('Tắt');
+    expect(screen.queryByRole('slider', { name: 'Thời gian chuyển tiếp' })).not.toBeInTheDocument();
 
     await user.click(automixSwitch);
     expect(automixSwitch).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('crossfade-value-label')).toHaveTextContent('5 giây');
 
-    const slider = screen.getByRole('slider', { name: 'Thời gian chuyển tiếp bài hát' });
+    const slider = screen.getByRole('slider', { name: 'Thời gian chuyển tiếp' });
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '10');
     fireEvent.change(slider, { target: { value: '9' } });
     expect(screen.getByTestId('crossfade-value-label')).toHaveTextContent('9 giây');
 
@@ -90,9 +90,12 @@ describe('Automix & Crossfade playback settings', () => {
     );
     expect(saved).toEqual({ automixEnabled: true, crossfadeSeconds: 9 });
 
-    // Sliding to 0s switches label to Off (gapless Automix mode)
-    fireEvent.change(slider, { target: { value: '0' } });
-    expect(screen.getByTestId('crossfade-value-label')).toHaveTextContent('Tắt');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(screen.getByTestId('crossfade-value-label')).toHaveTextContent('1 giây');
     expect(automixSwitch).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(automixSwitch);
+    expect(automixSwitch).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('slider', { name: 'Thời gian chuyển tiếp' })).not.toBeInTheDocument();
   });
 });

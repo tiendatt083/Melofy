@@ -343,11 +343,11 @@ export const en = {
     },
   },
   playback: {
-    sectionTitle: 'Playback & Automix',
+    sectionTitle: 'Automix',
     sectionDesc: 'Configure seamless transitions and crossfade timing between songs.',
     automixTitle: 'Automix',
     automixDesc: 'Allow smooth transitions between songs in playlists and your play queue.',
-    crossfadeTitle: 'Crossfade duration',
+    crossfadeTitle: 'Transition duration',
     crossfadeDesc: 'Fade out the ending track while fading in the next track seamlessly.',
     crossfadeOff: 'Off',
     secondsValue: '{{count}}s',

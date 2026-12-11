@@ -9,6 +9,7 @@ import {
   EmptyState,
   IconButton,
   Modal,
+  TooltipIconButton,
   notify,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
@@ -209,24 +210,23 @@ export function TracksTablePanel({
                 </div>
 
                 <div className="flex shrink-0 items-center justify-end gap-2">
-                  <Button
+                  <TooltipIconButton
                     variant="secondary"
                     size="sm"
-                    leftIcon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    label={`Edit ${track.title}`}
+                    tooltip={isVi ? 'Sửa' : 'Edit'}
                     onClick={() => openEditModal(track)}
-                    aria-label={`Edit ${track.title}`}
-                  >
-                    {isVi ? 'Sửa' : 'Edit'}
-                  </Button>
-                  <Button
+                    icon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
+                  />
+                  <TooltipIconButton
                     variant="danger"
                     size="sm"
-                    leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    tooltipAlign="right"
+                    label={`Delete ${track.title}`}
+                    tooltip={isVi ? 'Xóa' : 'Delete'}
                     onClick={() => setDeleteTarget(track)}
-                    aria-label={`Delete ${track.title}`}
-                  >
-                    {isVi ? 'Xóa' : 'Delete'}
-                  </Button>
+                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  />
                 </div>
               </div>
             );

@@ -7,6 +7,7 @@ import {
   ConfirmDialog,
   EmptyState,
   Modal,
+  TooltipIconButton,
   notify,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
@@ -276,23 +277,23 @@ export function AlbumsPanel({
               </div>
 
               <div className="mt-4 flex items-center justify-end gap-2 border-t border-[var(--melofy-border)] pt-3">
-                <Button
+                <TooltipIconButton
                   variant="secondary"
                   size="sm"
-                  leftIcon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+                  label={isVi ? `Sửa album ${album.title}` : `Edit album ${album.title}`}
+                  tooltip={isVi ? 'Sửa' : 'Edit'}
                   onClick={() => openEditModal(album)}
-                >
-                  {isVi ? 'Sửa' : 'Edit'}
-                </Button>
-                <Button
+                  icon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
+                />
+                <TooltipIconButton
                   variant="danger"
                   size="sm"
-                  leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                  tooltipAlign="right"
+                  label={`Delete album ${album.title}`}
+                  tooltip={isVi ? 'Xóa' : 'Delete'}
                   onClick={() => setDeleteTarget(album)}
-                  aria-label={`Delete album ${album.title}`}
-                >
-                  {isVi ? 'Xóa' : 'Delete'}
-                </Button>
+                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                />
               </div>
             </article>
           ))}

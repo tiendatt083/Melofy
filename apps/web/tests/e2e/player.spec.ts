@@ -77,8 +77,11 @@ test.describe('A14B Real <audio> PlayerBar, Now Playing & MiniPlayer E2E', () =>
     await seekSlider.fill('60000');
     await expect(playerBar.getByTestId('player-position-time')).toHaveText('1:00');
 
-    // Navigate via PlayerBar Queue link -> playback state remains mounted
-    await playerBar.getByRole('link', { name: 'View queue' }).click();
+    // Navigate via Now Playing Open queue link -> playback state remains mounted
+    await page
+      .getByRole('complementary', { name: 'Now Playing panel' })
+      .getByRole('link', { name: 'Open queue' })
+      .click();
     await expect(page).toHaveURL(/\/queue$/);
     await expect(page.getByRole('heading', { name: 'Play queue' })).toBeVisible();
     await expect(playerBar.getByRole('link', { name: 'Midnight Dreams' })).toBeVisible();
