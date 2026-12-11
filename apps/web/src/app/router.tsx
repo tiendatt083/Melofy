@@ -1,24 +1,72 @@
+import { lazy } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
-import { AdminConsolePage } from '../features/admin/index.js';
-import { AlbumPage } from '../features/album/index.js';
-import { ArtistPage } from '../features/artist/index.js';
-import { LoginPage, OAuthResultPage } from '../features/auth/index.js';
-import { CreatorStudioPage } from '../features/creator/index.js';
-import { RecentlyPlayedPage } from '../features/history/index.js';
 import { HomePage } from '../features/home/index.js';
-import { LibraryPage, LikedSongsPage, useLikedSongs } from '../features/library/index.js';
+import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
 import {
   useDiscoveryPlayback,
   usePlayerActions,
   usePlayerState,
 } from '../features/player/index.js';
-import { PlaylistPage, useAddToPlaylist } from '../features/playlist/index.js';
-import { QueuePage } from '../features/queue/index.js';
-import { SearchPage } from '../features/search/index.js';
-import { SettingsPage } from '../features/settings/index.js';
-import { TopMusicPage } from '../features/top-music/index.js';
+import { useAddToPlaylist } from '../features/playlist/context/AddToPlaylistContext.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
 import { AuthGuard, RoleGuard } from '../shared/navigation/AuthGuard.js';
+
+const SearchPage = lazy(() =>
+  import('../features/search/pages/SearchPage.js').then((m) => ({ default: m.SearchPage })),
+);
+const ArtistPage = lazy(() =>
+  import('../features/artist/pages/ArtistPage.js').then((m) => ({ default: m.ArtistPage })),
+);
+const AlbumPage = lazy(() =>
+  import('../features/album/pages/AlbumPage.js').then((m) => ({ default: m.AlbumPage })),
+);
+const QueuePage = lazy(() =>
+  import('../features/queue/pages/QueuePage.js').then((m) => ({ default: m.QueuePage })),
+);
+const TopMusicPage = lazy(() =>
+  import('../features/top-music/pages/TopMusicPage.js').then((m) => ({
+    default: m.TopMusicPage,
+  })),
+);
+const LibraryPage = lazy(() =>
+  import('../features/library/pages/LibraryPage.js').then((m) => ({ default: m.LibraryPage })),
+);
+const LikedSongsPage = lazy(() =>
+  import('../features/library/pages/LikedSongsPage.js').then((m) => ({
+    default: m.LikedSongsPage,
+  })),
+);
+const PlaylistPage = lazy(() =>
+  import('../features/playlist/pages/PlaylistPage.js').then((m) => ({
+    default: m.PlaylistPage,
+  })),
+);
+const RecentlyPlayedPage = lazy(() =>
+  import('../features/history/pages/RecentlyPlayedPage.js').then((m) => ({
+    default: m.RecentlyPlayedPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import('../features/settings/pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })),
+);
+const CreatorStudioPage = lazy(() =>
+  import('../features/creator/pages/CreatorStudioPage.js').then((m) => ({
+    default: m.CreatorStudioPage,
+  })),
+);
+const AdminConsolePage = lazy(() =>
+  import('../features/admin/pages/AdminConsolePage.js').then((m) => ({
+    default: m.AdminConsolePage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import('../features/auth/pages/LoginPage.js').then((m) => ({ default: m.LoginPage })),
+);
+const OAuthResultPage = lazy(() =>
+  import('../features/auth/pages/OAuthResultPage.js').then((m) => ({
+    default: m.OAuthResultPage,
+  })),
+);
 
 function NotFoundPage() {
   return (

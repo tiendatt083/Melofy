@@ -1,8 +1,8 @@
 import { AudioLines, LogOut, Menu, PanelRight, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useOptionalAuth } from '../features/auth/index.js';
-import { ThemeToggle } from '../features/settings/index.js';
+import { useOptionalAuth } from '../features/auth/context/AuthContext.js';
+import { ThemeToggle } from '../features/settings/components/ThemeToggle.js';
 import { Badge } from '../shared/components/Badge.js';
 import { IconButton } from '../shared/components/IconButton.js';
 import { SearchInput } from '../shared/components/SearchInput.js';

@@ -52,3 +52,17 @@ export function TrackRowSkeleton() {
     </div>
   );
 }
+
+export function RouteSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading page" className="space-y-6">
+      <Skeleton className="h-9 w-56" label="Loading page header" />
+      <Skeleton className="h-32 w-full" label="Loading page hero" />
+      <div className="space-y-3">
+        <Skeleton className="h-14 w-full" label="Loading row 1" />
+        <Skeleton className="h-14 w-full" label="Loading row 2" />
+        <Skeleton className="h-14 w-full" label="Loading row 3" />
+      </div>
+    </div>
+  );
+}
