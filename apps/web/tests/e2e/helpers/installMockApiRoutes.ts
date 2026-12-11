@@ -421,6 +421,35 @@ export async function installMockApiRoutes(
       return;
     }
 
+    // Recommendations (A25): PUBLISHED tracks by plays minus the seed; first is co_listened.
+    const recommend = (skip: string) =>
+      tracks
+        .filter((t) => t.status === 'PUBLISHED' && t.id !== skip)
+        .sort((a, b) => b.playCount - a.playCount)
+        .slice(0, Number(params.get('limit') ?? 10))
+        .map((track, index) => ({
+          track,
+          reason: index === 0 ? 'co_listened' : 'popular',
+          score: index === 0 ? 0.8 : 0,
+        }));
+    if (method === 'GET' && path.startsWith('/music/tracks/') && path.endsWith('/similar')) {
+      const trackId = decodeURIComponent(path.slice('/music/tracks/'.length, -'/similar'.length));
+      await json(200, { success: true, data: recommend(trackId) });
+      return;
+    }
+    if (method === 'GET' && path === '/recommendations/for-you') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      await json(200, { success: true, data: recommend('') });
+      return;
+    }
+
     await json(404, {
       success: false,
       error: { code: 'NOT_FOUND', message: `Unhandled mock route: ${method} ${path}` },

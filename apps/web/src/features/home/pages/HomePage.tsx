@@ -15,6 +15,11 @@ import {
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
+import {
+  fetchForYou,
+  RecommendationSection,
+  useRecommendations,
+} from '../../recommendations/index.js';
 import { HomeHero } from '../components/HomeHero.js';
 import { useHomeData } from '../hooks/useHomeData.js';
 
@@ -50,6 +55,7 @@ function HomeSkeleton() {
 export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
   const { status: authStatus } = useAuthSession();
   const { data, recentHistory, error, isLoading, reload } = useHomeData();
+  const forYou = useRecommendations(authStatus === 'authenticated' ? 'for-you' : null, fetchForYou);
 
   if (isLoading) {
     return <HomeSkeleton />;
@@ -85,6 +91,16 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
   return (
     <div className="space-y-8">
       {data.hero && <HomeHero hero={data.hero} />}
+
+      {authStatus === 'authenticated' && (
+        <RecommendationSection
+          headingId="home-recommended-for-you"
+          title="Recommended for you"
+          subtitle="Based on what you and other listeners like, add to playlists and play."
+          state={forYou}
+          onPlay={onPlayTrack}
+        />
+      )}
 
       {albums.length > 0 && (
         <section aria-labelledby="home-discover-albums" className="space-y-4">

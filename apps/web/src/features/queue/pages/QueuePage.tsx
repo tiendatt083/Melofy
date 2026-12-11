@@ -13,6 +13,11 @@ import {
   type DropdownItem,
 } from '../../../shared/components/index.js';
 import { usePlayerActions, usePlayerState } from '../../player/index.js';
+import {
+  fetchSimilarTracks,
+  RecommendationSection,
+  useRecommendations,
+} from '../../recommendations/index.js';
 import { QueueItemRow } from '../components/QueueItemRow.js';
 
 const QUICK_ADD_DEMO_TRACKS = DEMO_TRACKS.slice(0, 6);
@@ -25,6 +30,7 @@ export function QueuePage() {
 
   const activeItem = activeIndex >= 0 ? (queue[activeIndex] ?? null) : null;
   const upcomingItems = activeIndex >= 0 ? queue.slice(activeIndex + 1) : queue;
+  const similar = useRecommendations(activeItem?.track.id ?? null, fetchSimilarTracks);
 
   const addTrackItems: DropdownItem[] = QUICK_ADD_DEMO_TRACKS.map((track) => ({
     id: track.id,
@@ -218,6 +224,19 @@ export function QueuePage() {
               Use Move up / Move down controls to reorder upcoming tracks in your audio queue.
             </p>
           </section>
+          {activeItem && (
+            <RecommendationSection
+              headingId="queue-similar-heading"
+              title="Similar tracks"
+              subtitle="Related to the track playing now, from what listeners play together."
+              state={similar}
+              onPlay={(track, tracks) => actions.playTrack(track, tracks)}
+              onAddToQueue={(track) => {
+                actions.addToQueue(track, 'end');
+                notify.success(`Added "${track.title}" to queue`);
+              }}
+            />
+          )}
         </>
       )}
 

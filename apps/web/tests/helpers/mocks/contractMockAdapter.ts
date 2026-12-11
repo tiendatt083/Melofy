@@ -5,6 +5,7 @@ import type {
   HomeResponseDto,
   PlaylistDetailDto,
   PlaylistSummaryDto,
+  RecommendedTrackItemDto,
   SearchResponseDto,
   TopArtistItemDto,
   TopTimeRange,
@@ -24,6 +25,7 @@ import {
   PlaylistPatchSchema,
   PlaylistReorderSchema,
   PreferencesPatchSchema,
+  RecommendationsQuerySchema,
   findDemoAlbumById,
   findDemoArtistById,
   getHistoryThresholdMs,
@@ -205,6 +207,24 @@ function paginate<T>(items: readonly T[], limit: number, offset: number) {
     offset,
     hasMore: offset + sliced.length < items.length,
   };
+}
+
+/** Fixed items when a test set them; otherwise PUBLISHED tracks by plays, minus `skipIds`. */
+function mockRecommendations(
+  skipIds: ReadonlySet<string>,
+  limit: number,
+): RecommendedTrackItemDto[] {
+  const state = getMockState();
+  if (state.recommendations) return state.recommendations.slice(0, limit);
+  return state.tracks
+    .filter((track) => track.status === 'PUBLISHED' && !skipIds.has(track.id))
+    .sort((a, b) => b.playCount - a.playCount)
+    .slice(0, limit)
+    .map((track, index) => ({
+      track,
+      reason: index === 0 ? 'co_listened' : 'popular',
+      score: index === 0 ? 0.8 : 0,
+    }));
 }
 
 function requireAuth(
@@ -448,6 +468,32 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         counted,
         playCount: track.playCount,
       },
+    });
+  }
+
+  if (method === 'GET' && path.startsWith('/music/tracks/') && path.endsWith('/similar')) {
+    const id = decodeURIComponent(path.slice('/music/tracks/'.length, -'/similar'.length));
+    const query = RecommendationsQuerySchema.safeParse(Object.fromEntries(params));
+    if (!query.success) throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid limit');
+    const seed = findTrack(id);
+    if (!seed || seed.status !== 'PUBLISHED') {
+      throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
+    }
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: mockRecommendations(new Set([seed.id]), query.data.limit),
+    });
+  }
+
+  if (method === 'GET' && path === '/recommendations/for-you') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    const query = RecommendationsQuerySchema.safeParse(Object.fromEntries(params));
+    if (!query.success) throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid limit');
+    const liked = new Set(state.liked.map((entry) => entry.track.id));
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: mockRecommendations(liked, query.data.limit),
     });
   }
 
