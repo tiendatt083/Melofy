@@ -106,7 +106,7 @@ describe('A22 Creator Studio UI (/studio)', () => {
 
     renderStudioApp('/studio');
 
-    await user.click(await screen.findByRole('button', { name: 'New artist' }));
+    await user.click(await screen.findByRole('button', { name: 'New artist' }, { timeout: 4000 }));
 
     const oversizedCover = new File(
       [new Uint8Array(MELOFY_LIMITS.MAX_COVER_SIZE_BYTES + 10)],

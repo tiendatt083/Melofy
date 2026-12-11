@@ -112,11 +112,26 @@ export function TopMusicPage({
     loadMore,
   } = useTopCharts(chartType, timeRange, pageSize);
 
-  const updateParams = (nextType: TopItemType, nextRange: TopTimeRange) => {
-    const next = new URLSearchParams();
-    next.set('type', nextType);
-    next.set('range', nextRange);
-    setSearchParams(next);
+  const updateChartType = (nextType: TopItemType) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('type', nextType);
+      if (!next.has('range')) {
+        next.set('range', timeRange);
+      }
+      return next;
+    });
+  };
+
+  const updateTimeRange = (nextRange: TopTimeRange) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!next.has('type')) {
+        next.set('type', chartType);
+      }
+      next.set('range', nextRange);
+      return next;
+    });
   };
 
   const trackDtos = tracks.map((item) => item.track);
@@ -146,14 +161,14 @@ export function TopMusicPage({
         <Tabs
           items={CHART_TYPE_TABS}
           value={chartType}
-          onChange={(nextType) => updateParams(nextType, timeRange)}
+          onChange={updateChartType}
           ariaLabel="Chart category"
         />
 
         <Tabs
           items={TIME_RANGE_TABS}
           value={timeRange}
-          onChange={(nextRange) => updateParams(chartType, nextRange)}
+          onChange={updateTimeRange}
           ariaLabel="Chart time range"
         />
       </div>

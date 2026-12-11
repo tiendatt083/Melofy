@@ -1,6 +1,7 @@
 import { AudioLines } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';
+import { RouteSkeleton } from '../shared/components/Skeleton.js';
 
 export interface AuthLayoutProps {
   children?: ReactNode;
@@ -56,7 +57,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             </Link>
           </div>
 
-          {children ?? <Outlet />}
+          <Suspense fallback={<RouteSkeleton />}>{children ?? <Outlet />}</Suspense>
         </div>
       </main>
     </div>

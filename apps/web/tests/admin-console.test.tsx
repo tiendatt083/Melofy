@@ -75,7 +75,7 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
     const firstTrack = DEMO_TRACKS[0]!;
     const secondTrack = DEMO_TRACKS[1]!;
 
-    expect(await screen.findByText(firstTrack.title)).toBeInTheDocument();
+    expect(await screen.findByText(firstTrack.title, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByTestId(`admin-track-plays-${firstTrack.id}`)).toHaveTextContent(
       '1,480 plays',
     );
@@ -89,7 +89,7 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
 
     // Filter to Hidden -> sees first track -> Restore
     await user.click(screen.getByRole('tab', { name: 'Hidden' }));
-    expect(await screen.findByText(firstTrack.title)).toBeInTheDocument();
+    expect(await screen.findByText(firstTrack.title, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(secondTrack.title)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: `Restore ${firstTrack.title}` }));

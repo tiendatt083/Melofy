@@ -1,16 +1,18 @@
 import type { ThemeMode } from '@melofy/shared';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { AuthProvider } from '../features/auth/index.js';
-import { LikedSongsProvider } from '../features/library/index.js';
+import { AuthProvider } from '../features/auth/context/AuthContext.js';
+import { LikedSongsProvider } from '../features/library/context/LikedSongsContext.js';
 import { PlayerProvider, PlayerRuntime, type PlayerState } from '../features/player/index.js';
-import { AddToPlaylistProvider } from '../features/playlist/index.js';
+import { AddToPlaylistProvider } from '../features/playlist/context/AddToPlaylistContext.js';
 import {
-  ThemeProvider,
   fetchThemePreference,
   updateThemePreference,
+} from '../features/settings/services/settingsApi.js';
+import {
+  ThemeProvider,
   useTheme,
   type ThemeSyncHandler,
-} from '../features/settings/index.js';
+} from '../features/settings/theme/ThemeContext.js';
 import { MelofyToaster } from '../shared/components/Toast.js';
 import {
   AuthSessionProvider,
