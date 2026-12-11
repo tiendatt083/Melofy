@@ -1,5 +1,6 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import {
   Badge,
@@ -8,6 +9,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
@@ -56,6 +58,8 @@ export function AlbumPage({
   onAddTrackToPlaylist,
   onAddAlbumToPlaylist,
 }: AlbumPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const { id } = useParams<{ id: string }>();
 
   const {
@@ -83,8 +87,12 @@ export function AlbumPage({
     if (isNotFound) {
       return (
         <EmptyState
-          title="Album not found"
-          description="We could not find this album in the Melofy catalog."
+          title={isVi ? 'Không tìm thấy album' : 'Album not found'}
+          description={
+            isVi
+              ? 'Chúng tôi không tìm thấy album này trong danh mục Melofy.'
+              : 'We could not find this album in the Melofy catalog.'
+          }
           icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -92,13 +100,13 @@ export function AlbumPage({
                 to="/search"
                 className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
               >
-                Explore catalog
+                {t('common.exploreCatalog')}
               </Link>
               <Link
                 to="/"
                 className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
               >
-                Back home
+                {t('common.backHome')}
               </Link>
             </div>
           }
@@ -108,10 +116,10 @@ export function AlbumPage({
 
     return (
       <ErrorState
-        title="Unable to load album"
+        title={isVi ? 'Không thể tải album' : 'Unable to load album'}
         message={
           error.status === 429 && error.retryAfter !== undefined
-            ? `${error.message} Try again in ${error.retryAfter}s.`
+            ? `${error.message} ${isVi ? `Thử lại sau ${error.retryAfter} giây.` : `Try again in ${error.retryAfter}s.`}`
             : error.message
         }
         code={error.code}
@@ -141,38 +149,35 @@ export function AlbumPage({
       <section aria-labelledby="album-tracklist-heading" className="space-y-3">
         <SectionHeader
           headingId="album-tracklist-heading"
-          title="Track list"
+          title={t('album.trackList')}
           action={
             <div className="flex flex-wrap items-center gap-2">
               {tracks.length > 0 && (
                 <span className="text-xs font-medium text-[var(--melofy-muted)]">
                   {hasMoreTracks
-                    ? `${tracks.length}+ tracks`
-                    : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
+                    ? isVi
+                      ? `${tracks.length}+ bài hát`
+                      : `${tracks.length}+ tracks`
+                    : isVi
+                      ? `${tracks.length} bài hát`
+                      : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
                 </span>
               )}
-              <Badge tone="demo">Album</Badge>
+              <Badge tone="demo">{t('album.typeEyebrow')}</Badge>
             </div>
           }
         />
 
         {tracks.length === 0 ? (
           <EmptyState
-            title="No tracks available"
-            description="This album currently has no listed tracks."
+            title={t('album.noTracksTitle')}
+            description={t('album.noTracksDesc')}
             icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
           />
         ) : (
           <div className="space-y-4">
             <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-              <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-                <span className="w-8 shrink-0 text-center">#</span>
-                <span className="w-10 shrink-0" />
-                <span className="flex-1">Track</span>
-                <span className="flex-1">Album</span>
-                <span className="hidden w-24 text-right sm:block">Plays</span>
-                <span className="w-12 text-right">Time</span>
-              </div>
+              <TrackListHeader hasActions={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)} />
 
               <div className="divide-y divide-[var(--melofy-border)]/40">
                 {tracks.map((track, index) => (
@@ -181,6 +186,7 @@ export function AlbumPage({
                     track={track}
                     index={index}
                     isLiked={likedTrackIds?.has(track.id) ?? false}
+                    reserveActionSpace={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
                     onToggleLike={onToggleLikeTrack}
                     onAddToPlaylist={onAddTrackToPlaylist}
@@ -191,7 +197,7 @@ export function AlbumPage({
 
             {loadMoreError && (
               <ErrorState
-                title="Unable to load more tracks"
+                title={isVi ? 'Không thể tải thêm bài hát' : 'Unable to load more tracks'}
                 message={loadMoreError.message}
                 code={loadMoreError.code}
                 onRetry={() => {
@@ -215,7 +221,13 @@ export function AlbumPage({
                     ) : undefined
                   }
                 >
-                  {isLoadingMoreTracks ? 'Loading more tracks...' : 'Load more tracks'}
+                  {isLoadingMoreTracks
+                    ? isVi
+                      ? 'Đang tải thêm bài hát...'
+                      : 'Loading more tracks...'
+                    : isVi
+                      ? 'Tải thêm bài hát'
+                      : 'Load more tracks'}
                 </Button>
               </div>
             )}

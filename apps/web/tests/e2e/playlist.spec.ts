@@ -25,8 +25,7 @@ test.describe('A16 Playlist detail edit and delete E2E', () => {
     await page.getByRole('button', { name: /Continue demo account/i }).click();
     await expect(page).toHaveURL(new RegExp(`/playlist/${DEFAULT_PLAYLIST_ID}$`));
 
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await expect(page.getByRole('heading', { name: 'Study Session' })).toBeVisible();

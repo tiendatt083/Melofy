@@ -1,14 +1,16 @@
 import type { TrackDto } from '@melofy/shared';
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Tabs, type TabOption } from '../../../shared/components/index.js';
+import { useTranslation } from 'react-i18next';
+import { Badge, Tabs } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
+import { AlbumModerationTab } from '../components/AlbumModerationTab.js';
 import { CreatorRequestsSection } from '../components/CreatorRequestsSection.js';
 import { TrackModerationTab } from '../components/TrackModerationTab.js';
 import { UsersRolesSection } from '../components/UsersRolesSection.js';
 import { useAdminGovernance } from '../hooks/useAdminGovernance.js';
 
-export type AdminTab = 'tracks' | 'governance';
+export type AdminTab = 'tracks' | 'albums' | 'creatorRequests' | 'users';
 
 export interface AdminConsolePageProps {
   activeTrackId?: string | null;
@@ -16,16 +18,12 @@ export interface AdminConsolePageProps {
   onPlayTrack: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
 }
 
-const ADMIN_TABS: readonly TabOption<AdminTab>[] = [
-  { value: 'tracks', label: 'Track Moderation' },
-  { value: 'governance', label: 'Creator Requests & Users' },
-];
-
 export function AdminConsolePage({
   activeTrackId,
   isPlayerPlaying = false,
   onPlayTrack,
 }: AdminConsolePageProps) {
+  const { t } = useTranslation();
   const { user } = useAuthSession();
   const [activeTab, setActiveTab] = useState<AdminTab>('tracks');
 
@@ -50,12 +48,10 @@ export function AdminConsolePage({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--melofy-accent)]">
-            Administration
+            {t('admin.eyebrow')}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin Console</h1>
-          <p className="text-sm text-[var(--melofy-muted)]">
-            Moderate catalog tracks, approve Creator applications, and govern user RBAC roles.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('admin.title')}</h1>
+          <p className="text-sm text-[var(--melofy-muted)]">{t('admin.subtitle')}</p>
         </div>
 
         <Badge tone="accent">
@@ -66,7 +62,12 @@ export function AdminConsolePage({
 
       <Tabs
         ariaLabel="Admin Console sections"
-        items={ADMIN_TABS}
+        items={[
+          { value: 'tracks', label: t('admin.tabTracks') },
+          { value: 'albums', label: t('admin.tabAlbums') },
+          { value: 'creatorRequests', label: t('admin.tabCreatorRequests') },
+          { value: 'users', label: t('admin.tabUsers') },
+        ]}
         value={activeTab}
         onChange={setActiveTab}
       />
@@ -77,28 +78,33 @@ export function AdminConsolePage({
           isPlayerPlaying={isPlayerPlaying}
           onPlayTrack={onPlayTrack}
         />
+      ) : activeTab === 'albums' ? (
+        <AlbumModerationTab
+          activeTrackId={activeTrackId}
+          isPlayerPlaying={isPlayerPlaying}
+          onPlayTrack={onPlayTrack}
+        />
+      ) : activeTab === 'creatorRequests' ? (
+        <CreatorRequestsSection
+          statusFilter={requestStatus}
+          onStatusFilterChange={setRequestStatus}
+          requests={requests}
+          isLoading={isLoadingRequests}
+          error={requestsError}
+          pendingRequestIds={pendingRequestIds}
+          onRetry={refetchAll}
+          onReview={reviewRequest}
+        />
       ) : (
-        <div className="space-y-6">
-          <CreatorRequestsSection
-            statusFilter={requestStatus}
-            onStatusFilterChange={setRequestStatus}
-            requests={requests}
-            isLoading={isLoadingRequests}
-            error={requestsError}
-            pendingRequestIds={pendingRequestIds}
-            onRetry={refetchAll}
-            onReview={reviewRequest}
-          />
-          <UsersRolesSection
-            currentAdminId={user?.id ?? null}
-            users={users}
-            isLoading={isLoadingUsers}
-            error={usersError}
-            pendingUserIds={pendingUserIds}
-            onRetry={refetchAll}
-            onChangeRole={changeUserRole}
-          />
-        </div>
+        <UsersRolesSection
+          currentAdminId={user?.id ?? null}
+          users={users}
+          isLoading={isLoadingUsers}
+          error={usersError}
+          pendingUserIds={pendingUserIds}
+          onRetry={refetchAll}
+          onChangeRole={changeUserRole}
+        />
       )}
     </div>
   );

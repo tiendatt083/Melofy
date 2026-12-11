@@ -1,5 +1,6 @@
 import { ListMusic, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   AlbumCardSkeleton,
   Badge,
@@ -32,6 +33,7 @@ function LibraryGridSkeleton() {
 }
 
 export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: LibraryPageProps) {
+  const { t } = useTranslation();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const {
@@ -50,9 +52,9 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
     <div className="space-y-8">
       <SectionHeader
         as="h1"
-        eyebrow="Your Music Space"
-        title="Your Library"
-        subtitle="Create and organize collections by mood, study session or theme."
+        eyebrow={t('library.eyebrow')}
+        title={t('library.title')}
+        subtitle={t('library.subtitle')}
         action={
           <div className="flex flex-wrap items-center gap-2.5">
             {!isLoading && !error && (
@@ -65,7 +67,7 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
               onClick={() => setIsCreateModalOpen(true)}
             >
-              New playlist
+              {t('library.newPlaylist')}
             </Button>
           </div>
         }
@@ -84,8 +86,8 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
 
       {!isLoading && !error && playlists.length === 0 && (
         <EmptyState
-          title="No playlists yet"
-          description="Create your first playlist to organize tracks for study sessions, workouts, or chill evenings."
+          title={t('library.emptyTitle')}
+          description={t('library.emptyDesc')}
           icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
           action={
             <Button
@@ -93,7 +95,7 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
               onClick={() => setIsCreateModalOpen(true)}
             >
-              Create playlist
+              {t('library.createPlaylist')}
             </Button>
           }
         />
@@ -101,7 +103,7 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
 
       {!isLoading && !error && playlists.length > 0 && (
         <section aria-labelledby="library-playlists-heading" className="space-y-4">
-          <SectionHeader headingId="library-playlists-heading" title="My playlists" />
+          <SectionHeader headingId="library-playlists-heading" title={t('library.myPlaylists')} />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {playlists.map((playlist) => (

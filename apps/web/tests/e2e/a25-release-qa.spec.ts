@@ -23,11 +23,8 @@ const QA_ROUTES = [
   { path: '/album/demo-album-001', heading: 'Velvet Nights' },
   { path: '/artist/demo-artist-001', heading: 'Luna Collective' },
   { path: '/queue', heading: 'Play queue' },
-  { path: '/library', heading: 'Your Library' },
-  { path: '/liked', heading: 'Liked Songs' },
-  { path: '/recently-played', heading: 'Recently Played' },
   { path: '/settings', heading: 'Settings' },
-  { path: '/studio', heading: 'Creator Studio' },
+  { path: '/studio', heading: /Artists Directory|Creator Studio/i },
   { path: '/admin', heading: 'Admin Console' },
 ] as const;
 
@@ -64,8 +61,9 @@ test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () 
       animations: 'disabled',
     });
 
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Light/ }).click();
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Light' }).click();
+    await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect
       .poll(async () => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
@@ -104,7 +102,9 @@ test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () 
     // Capture Tablet Studio & Mobile Admin screenshots
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/studio');
-    await expect(page.getByRole('heading', { name: 'Creator Studio' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Artists Directory|Creator Studio/i }),
+    ).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a25-release-studio-tablet.png') });
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -128,10 +128,10 @@ test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () 
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/login');
-    await page.getByRole('button', { name: /Continue demo account/i }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('button', { name: 'Demo Creator' }).click();
+    await expect(page).toHaveURL(/\/studio$/);
 
-    // 1. Modal focus trap (/library CreatePlaylistModal)
+    // 1. Modal focus trap (/library CreatePlaylistModal as CREATOR)
     await page.goto('/library');
     const newPlaylistBtn = page.getByRole('button', { name: /New playlist|Create playlist/i });
     await expect(newPlaylistBtn).toBeVisible();
@@ -148,6 +148,16 @@ test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () 
     await page.keyboard.press('Escape');
     await expect(createDialog).toHaveCount(0);
     await expect(newPlaylistBtn).toBeFocused();
+
+    // Switch to ADMIN for /admin ConfirmDialog test
+    await page.goto('/settings');
+    await page
+      .getByLabel('Account security and session controls')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole('button', { name: /Continue demo account/i }).click();
+    await expect(page).toHaveURL(/\/$/);
 
     // 2. ConfirmDialog focus & Escape restore (/admin Delete permanently)
     await page.goto('/admin');

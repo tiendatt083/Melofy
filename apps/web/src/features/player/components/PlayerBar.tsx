@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge, IconButton } from '../../../shared/components/index.js';
 import { cn } from '../../../shared/utils/cn.js';
@@ -28,6 +29,7 @@ const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
  * Controls transport, seekbar, shuffle, repeat, real audio volume, and queue link.
  */
 export function PlayerBar() {
+  const { t } = useTranslation();
   const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
   const actions = usePlayerActions();
   const likedContext = useOptionalLikedSongs();
@@ -122,10 +124,10 @@ export function PlayerBar() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
-                Melofy Audio Player
+                {t('player.idleTitle')}
               </p>
               <p className="truncate text-xs text-[var(--melofy-muted)]">
-                Select a track to start listening
+                {t('player.idleSubtitle')}
               </p>
             </div>
           </>
@@ -210,7 +212,7 @@ export function PlayerBar() {
       <div className="flex shrink-0 items-center gap-2 lg:gap-3">
         <div className="hidden xl:block">
           <Badge tone={isPlaying ? 'accent' : 'neutral'}>
-            {isPlaying ? 'Now Playing' : 'Audio Ready'}
+            {isPlaying ? t('player.nowPlaying') : t('player.audioReady')}
           </Badge>
         </div>
 
@@ -220,7 +222,7 @@ export function PlayerBar() {
           className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] px-2.5 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
         >
           <ListMusic className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden lg:inline">Queue</span>
+          <span className="hidden lg:inline">{t('player.queue')}</span>
         </Link>
 
         <div className="flex items-center gap-1.5">

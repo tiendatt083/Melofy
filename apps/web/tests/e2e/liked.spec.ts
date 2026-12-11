@@ -22,8 +22,7 @@ test.describe('A18 Liked Songs E2E', () => {
 
     // 1. Guest clicks Like on Home -> redirected cleanly to /login?returnTo=%2F
     await page.goto('/');
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.getByRole('button', { name: 'Like Midnight Dreams' }).click();

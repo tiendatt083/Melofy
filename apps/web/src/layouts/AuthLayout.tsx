@@ -1,5 +1,6 @@
 import { AudioLines } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router-dom';
 import { RouteSkeleton } from '../shared/components/Skeleton.js';
 
@@ -8,6 +9,8 @@ export interface AuthLayoutProps {
 }
 
 export function AuthLayout({ children }: AuthLayoutProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   return (
     <div className="grid min-h-dvh grid-cols-1 bg-[var(--melofy-bg)] text-[var(--melofy-text)] lg:grid-cols-2">
       <section
@@ -23,20 +26,34 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
         <div className="max-w-md space-y-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-violet-200">
-            Melofy / Music Space
+            {isVi ? 'Melofy / Không gian âm nhạc' : 'Melofy / Music Space'}
           </p>
           <h1 className="text-4xl font-bold leading-tight">
-            Your music.
-            <br />
-            Your mood.
+            {isVi ? (
+              <>
+                Nhạc của bạn.
+                <br />
+                Cảm xúc của bạn.
+              </>
+            ) : (
+              <>
+                Your music.
+                <br />
+                Your mood.
+              </>
+            )}
           </h1>
           <p className="text-sm text-violet-100/90">
-            Discover, stream, and organize your personal music library.
+            {isVi
+              ? 'Khám phá, phát trực tuyến và sắp xếp thư viện nhạc cá nhân theo cách của bạn.'
+              : 'Discover, stream, and organize your personal music library.'}
           </p>
         </div>
 
         <p className="text-xs text-violet-200/80">
-          Browse and stream the public catalog as a guest or sign in with Google.
+          {isVi
+            ? 'Duyệt và phát danh mục công khai với tư cách Khách hoặc đăng nhập bằng Google.'
+            : 'Browse and stream the public catalog as a guest or sign in with Google.'}
         </p>
       </section>
 
@@ -53,7 +70,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
               to="/"
               className="text-xs font-medium text-[var(--melofy-accent)] hover:underline"
             >
-              Back home
+              {isVi ? 'Về trang chủ' : 'Back home'}
             </Link>
           </div>
 

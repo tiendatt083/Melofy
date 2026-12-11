@@ -1,6 +1,7 @@
 import type { AdminTrackModerationDto, TrackDto } from '@melofy/shared';
 import { Eye, EyeOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
@@ -10,13 +11,14 @@ import {
   IconButton,
   SearchInput,
   Skeleton,
-  Tabs,
   notify,
-  type TabOption,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { formatDuration, formatPlayCount } from '../../../shared/utils/format.js';
-import { useAdminTracks, type AdminTrackStatusFilter } from '../hooks/useAdminTracks.js';
+import { useAdminTracks } from '../hooks/useAdminTracks.js';
+import { StatusFilterDropdown } from './StatusFilterDropdown.js';
+
+const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
 export interface TrackModerationTabProps {
   activeTrackId?: string | null;
@@ -24,17 +26,13 @@ export interface TrackModerationTabProps {
   onPlayTrack: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
 }
 
-const TRACK_STATUS_TABS: readonly TabOption<AdminTrackStatusFilter>[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'PUBLISHED', label: 'Published' },
-  { value: 'HIDDEN', label: 'Hidden' },
-];
-
 export function TrackModerationTab({
   activeTrackId,
   isPlayerPlaying = false,
   onPlayTrack,
 }: TrackModerationTabProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const {
     statusFilter,
     setStatusFilter,
@@ -90,17 +88,15 @@ export function TrackModerationTab({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 id="admin-tracks-heading" className="text-lg font-semibold">
-            Track Moderation
+            {t('admin.moderationTitle')}
           </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            Hide policy-violating tracks from public discovery, restore hidden tracks, or remove
-            tracks permanently.
-          </p>
+          <p className="mt-1 text-sm text-[var(--melofy-muted)]">{t('admin.moderationDesc')}</p>
         </div>
 
-        <Tabs
-          ariaLabel="Filter moderation tracks by status"
-          items={TRACK_STATUS_TABS}
+        <StatusFilterDropdown
+          ariaLabel={
+            isVi ? 'Lọc bài hát kiểm duyệt theo trạng thái' : 'Filter moderation tracks by status'
+          }
           value={statusFilter}
           onChange={setStatusFilter}
         />
@@ -109,7 +105,7 @@ export function TrackModerationTab({
       <div className="max-w-md">
         <SearchInput
           label="Filter tracks by title, artist, or album"
-          placeholder="Search track title, artist, or album"
+          placeholder={t('admin.searchPlaceholder')}
           value={searchInput}
           onChange={setSearchInput}
           maxLength={100}
@@ -123,12 +119,20 @@ export function TrackModerationTab({
           <Skeleton className="h-20 w-full" label="Loading track row" />
         </div>
       ) : error ? (
-        <ErrorState title="Unable to load tracks" message={error.message} onRetry={refetch} />
+        <ErrorState
+          title={isVi ? 'Không thể tải danh sách bài hát' : 'Unable to load tracks'}
+          message={error.message}
+          onRetry={refetch}
+        />
       ) : tracks.length === 0 ? (
         <EmptyState
           icon={<Music2 className="h-8 w-8" />}
-          title="No matching tracks"
-          description="Try clearing your search filter or switching moderation status."
+          title={isVi ? 'Không có bài hát phù hợp' : 'No matching tracks'}
+          description={
+            isVi
+              ? 'Thử xóa từ khóa lọc hoặc chuyển trạng thái kiểm duyệt.'
+              : 'Try clearing your search filter or switching moderation status.'
+          }
         />
       ) : (
         <div className="space-y-2.5">
@@ -162,6 +166,16 @@ export function TrackModerationTab({
                     disabled={!track.audioUrl}
                   />
 
+                  <img
+                    src={track.coverUrl ?? PLACEHOLDER_COVER}
+                    alt={track.title}
+                    loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.src = PLACEHOLDER_COVER;
+                    }}
+                    className="h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
+                  />
+
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
@@ -177,7 +191,7 @@ export function TrackModerationTab({
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                      Creator: {creatorLabel} · {track.albumTitle} ·{' '}
+                      {isVi ? 'Creator:' : 'Creator:'} {creatorLabel} · {track.albumTitle} ·{' '}
                       {formatDuration(track.durationMs)} ·{' '}
                       <span data-testid={`admin-track-plays-${track.id}`}>
                         {formatPlayCount(track.playCount)}
@@ -187,32 +201,41 @@ export function TrackModerationTab({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={
-                      isHidden ? (
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      )
-                    }
+                  <button
+                    type="button"
                     onClick={() => void handleToggleVisibility(track)}
-                    isLoading={isPending}
+                    disabled={isPending}
                     aria-label={isHidden ? `Restore ${track.title}` : `Hide ${track.title}`}
+                    className="group relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)] transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isHidden ? 'Restore' : 'Hide'}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {isHidden ? (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                    >
+                      {isHidden ? t('admin.restoreBtn') : t('admin.hideBtn')}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setDeleteTarget(track)}
                     disabled={isPending}
                     aria-label={`Delete permanently ${track.title}`}
+                    className="group relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--melofy-danger)]/40 bg-[var(--melofy-danger)]/10 text-[var(--melofy-danger)] transition-colors duration-150 hover:border-[var(--melofy-danger)] hover:bg-[var(--melofy-danger)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-danger)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Delete permanently
-                  </Button>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                    >
+                      {t('admin.deleteBtn')}
+                    </span>
+                  </button>
                 </div>
               </div>
             );
@@ -226,7 +249,7 @@ export function TrackModerationTab({
                 onClick={() => void loadMore()}
                 isLoading={isLoadingMore}
               >
-                Load more
+                {t('common.loadMore')}
               </Button>
             </div>
           ) : null}
@@ -238,9 +261,13 @@ export function TrackModerationTab({
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => void handleConfirmDelete()}
         tone="danger"
-        title="Permanently delete track"
-        description={`Deleting "${deleteTarget?.title ?? ''}" removes its database record and stored audio file permanently.`}
-        confirmLabel="Delete permanently"
+        title={isVi ? 'Xóa vĩnh viễn bài hát' : 'Permanently delete track'}
+        description={
+          isVi
+            ? `Xóa "${deleteTarget?.title ?? ''}" sẽ xóa vĩnh viễn dữ liệu trong cơ sở dữ liệu và tệp âm thanh đã lưu.`
+            : `Deleting "${deleteTarget?.title ?? ''}" removes its database record and stored audio file permanently.`
+        }
+        confirmLabel={t('admin.deleteBtn')}
         isConfirming={isDeleting}
       />
     </section>

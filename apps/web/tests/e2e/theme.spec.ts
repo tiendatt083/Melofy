@@ -27,12 +27,17 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Music for every mood.' })).toBeVisible();
 
-    // Switch to Light via header ThemeToggle
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Light/ }).click();
+    // Sign in to reach Settings (where theme switcher lives)
+    await page.goto('/settings');
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings/);
+    await page.getByRole('button', { name: /Continue demo account/i }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    // Switch to Light inside Settings, then navigate home & reload to verify persisted Light styles
+    await page.getByRole('tab', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-    // Reload preserves Light mode without wrong-theme flash; capture light screenshot
+    await page.goto('/');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     const lightBg = await page.evaluate(() =>
@@ -47,11 +52,12 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
     ).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a04-home-light.png') });
 
-    // Switch to Dark, reload to verify persistence & settled colors, then capture dark screenshot
-    await page.getByRole('button', { name: 'Theme preference: Light' }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    // Switch to Dark inside Settings, then reload on Home to verify persisted Dark styles
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
+    await page.goto('/');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     const darkBg = await page.evaluate(() =>
@@ -67,8 +73,8 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a04-home-dark.png') });
 
     // Switch to System -> responds to OS colorScheme changes
-    await page.getByRole('button', { name: 'Theme preference: Dark' }).click();
-    await page.getByRole('menuitem', { name: /System/ }).click();
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'System' }).click();
 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -77,8 +83,7 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     // Switch back to Light -> OS dark scheme no longer overrides explicit choice
-    await page.getByRole('button', { name: 'Theme preference: System' }).click();
-    await page.getByRole('menuitem', { name: /Light/ }).click();
+    await page.getByRole('tab', { name: 'Light' }).click();
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 

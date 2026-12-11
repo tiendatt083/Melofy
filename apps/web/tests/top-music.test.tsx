@@ -1,5 +1,5 @@
 import type { TopTrackItemDto } from '@melofy/shared';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -169,6 +169,8 @@ describe('A20 Top Tracks & Top Artists public real charts', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { name: 'Top Music' })).toBeInTheDocument();
-    expect(screen.getByText('Role: Guest')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('Guest'),
+    ).toBeInTheDocument();
   });
 });

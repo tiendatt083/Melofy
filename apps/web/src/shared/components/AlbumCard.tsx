@@ -44,7 +44,7 @@ export function AlbumCard({ album, onPlay, className }: AlbumCardProps) {
             variant="primary"
             size="md"
             onClick={() => onPlay(album)}
-            className="absolute right-2.5 bottom-2.5 opacity-95 shadow-lg transition-opacity group-hover:opacity-100"
+            className="absolute right-2.5 bottom-2.5 translate-y-1 opacity-0 shadow-xl transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100"
             icon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
           />
         )}

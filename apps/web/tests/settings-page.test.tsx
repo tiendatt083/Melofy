@@ -78,7 +78,7 @@ describe('A21 Settings, profile & Become a Creator UI', () => {
 
     expect(screen.getByText('Linh Nguyen')).toBeInTheDocument();
     expect(screen.getByText('Google account connected')).toBeInTheDocument();
-    expect(screen.getByText('USER')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('USER')).toBeInTheDocument();
     expect(screen.queryByText(/spotify/i)).not.toBeInTheDocument();
 
     // GET /preferences hydrated DARK from server into DOM without dirtying localStorage until user interacts
@@ -232,48 +232,58 @@ describe('A21 Settings, profile & Become a Creator UI', () => {
     expect(getMockState().authenticatedUser).toBeNull();
   });
 
-  it('handles 403 REAUTH_REQUIRED with /login prompt and deletes account on typing DELETE', async () => {
-    const user = userEvent.setup();
+  it('omits Delete account Danger Zone from Settings', async () => {
     setMockAuthenticatedUser({
-      displayName: 'Delete Me',
+      displayName: 'Safe User',
       role: 'USER',
-      reauthRequiredForDelete: true,
     });
 
     renderSettingsApp('/settings');
 
-    const deleteTrigger = await screen.findByRole('button', { name: 'Delete account' });
-    await user.click(deleteTrigger);
+    await screen.findByRole('heading', { name: 'Settings' });
+    expect(screen.queryByRole('button', { name: /Delete account/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
 
-    const confirmBtn = screen.getByRole('button', { name: 'Permanently delete account' });
-    expect(confirmBtn).toBeDisabled();
-
-    const confirmInput = screen.getByLabelText(/type delete to confirm/i);
-    await user.type(confirmInput, 'delete');
-    expect(confirmBtn).toBeDisabled();
-
-    await user.clear(confirmInput);
-    await user.type(confirmInput, 'DELETE');
-    expect(confirmBtn).toBeEnabled();
-
-    await user.click(confirmBtn);
-    await waitFor(() => {
-      expect(
-        screen.getByText('Please sign in again to confirm account deletion'),
-      ).toBeInTheDocument();
+  it('displays Google profile avatar in Topbar & ProfileCard and allows uploading a new avatar in Settings', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    setMockAuthenticatedUser({
+      displayName: 'Dat Google',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/initial-google-avatar',
+      role: 'ADMIN',
+      connected: { google: true },
+      csrfToken: 'csrf_avatar_test',
     });
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
-      'href',
-      '/login?returnTo=%2Fsettings',
-    );
 
-    // Retry when recently authenticated -> 204 success & clear state + redirect /login
-    getMockState().authenticatedUser!.reauthRequiredForDelete = false;
-    await user.click(confirmBtn);
+    renderSettingsApp('/settings');
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     });
-    expect(getMockState().authenticatedUser).toBeNull();
+
+    const initialAvatars = screen.getAllByRole('img', { name: 'Dat Google' });
+    expect(initialAvatars.length).toBeGreaterThanOrEqual(2);
+    for (const img of initialAvatars) {
+      expect(img).toHaveAttribute(
+        'src',
+        'https://lh3.googleusercontent.com/a/initial-google-avatar',
+      );
+    }
+
+    const fileInput = screen.getByLabelText(/Choose avatar image|Chọn ảnh đại diện/i);
+    const badFile = new File(['nope'], 'bad.txt', { type: 'text/plain' });
+    await user.upload(fileInput, badFile);
+    expect(await screen.findByText(/Only JPG, PNG, and WEBP are accepted/i)).toBeInTheDocument();
+
+    const validPng = new File(['png-bytes'], 'custom-avatar.png', { type: 'image/png' });
+    await user.upload(fileInput, validPng);
+
+    await waitFor(() => {
+      const updatedAvatars = screen.getAllByRole('img', { name: 'Dat Google' });
+      expect(updatedAvatars.length).toBeGreaterThanOrEqual(2);
+      for (const img of updatedAvatars) {
+        expect(img).toHaveAttribute('src', '/api/v1/media/uploads/covers/custom-avatar.png');
+      }
+    });
   });
 });

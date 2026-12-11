@@ -1,4 +1,5 @@
 import type { PlaybackHistoryItemDto } from '@melofy/shared';
+import i18n from '../../../shared/i18n/i18n.js';
 
 export interface HistoryDateGroup {
   key: string;
@@ -14,14 +15,15 @@ function toLocalDayKey(date: Date): string {
 }
 
 function formatHistoryDateLabel(date: Date, today: Date, yesterday: Date): string {
+  const isVi = i18n.resolvedLanguage === 'vi';
   const key = toLocalDayKey(date);
   if (key === toLocalDayKey(today)) {
-    return 'Today';
+    return isVi ? 'Hôm nay' : 'Today';
   }
   if (key === toLocalDayKey(yesterday)) {
-    return 'Yesterday';
+    return isVi ? 'Hôm qua' : 'Yesterday';
   }
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(isVi ? 'vi-VN' : 'en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -45,7 +47,11 @@ export function groupHistoryByDate(
     const playedDate = new Date(item.playedAt);
     const valid = !Number.isNaN(playedDate.getTime());
     const key = valid ? toLocalDayKey(playedDate) : 'unknown';
-    const label = valid ? formatHistoryDateLabel(playedDate, today, yesterday) : 'Earlier';
+    const label = valid
+      ? formatHistoryDateLabel(playedDate, today, yesterday)
+      : i18n.resolvedLanguage === 'vi'
+        ? 'Trước đây'
+        : 'Earlier';
 
     let group = groupsByKey.get(key);
     if (!group) {

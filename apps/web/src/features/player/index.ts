@@ -4,6 +4,21 @@ export { PlayerBar } from './components/PlayerBar.js';
 export { PlayerProgressBar, type PlayerProgressBarProps } from './components/PlayerProgressBar.js';
 export { PlayerRuntime } from './components/PlayerRuntime.js';
 export {
+  DEFAULT_CROSSFADE_SECONDS,
+  DEFAULT_PLAYBACK_PREFERENCES,
+  MAX_CROSSFADE_SECONDS,
+  MIN_CROSSFADE_SECONDS,
+  PlaybackPreferencesProvider,
+  clampCrossfadeSeconds,
+  computeEqualPowerGains,
+  getPlaybackPreferencesStorageKey,
+  parsePlaybackPreferences,
+  useOptionalPlaybackPreferences,
+  usePlaybackPreferences,
+  type PlaybackPreferences,
+  type PlaybackPreferencesContextValue,
+} from './context/PlaybackPreferencesContext.js';
+export {
   PlayerProvider,
   usePlayerActions,
   usePlayerDispatch,

@@ -26,6 +26,7 @@ import {
   mostPlayedAlbumId,
   PUBLIC_ALBUM,
   PUBLISHED,
+  PUBLISHED_ARTIST,
   topArtistIdsAllTime,
 } from '../../repositories/catalog.repository.js';
 import type { SessionContext } from '../auth/session.service.js';
@@ -179,7 +180,7 @@ export async function search(db: DbClient, query: SearchQuery): Promise<SearchRe
         )
       : null,
     wants('artist')
-      ? findArtists(db, { name: text }, [{ name: 'asc' }, { id: 'asc' }], {
+      ? findArtists(db, { ...PUBLISHED_ARTIST, name: text }, [{ name: 'asc' }, { id: 'asc' }], {
           take: limit + 1,
           skip: artistsOffset,
         })
@@ -209,13 +210,17 @@ export async function search(db: DbClient, query: SearchQuery): Promise<SearchRe
 
 async function requireArtist(db: DbClient, id: string): Promise<ArtistDto> {
   const artist = validId(id) ? await findArtistById(db, id) : null;
-  if (!artist) throw new AppError(404, 'ARTIST_NOT_FOUND', 'Artist not found');
+  if (!artist || artist.status === 'HIDDEN') {
+    throw new AppError(404, 'ARTIST_NOT_FOUND', 'Artist not found');
+  }
   return artist;
 }
 
 async function requireAlbum(db: DbClient, id: string): Promise<AlbumDto> {
   const album = validId(id) ? await findAlbumById(db, id) : null;
-  if (!album) throw new AppError(404, 'ALBUM_NOT_FOUND', 'Album not found');
+  if (!album || album.status === 'HIDDEN') {
+    throw new AppError(404, 'ALBUM_NOT_FOUND', 'Album not found');
+  }
   return album;
 }
 

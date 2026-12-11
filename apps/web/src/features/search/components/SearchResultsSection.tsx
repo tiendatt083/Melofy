@@ -7,6 +7,7 @@ import type {
   TrackDto,
 } from '@melofy/shared';
 import { Loader2, Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   AlbumCard,
   ArtistCard,
@@ -15,6 +16,7 @@ import {
   EmptyState,
   ErrorState,
   SectionHeader,
+  TrackListHeader,
   TrackRow,
 } from '../../../shared/components/index.js';
 import type { GroupLoadMoreState, SearchGroupKey } from '../hooks/useSearchCatalog.js';
@@ -32,8 +34,11 @@ export interface SearchResultsSectionProps {
   onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
-function formatGroupCount(group: SearchGroup<unknown>): string {
+function formatGroupCount(group: SearchGroup<unknown>, isVi: boolean): string {
   const count = group.items.length;
+  if (isVi) {
+    return group.hasMore ? `${count}+ kết quả` : `${count} kết quả`;
+  }
   if (group.hasMore) {
     return `${count}+ results`;
   }
@@ -53,6 +58,8 @@ function GroupPaginationFooter({
   groupLoadState: GroupLoadMoreState;
   onLoadMore: (key: SearchGroupKey) => void;
 }) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const isLoadingMore = groupLoadState.loading[groupKey];
   const groupError = groupLoadState.errors[groupKey];
 
@@ -64,10 +71,10 @@ function GroupPaginationFooter({
     <div className="space-y-3 pt-1">
       {groupError && (
         <ErrorState
-          title={`Unable to load more ${label}`}
+          title={isVi ? `Không thể tải thêm ${label}` : `Unable to load more ${label}`}
           message={
             groupError.status === 429 && groupError.retryAfter !== undefined
-              ? `${groupError.message} Try again in ${groupError.retryAfter}s.`
+              ? `${groupError.message} ${isVi ? `Thử lại sau ${groupError.retryAfter} giây.` : `Try again in ${groupError.retryAfter}s.`}`
               : groupError.message
           }
           code={groupError.code}
@@ -88,7 +95,13 @@ function GroupPaginationFooter({
               ) : undefined
             }
           >
-            {isLoadingMore ? `Loading more ${label}...` : `Load more ${label}`}
+            {isLoadingMore
+              ? isVi
+                ? `Đang tải thêm ${label}...`
+                : `Loading more ${label}...`
+              : isVi
+                ? `Tải thêm ${label}`
+                : `Load more ${label}`}
           </Button>
         </div>
       )}
@@ -108,6 +121,8 @@ export function SearchResultsSection({
   likedTrackIds,
   onToggleLikeTrack,
 }: SearchResultsSectionProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const tracks = results.tracks;
   const albums = results.albums;
   const artists = results.artists;
@@ -125,12 +140,18 @@ export function SearchResultsSection({
   if (!showTracks && !showAlbums && !showArtists) {
     return (
       <EmptyState
-        title={`No results for "${results.query}"`}
-        description="Try another keyword, switch result tabs, or clear your search."
+        title={
+          isVi ? `Không có kết quả cho "${results.query}"` : `No results for "${results.query}"`
+        }
+        description={
+          isVi
+            ? 'Thử từ khóa khác, chuyển tab kết quả hoặc xóa bộ lọc tìm kiếm.'
+            : 'Try another keyword, switch result tabs, or clear your search.'
+        }
         icon={<Search className="h-6 w-6" aria-hidden="true" />}
         action={
           <Button variant="secondary" onClick={onClearSearch}>
-            Clear search
+            {isVi ? 'Xóa tìm kiếm' : 'Clear search'}
           </Button>
         }
       />
@@ -143,11 +164,11 @@ export function SearchResultsSection({
         <section aria-labelledby="search-tracks-heading" className="space-y-3">
           <SectionHeader
             headingId="search-tracks-heading"
-            title="Tracks"
+            title={t('search.tracks')}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[var(--melofy-muted)]">
-                  {formatGroupCount(tracks)}
+                  {formatGroupCount(tracks, isVi)}
                 </span>
                 {!onPlayTrack && <Badge tone="neutral">Playback controls unlock in A10</Badge>}
               </div>
@@ -155,13 +176,7 @@ export function SearchResultsSection({
           />
 
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-              <span className="w-8 shrink-0 text-center">#</span>
-              <span className="w-10 shrink-0" />
-              <span className="flex-1">Track</span>
-              <span className="flex-1">Album</span>
-              <span className="w-12 text-right">Time</span>
-            </div>
+            <TrackListHeader hasActions={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)} />
 
             <div className="divide-y divide-[var(--melofy-border)]/40">
               {tracks.items.map((track, index) => (
@@ -170,6 +185,7 @@ export function SearchResultsSection({
                   track={track}
                   index={index}
                   isLiked={likedTrackIds?.has(track.id) ?? false}
+                  reserveActionSpace={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)}
                   onPlay={
                     onPlayTrack ? (selected) => onPlayTrack(selected, tracks.items) : undefined
                   }
@@ -182,7 +198,7 @@ export function SearchResultsSection({
 
           <GroupPaginationFooter
             groupKey="tracks"
-            label="tracks"
+            label={isVi ? 'bài hát' : 'tracks'}
             hasMore={tracks.hasMore}
             groupLoadState={groupLoadState}
             onLoadMore={onLoadMore}
@@ -194,10 +210,16 @@ export function SearchResultsSection({
         <section aria-labelledby="search-albums-heading" className="space-y-4">
           <SectionHeader
             headingId="search-albums-heading"
-            title={activeType === 'all' ? 'Related albums' : 'Albums'}
+            title={
+              activeType === 'all'
+                ? isVi
+                  ? 'Album liên quan'
+                  : 'Related albums'
+                : t('search.albums')
+            }
             action={
               <span className="text-xs font-medium text-[var(--melofy-muted)]">
-                {formatGroupCount(albums)}
+                {formatGroupCount(albums, isVi)}
               </span>
             }
           />
@@ -210,7 +232,7 @@ export function SearchResultsSection({
 
           <GroupPaginationFooter
             groupKey="albums"
-            label="albums"
+            label={isVi ? 'album' : 'albums'}
             hasMore={albums.hasMore}
             groupLoadState={groupLoadState}
             onLoadMore={onLoadMore}
@@ -222,10 +244,10 @@ export function SearchResultsSection({
         <section aria-labelledby="search-artists-heading" className="space-y-4">
           <SectionHeader
             headingId="search-artists-heading"
-            title="Artists"
+            title={t('search.artists')}
             action={
               <span className="text-xs font-medium text-[var(--melofy-muted)]">
-                {formatGroupCount(artists)}
+                {formatGroupCount(artists, isVi)}
               </span>
             }
           />
@@ -238,7 +260,7 @@ export function SearchResultsSection({
 
           <GroupPaginationFooter
             groupKey="artists"
-            label="artists"
+            label={isVi ? 'nghệ sĩ' : 'artists'}
             hasMore={artists.hasMore}
             groupLoadState={groupLoadState}
             onLoadMore={onLoadMore}

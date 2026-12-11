@@ -239,4 +239,73 @@ describe('A22 Creator Studio UI (/studio)', () => {
       expect(screen.queryByText('Moderated Draft v2')).not.toBeInTheDocument();
     });
   });
+
+  it('renders Artists Directory at /studio for ADMIN and supports viewing, hiding, restoring, and deleting an artist', async () => {
+    const user = userEvent.setup();
+    setMockAuthenticatedUser({
+      id: '880e8400-e29b-41d4-a716-446655440003',
+      displayName: 'Melofy Admin',
+      role: 'ADMIN',
+      csrfToken: 'csrf_admin_artist_studio_token',
+    });
+
+    const firstArtist = getMockState().artists[0]!;
+    renderStudioApp('/studio');
+
+    expect(
+      await screen.findByRole('heading', { name: /Artists Directory|Danh sách nghệ sĩ/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: /Upload Track|Tải nhạc lên/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: /My Tracks|Bài hát của tôi/i }),
+    ).not.toBeInTheDocument();
+
+    const row = await screen.findByTestId(`admin-artist-row-${firstArtist.id}`);
+    expect(within(row).getByText(firstArtist.name)).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('link', { name: /View|Xem/i }));
+
+    expect(await screen.findByRole('heading', { name: firstArtist.name })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Albums|Danh sách album/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /All tracks|Tất cả bài nhạc/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }));
+    const editArtistNameInput = screen.getByLabelText(/Artist name|Tên nghệ sĩ/i);
+    await user.clear(editArtistNameInput);
+    await user.type(editArtistNameInput, `${firstArtist.name} Edited`);
+    await user.click(screen.getByRole('button', { name: /Save artist|Lưu nghệ sĩ/i }));
+    expect(
+      await screen.findByRole('heading', { name: `${firstArtist.name} Edited` }),
+    ).toBeInTheDocument();
+
+    const firstEditTrackBtn = screen.getAllByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })[0]!;
+    await user.click(firstEditTrackBtn);
+    const editTrackTitleInput = screen.getByLabelText(/Track title|Tên bài hát/i);
+    await user.clear(editTrackTitleInput);
+    await user.type(editTrackTitleInput, 'Admin Adjusted Track');
+    await user.click(screen.getByRole('button', { name: /Save track|Lưu bài hát/i }));
+    expect(await screen.findByText('Admin Adjusted Track')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Hide artist|Ẩn nghệ sĩ/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Show artist|Hiện nghệ sĩ/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Delete artist|Xóa nghệ sĩ/i }));
+    const confirmModal = screen.getByRole('alertdialog');
+    await user.click(
+      within(confirmModal).getByRole('button', { name: /Delete permanently|Xóa vĩnh viễn/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /Artists Directory|Danh sách nghệ sĩ/i }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId(`admin-artist-row-${firstArtist.id}`)).not.toBeInTheDocument();
+  });
 });

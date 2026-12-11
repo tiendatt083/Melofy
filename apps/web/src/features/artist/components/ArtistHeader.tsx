@@ -1,5 +1,6 @@
 import type { ArtistDto } from '@melofy/shared';
 import { Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
@@ -13,6 +14,8 @@ export interface ArtistHeaderProps {
 }
 
 export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeaderProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   return (
     <section
       aria-labelledby="artist-page-heading"
@@ -32,9 +35,9 @@ export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeade
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            Melofy Artist
+            {isVi ? 'Nghệ sĩ Melofy' : 'Melofy Artist'}
           </span>
-          <Badge tone="demo">Artist</Badge>
+          <Badge tone="demo">{isVi ? 'Nghệ sĩ' : 'Artist'}</Badge>
         </div>
 
         <div>
@@ -45,10 +48,10 @@ export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeade
             {artist.name}
           </h1>
           <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            {artist.bio || "Explore the artist's albums and tracks."}
+            {artist.bio || t('artist.defaultBio')}
             {albumCount !== undefined && (
               <span className="ml-1.5">
-                ({albumCount} {albumCount === 1 ? 'album' : 'albums'}
+                ({albumCount} {isVi ? 'album' : albumCount === 1 ? 'album' : 'albums'}
                 {totalPlayCount !== undefined && totalPlayCount > 0
                   ? ` · ${formatPlayCount(totalPlayCount)}`
                   : ''}
@@ -63,7 +66,7 @@ export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeade
             href="#artist-discography"
             className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
           >
-            Explore albums
+            {t('artist.exploreAlbums')}
           </a>
 
           <Link
@@ -71,7 +74,7 @@ export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeade
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
-            <span>Search catalog</span>
+            <span>{t('common.searchCatalog')}</span>
           </Link>
         </div>
       </div>

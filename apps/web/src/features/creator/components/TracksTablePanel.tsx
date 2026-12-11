@@ -1,6 +1,7 @@
 import { CreatorTrackPatchSchema, type TrackDto } from '@melofy/shared';
 import { Edit3, Eye, EyeOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
@@ -33,6 +34,8 @@ export function TracksTablePanel({
   onDeleted,
   onGoToUpload,
 }: TracksTablePanelProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [editingTrack, setEditingTrack] = useState<TrackDto | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTrackNumber, setEditTrackNumber] = useState('');
@@ -101,14 +104,16 @@ export function TracksTablePanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="studio-tracks-heading" className="text-lg font-semibold">
-            My Tracks
+            {isVi ? 'Bài hát của tôi' : 'My Tracks'}
           </h2>
           <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            Track real play counts, moderation visibility status, metadata, and audio playback.
+            {isVi
+              ? 'Theo dõi lượt nghe thực, trạng thái kiểm duyệt, thông tin bài hát và nghe thử âm thanh.'
+              : 'Track real play counts, moderation visibility status, metadata, and audio playback.'}
           </p>
         </div>
         <Button size="sm" onClick={onGoToUpload}>
-          Upload track
+          {isVi ? 'Tải lên bài hát' : 'Upload track'}
         </Button>
       </div>
 
@@ -116,11 +121,15 @@ export function TracksTablePanel({
         <div className="mt-5">
           <EmptyState
             icon={<Music2 className="h-8 w-8" />}
-            title="No uploaded tracks yet"
-            description="Upload an .mp3, .ogg, or .wav track to publish directly to Melofy."
+            title={isVi ? 'Chưa có bài hát nào được tải lên' : 'No uploaded tracks yet'}
+            description={
+              isVi
+                ? 'Tải lên tệp .mp3, .ogg hoặc .wav để phát hành trực tiếp lên Melofy.'
+                : 'Upload an .mp3, .ogg, or .wav track to publish directly to Melofy.'
+            }
             action={
               <Button size="sm" onClick={onGoToUpload}>
-                Upload first track
+                {isVi ? 'Tải lên bài hát đầu tiên' : 'Upload first track'}
               </Button>
             }
           />
@@ -177,11 +186,20 @@ export function TracksTablePanel({
                         ) : (
                           <Eye className="h-3 w-3" aria-hidden="true" />
                         )}
-                        <span>{isHidden ? 'HIDDEN by Admin' : 'PUBLISHED'}</span>
+                        <span>
+                          {isHidden
+                            ? isVi
+                              ? 'Bị Admin ẨN'
+                              : 'HIDDEN by Admin'
+                            : isVi
+                              ? 'ĐÃ PHÁT HÀNH'
+                              : 'PUBLISHED'}
+                        </span>
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                      {track.albumTitle} · Track #{track.trackNumber} ·{' '}
+                      {track.albumTitle} ·{' '}
+                      {isVi ? `Bài #${track.trackNumber}` : `Track #${track.trackNumber}`} ·{' '}
                       {formatDuration(track.durationMs)} ·{' '}
                       <span data-testid={`creator-track-plays-${track.id}`}>
                         {formatPlayCount(track.playCount)}
@@ -198,7 +216,7 @@ export function TracksTablePanel({
                     onClick={() => openEditModal(track)}
                     aria-label={`Edit ${track.title}`}
                   >
-                    Edit
+                    {isVi ? 'Sửa' : 'Edit'}
                   </Button>
                   <Button
                     variant="danger"
@@ -207,7 +225,7 @@ export function TracksTablePanel({
                     onClick={() => setDeleteTarget(track)}
                     aria-label={`Delete ${track.title}`}
                   >
-                    Delete
+                    {isVi ? 'Xóa' : 'Delete'}
                   </Button>
                 </div>
               </div>
@@ -219,15 +237,19 @@ export function TracksTablePanel({
       <Modal
         open={Boolean(editingTrack)}
         onClose={() => (isSaving ? undefined : setEditingTrack(null))}
-        title="Edit track"
-        description="Update track title or album order."
+        title={isVi ? 'Chỉnh sửa bài hát' : 'Edit track'}
+        description={
+          isVi
+            ? 'Cập nhật tên bài hát hoặc thứ tự trong album.'
+            : 'Update track title or album order.'
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditingTrack(null)} disabled={isSaving}>
-              Cancel
+              {isVi ? 'Hủy' : 'Cancel'}
             </Button>
             <Button type="submit" form="creator-edit-track-form" isLoading={isSaving}>
-              Save track
+              {isVi ? 'Lưu bài hát' : 'Save track'}
             </Button>
           </>
         }
@@ -243,8 +265,9 @@ export function TracksTablePanel({
               role="status"
               className="rounded-[var(--melofy-radius-sm)] border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
             >
-              This track is currently HIDDEN by Admin moderation. Saving changes preserves its
-              HIDDEN status.
+              {isVi
+                ? 'Bài hát này hiện đang bị Admin ẨN theo quy định kiểm duyệt. Lưu thay đổi vẫn giữ nguyên trạng thái ẨN.'
+                : 'This track is currently HIDDEN by Admin moderation. Saving changes preserves its HIDDEN status.'}
             </p>
           ) : null}
 
@@ -259,7 +282,7 @@ export function TracksTablePanel({
 
           <div>
             <label htmlFor="edit-track-title-input" className="block text-sm font-medium">
-              Track title
+              {isVi ? 'Tên bài hát' : 'Track title'}
             </label>
             <input
               id="edit-track-title-input"
@@ -274,7 +297,7 @@ export function TracksTablePanel({
 
           <div>
             <label htmlFor="edit-track-number-input" className="block text-sm font-medium">
-              Track number
+              {isVi ? 'Số thứ tự bài hát' : 'Track number'}
             </label>
             <input
               id="edit-track-number-input"
@@ -295,9 +318,13 @@ export function TracksTablePanel({
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => void handleConfirmDelete()}
         tone="danger"
-        title="Delete track"
-        description={`Permanently delete "${deleteTarget?.title ?? ''}" and its stored audio file? This cannot be undone.`}
-        confirmLabel="Delete track"
+        title={isVi ? 'Xóa bài hát' : 'Delete track'}
+        description={
+          isVi
+            ? `Xóa vĩnh viễn "${deleteTarget?.title ?? ''}" và tệp âm thanh đã lưu? Hành động này không thể hoàn tác.`
+            : `Permanently delete "${deleteTarget?.title ?? ''}" and its stored audio file? This cannot be undone.`
+        }
+        confirmLabel={isVi ? 'Xóa bài hát' : 'Delete track'}
         isConfirming={isDeleting}
       />
     </section>

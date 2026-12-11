@@ -1,3 +1,5 @@
+import i18n from '../i18n/i18n.js';
+
 export function formatDuration(durationMs: number): string {
   if (!Number.isFinite(durationMs) || durationMs <= 0) {
     return '0:00';
@@ -18,6 +20,9 @@ export function formatReleaseYear(releaseDate: string | null | undefined): strin
 
 export function formatPlayCount(playCount: number): string {
   const safe = Number.isFinite(playCount) && playCount > 0 ? Math.floor(playCount) : 0;
+  if (i18n.resolvedLanguage === 'vi') {
+    return `${safe.toLocaleString('vi-VN')} lượt nghe`;
+  }
   return `${safe.toLocaleString('en-US')} ${safe === 1 ? 'play' : 'plays'}`;
 }
 

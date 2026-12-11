@@ -1,5 +1,6 @@
 export { BecomeCreatorCard } from './components/BecomeCreatorCard.js';
 export { DeleteAccountModal } from './components/DeleteAccountModal.js';
+export { LanguageSegmentedControl } from './components/LanguageSegmentedControl.js';
 export { ProfileCard } from './components/ProfileCard.js';
 export { ThemeSegmentedControl } from './components/ThemeSegmentedControl.js';
 export { ThemeToggle } from './components/ThemeToggle.js';

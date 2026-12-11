@@ -21,8 +21,7 @@ test.describe('A17 Playlist track add/remove/reorder E2E', () => {
 
     // 1. Guest clicking Add to playlist sees Sign in prompt instead of broken mutation
     await page.goto('/');
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.getByRole('button', { name: 'More actions for Midnight Dreams' }).click();

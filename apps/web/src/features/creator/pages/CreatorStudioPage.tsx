@@ -1,8 +1,11 @@
 import type { TrackDto } from '@melofy/shared';
 import { Disc3, Mic2, Music2, PlayCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ErrorState, Skeleton, Tabs, type TabOption } from '../../../shared/components/index.js';
+import { useTranslation } from 'react-i18next';
+import { ErrorState, Skeleton, Tabs } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
+import { useAuth } from '../../auth/index.js';
+import { AdminArtistsDirectory } from '../components/AdminArtistsDirectory.js';
 import { AlbumsPanel } from '../components/AlbumsPanel.js';
 import { ArtistProfilePanel } from '../components/ArtistProfilePanel.js';
 import { TracksTablePanel } from '../components/TracksTablePanel.js';
@@ -17,18 +20,20 @@ export interface CreatorStudioPageProps {
   onPlayTrack: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
 }
 
-const STUDIO_TABS: readonly TabOption<StudioTab>[] = [
-  { value: 'artist', label: 'Artist Profile' },
-  { value: 'albums', label: 'Albums' },
-  { value: 'upload', label: 'Upload Track' },
-  { value: 'tracks', label: 'My Tracks' },
-];
+export function CreatorStudioPage(props: CreatorStudioPageProps) {
+  const { user } = useAuth();
+  if (user?.role === 'ADMIN') {
+    return <AdminArtistsDirectory />;
+  }
+  return <CreatorStudioWorkspace {...props} />;
+}
 
-export function CreatorStudioPage({
+function CreatorStudioWorkspace({
   activeTrackId,
   isPlayerPlaying = false,
   onPlayTrack,
 }: CreatorStudioPageProps) {
+  const { t } = useTranslation();
   const {
     artists,
     albums,
@@ -56,20 +61,17 @@ export function CreatorStudioPage({
     <div className="space-y-6">
       <header className="space-y-1.5">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--melofy-accent)]">
-          Creator Studio
+          {t('studio.eyebrow')}
         </p>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Creator Studio</h1>
-        <p className="text-sm text-[var(--melofy-muted)]">
-          Manage your Artist profile, organize Albums, upload self-hosted tracks, and monitor real
-          play counts.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('studio.title')}</h1>
+        <p className="text-sm text-[var(--melofy-muted)]">{t('studio.subtitle')}</p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
             <Mic2 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Artists</span>
+            <span>{t('studio.artists')}</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums">{artists.length}</p>
         </div>
@@ -77,7 +79,7 @@ export function CreatorStudioPage({
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
             <Disc3 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Albums</span>
+            <span>{t('studio.albums')}</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums">{albums.length}</p>
         </div>
@@ -85,7 +87,7 @@ export function CreatorStudioPage({
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
             <Music2 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Tracks</span>
+            <span>{t('studio.tracks')}</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums">{tracks.length}</p>
         </div>
@@ -93,7 +95,7 @@ export function CreatorStudioPage({
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
             <PlayCircle className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Total Plays</span>
+            <span>{t('studio.totalPlays')}</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums">{formatPlayCount(totalPlays)}</p>
         </div>
@@ -119,7 +121,12 @@ export function CreatorStudioPage({
         <div className="space-y-5">
           <Tabs
             ariaLabel="Creator Studio sections"
-            items={STUDIO_TABS}
+            items={[
+              { value: 'artist', label: t('studio.tabArtist') },
+              { value: 'albums', label: t('studio.tabAlbums') },
+              { value: 'upload', label: t('studio.tabUpload') },
+              { value: 'tracks', label: t('studio.tabTracks') },
+            ]}
             value={activeTab}
             onChange={setActiveTab}
           />

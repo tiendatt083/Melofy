@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -146,13 +146,29 @@ describe('A14 Auth, OAuth result & session guards', () => {
     expect(getCsrfToken()).toBe('csrf_mock_session_token');
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
+    expect(screen.queryByText(/Demo mode/i)).not.toBeInTheDocument();
 
-    const signOutBtn = screen.getByRole('button', { name: 'Sign out' });
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    const signOutBtn = await screen.findByRole('button', { name: 'Sign out' });
     await user.click(signOutBtn);
 
     expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
     expect(getCsrfToken()).toBeNull();
     expect(getMockState().authenticatedUser).toBeNull();
+  });
+
+  it('signs in via Demo Creator and omits Demo Admin button on /login when dev-demo is enabled', async () => {
+    const user = userEvent.setup();
+    renderConnectedApp('/login');
+
+    expect(await screen.findByRole('button', { name: 'Demo Creator' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demo Admin' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Demo Creator' }));
+    expect(await screen.findByRole('heading', { name: 'Creator Studio' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('CREATOR'),
+    ).toBeInTheDocument();
   });
 
   it('clears local auth session immediately when a 401 unauthorized event occurs mid-session', async () => {
@@ -233,7 +249,9 @@ describe('A14 Auth, OAuth result & session guards', () => {
     const userStudio = renderConnectedApp('/studio');
     expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
     expect(screen.getByText(/Your account role \(USER\)/)).toBeInTheDocument();
-    expect(screen.getByText('Role: USER')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('USER'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Creator Studio' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     userStudio.unmount();
@@ -250,12 +268,21 @@ describe('A14 Auth, OAuth result & session guards', () => {
     expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
     creatorAdmin.unmount();
 
-    // 4. ADMIN: /studio and /admin both allowed, Sidebar shows both links
+    // 4. ADMIN: /studio and /admin both allowed, Sidebar hides listener Library section, /library is 403
     setMockAuthenticatedUser({ role: 'ADMIN', displayName: 'Admin User' });
     const adminConsole = renderConnectedApp('/admin');
     expect(await screen.findByRole('heading', { name: 'Admin Console' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Creator Studio' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+    const adminSidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    expect(adminSidebar.getByRole('link', { name: 'Creator Studio' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+    expect(adminSidebar.queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
+    expect(adminSidebar.queryByRole('link', { name: 'Liked Songs' })).not.toBeInTheDocument();
+    expect(adminSidebar.queryByRole('link', { name: 'Recently Played' })).not.toBeInTheDocument();
+    expect(adminSidebar.queryByRole('link', { name: 'Queue' })).not.toBeInTheDocument();
     adminConsole.unmount();
+
+    const adminLibrary = renderConnectedApp('/library');
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
+    adminLibrary.unmount();
   });
 });

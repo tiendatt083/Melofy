@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,7 +32,9 @@ describe('A01 frontend scaffold', () => {
     expect(
       await screen.findByRole('heading', { name: 'Music for every mood.' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Role: Guest')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('Guest'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Audio Ready')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
   });

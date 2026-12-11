@@ -1,5 +1,6 @@
 import { MELOFY_LIMITS, type PlaylistDetailDto } from '@melofy/shared';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Modal, notify } from '../../../shared/components/index.js';
 import { isAbortError, normalizeAxiosError } from '../../../shared/services/index.js';
 import { createPlaylist } from '../services/playlistApi.js';
@@ -17,6 +18,8 @@ export interface CreatePlaylistModalProps {
 }
 
 export function CreatePlaylistModal({ open, onClose, onCreated }: CreatePlaylistModalProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const formId = useId();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -118,21 +121,25 @@ export function CreatePlaylistModal({ open, onClose, onCreated }: CreatePlaylist
       open={open}
       onClose={handleClose}
       closeOnBackdrop={!isSubmitting}
-      title="Create playlist"
-      description="Give your collection a name and optional description."
+      title={isVi ? 'Tạo danh sách phát' : 'Create playlist'}
+      description={
+        isVi
+          ? 'Đặt tên và mô tả tùy chọn cho bộ sưu tập của bạn.'
+          : 'Give your collection a name and optional description.'
+      }
       footer={
         <>
           <Button variant="secondary" onClick={handleClose} disabled={isSubmitting}>
-            Cancel
+            {isVi ? 'Hủy' : 'Cancel'}
           </Button>
           <Button
             type="submit"
             form={formId}
             variant="primary"
             isLoading={isSubmitting}
-            loadingText="Creating..."
+            loadingText={isVi ? 'Đang tạo...' : 'Creating...'}
           >
-            Create playlist
+            {isVi ? 'Tạo danh sách phát' : 'Create playlist'}
           </Button>
         </>
       }

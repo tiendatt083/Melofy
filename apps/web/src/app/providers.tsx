@@ -1,9 +1,16 @@
 import type { ThemeMode } from '@melofy/shared';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import '../shared/i18n/i18n.js';
 import { AuthProvider } from '../features/auth/context/AuthContext.js';
 import { LikedSongsProvider } from '../features/library/context/LikedSongsContext.js';
-import { PlayerProvider, PlayerRuntime, type PlayerState } from '../features/player/index.js';
+import {
+  PlaybackPreferencesProvider,
+  PlayerProvider,
+  PlayerRuntime,
+  type PlayerState,
+} from '../features/player/index.js';
 import { AddToPlaylistProvider } from '../features/playlist/context/AddToPlaylistContext.js';
+import { MusicStreakProvider } from '../features/streak/index.js';
 import {
   fetchThemePreference,
   updateThemePreference,
@@ -136,15 +143,19 @@ export function AppProviders({
       onSyncTheme={onSyncTheme}
       enableAutoPreferencesSync={authState === undefined && initialTheme === undefined}
     >
-      <PlayerProvider initialState={initialPlayerState}>
-        <LikedSongsProvider>
-          <AddToPlaylistProvider>
-            <PlayerRuntime />
-            {children}
-            <ThemedToaster />
-          </AddToPlaylistProvider>
-        </LikedSongsProvider>
-      </PlayerProvider>
+      <MusicStreakProvider>
+        <PlaybackPreferencesProvider>
+          <PlayerProvider initialState={initialPlayerState}>
+            <LikedSongsProvider>
+              <AddToPlaylistProvider>
+                <PlayerRuntime />
+                {children}
+                <ThemedToaster />
+              </AddToPlaylistProvider>
+            </LikedSongsProvider>
+          </PlayerProvider>
+        </PlaybackPreferencesProvider>
+      </MusicStreakProvider>
     </AuthAwareThemeProvider>
   );
 

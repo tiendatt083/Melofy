@@ -1,4 +1,5 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn.js';
 import { Button } from './Button.js';
 
@@ -12,13 +13,17 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'Something went wrong',
+  title,
   message,
   code,
   onRetry,
-  retryLabel = 'Try again',
+  retryLabel,
   className,
 }: ErrorStateProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
+  const resolvedTitle = title ?? (isVi ? 'Đã xảy ra sự cố' : 'Something went wrong');
+  const resolvedRetryLabel = retryLabel ?? (isVi ? 'Thử lại' : 'Try again');
   return (
     <section
       role="alert"
@@ -30,9 +35,13 @@ export function ErrorState({
       <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--melofy-danger-soft)] text-[var(--melofy-danger)]">
         <AlertTriangle className="h-5 w-5" aria-hidden="true" />
       </div>
-      <h2 className="mt-3 text-base font-semibold text-[var(--melofy-text)]">{title}</h2>
+      <h2 className="mt-3 text-base font-semibold text-[var(--melofy-text)]">{resolvedTitle}</h2>
       <p className="mt-1 max-w-md text-sm text-[var(--melofy-muted)]">{message}</p>
-      {code && <p className="mt-2 font-mono text-xs text-[var(--melofy-muted)]">Code: {code}</p>}
+      {code && (
+        <p className="mt-2 font-mono text-xs text-[var(--melofy-muted)]">
+          {isVi ? 'Mã' : 'Code'}: {code}
+        </p>
+      )}
       {onRetry && (
         <div className="mt-4">
           <Button
@@ -41,7 +50,7 @@ export function ErrorState({
             onClick={onRetry}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            {retryLabel}
+            {resolvedRetryLabel}
           </Button>
         </div>
       )}

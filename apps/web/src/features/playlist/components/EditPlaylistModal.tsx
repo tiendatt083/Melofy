@@ -1,6 +1,7 @@
 import type { PlaylistDetailDto } from '@melofy/shared';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Modal, notify } from '../../../shared/components/index.js';
 import { isAbortError, normalizeAxiosError } from '../../../shared/services/index.js';
 import { updatePlaylist } from '../services/playlistApi.js';
@@ -26,6 +27,8 @@ export function EditPlaylistModal({
   onUpdated,
   onRefreshPlaylist,
 }: EditPlaylistModalProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const formId = useId();
   const [name, setName] = useState(playlist.name);
   const [description, setDescription] = useState(playlist.description ?? '');
@@ -163,12 +166,16 @@ export function EditPlaylistModal({
       open={open}
       onClose={handleClose}
       closeOnBackdrop={!isBusy}
-      title="Edit playlist details"
-      description="Update the playlist name or description."
+      title={isVi ? 'Chỉnh sửa danh sách phát' : 'Edit playlist details'}
+      description={
+        isVi
+          ? 'Cập nhật tên hoặc mô tả danh sách phát.'
+          : 'Update the playlist name or description.'
+      }
       footer={
         <>
           <Button variant="secondary" onClick={handleClose} disabled={isBusy}>
-            Cancel
+            {isVi ? 'Hủy' : 'Cancel'}
           </Button>
           <Button
             type="submit"
@@ -176,9 +183,9 @@ export function EditPlaylistModal({
             variant="primary"
             disabled={isRefreshing || hasVersionConflict}
             isLoading={isSubmitting}
-            loadingText="Saving..."
+            loadingText={isVi ? 'Đang lưu...' : 'Saving...'}
           >
-            Save changes
+            {isVi ? 'Lưu thay đổi' : 'Save changes'}
           </Button>
         </>
       }
@@ -202,10 +209,10 @@ export function EditPlaylistModal({
                 size="sm"
                 onClick={() => void handleRefresh()}
                 isLoading={isRefreshing}
-                loadingText="Refreshing..."
+                loadingText={isVi ? 'Đang làm mới...' : 'Refreshing...'}
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                Refresh playlist
+                {isVi ? 'Làm mới danh sách phát' : 'Refresh playlist'}
               </Button>
             ) : undefined
           }

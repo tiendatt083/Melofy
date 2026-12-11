@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useOptionalMusicStreak } from '../../streak/context/MusicStreakContext.js';
 import { usePlayerDispatch, usePlayerState } from '../context/PlayerContext.js';
 
 export const PLAYBACK_TICK_INTERVAL_MS = 250;
@@ -26,6 +27,9 @@ function monotonicNow(): number {
 export function usePlaybackTimer(enabled: boolean = true): void {
   const { isPlaying, activeTrack } = usePlayerState();
   const dispatch = usePlayerDispatch();
+  const streak = useOptionalMusicStreak();
+  const streakRef = useRef(streak);
+  streakRef.current = streak;
 
   useEffect(() => {
     if (!enabled || !isPlaying || !activeTrack) {
@@ -49,10 +53,12 @@ export function usePlaybackTimer(enabled: boolean = true): void {
         deltaMs: integerDelta,
         sessionId: nextRuntimeUuid(),
       });
+      streakRef.current?.recordPlaybackDeltaMs(integerDelta);
     }, PLAYBACK_TICK_INTERVAL_MS);
 
     return () => {
       window.clearInterval(intervalId);
+      streakRef.current?.releaseActivePlaybackLease();
     };
   }, [activeTrack, dispatch, enabled, isPlaying]);
 }

@@ -74,7 +74,9 @@ test.describe('S03 Cross-stack live integration & E2E (4 roles + real Postgres +
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Discover albums' })).toBeVisible();
-    await expect(page.getByText('Role: Guest')).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Primary sidebar' }).getByText('Guest'),
+    ).toBeVisible();
 
     // Responsive horizontal overflow check across Desktop / Tablet / Mobile
     for (const vp of [
@@ -166,7 +168,9 @@ test.describe('S03 Cross-stack live integration & E2E (4 roles + real Postgres +
     await page.goto('/login');
     await page.getByRole('button', { name: /Continue demo account/i }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText('Role: USER')).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Primary sidebar' }).getByText('USER'),
+    ).toBeVisible();
 
     // Verify GET /auth/me returns role USER
     const meCheck = await page.evaluate(async () => {
@@ -369,7 +373,7 @@ test.describe('S03 Cross-stack live integration & E2E (4 roles + real Postgres +
     await expect(page.getByRole('heading', { name: 'Admin Console' })).toBeVisible();
 
     // Approve Live Stage Alias -> promotes USER to CREATOR
-    await page.getByRole('tab', { name: 'Creator Requests & Users' }).click();
+    await page.getByRole('tab', { name: 'Creator Requests' }).click();
     await expect(page.getByText('Live Stage Alias')).toBeVisible();
     await page.getByRole('button', { name: 'Approve Live Stage Alias' }).click();
     await expect(page.getByRole('heading', { name: 'Live Stage Alias' })).not.toBeVisible();

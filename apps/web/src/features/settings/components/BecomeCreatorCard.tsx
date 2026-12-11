@@ -1,6 +1,7 @@
 import { CreatorRequestCreateSchema, type AuthMeDto } from '@melofy/shared';
 import { Clock, ExternalLink, Mic2, RefreshCw, Sparkles, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Skeleton, notify } from '../../../shared/components/index.js';
 import { useCreatorRequest } from '../hooks/useCreatorRequest.js';
@@ -35,6 +36,7 @@ function formatDate(isoString: string | null | undefined): string | null {
 }
 
 export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
+  const { t } = useTranslation();
   const isUserRole = user.role === 'USER';
   const { request, isLoading, error, isSubmitting, submitError, refetch, submit } =
     useCreatorRequest({
@@ -55,15 +57,15 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="settings-creator-heading" className="text-base font-semibold">
-              Creator Studio
+              {t('settings.creatorStudioTitle')}
             </h2>
             <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-              Publish albums, upload self-hosted audio tracks, and monitor play counts.
+              {t('settings.creatorStudioDesc')}
             </p>
           </div>
           <Badge tone="accent">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Creator enabled</span>
+            <span>{t('settings.creatorEnabledBadge')}</span>
           </Badge>
         </div>
 
@@ -73,7 +75,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
             className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-accent)] px-4 text-sm font-medium text-[var(--melofy-accent-fg)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--melofy-bg)]"
           >
             <Mic2 className="h-4 w-4" aria-hidden="true" />
-            <span>Open Creator Studio</span>
+            <span>{t('settings.creatorStudioBtn')}</span>
           </Link>
         </div>
       </section>
@@ -127,16 +129,14 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="settings-creator-heading" className="text-base font-semibold">
-            Become a Creator
+            {t('settings.creatorTitle')}
           </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            Apply to create an Artist profile, publish Albums, and upload self-hosted tracks.
-          </p>
+          <p className="mt-1 text-sm text-[var(--melofy-muted)]">{t('settings.creatorDesc')}</p>
         </div>
         {request?.status === 'PENDING' ? (
           <Badge tone="demo">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Application under Admin review</span>
+            <span>{t('settings.creatorPending')}</span>
           </Badge>
         ) : null}
       </div>
@@ -174,7 +174,8 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
         <div className="mt-4 space-y-3 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium text-[var(--melofy-text)]">
-              Submitted stage name: <span className="font-semibold">{request.stageName}</span>
+              {t('settings.creatorSubmittedStage')}{' '}
+              <span className="font-semibold">{request.stageName}</span>
             </p>
             {submittedDate ? (
               <span className="text-xs text-[var(--melofy-muted)]">Submitted {submittedDate}</span>
@@ -192,10 +193,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           ) : null}
-          <p className="text-xs text-[var(--melofy-muted)]">
-            Your application is pending Admin review. You cannot submit a duplicate application
-            while this request is open.
-          </p>
+          <p className="text-xs text-[var(--melofy-muted)]">{t('settings.creatorPendingHint')}</p>
         </div>
       ) : null}
 
@@ -208,7 +206,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
             >
               <div className="flex items-center gap-2 font-medium text-amber-700 dark:text-amber-300">
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Previous application was not approved</span>
+                <span>{t('settings.creatorRejectedTitle')}</span>
               </div>
               {request.reviewNote ? (
                 <p className="mt-1 text-xs text-[var(--melofy-text)]">
@@ -217,7 +215,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
               ) : null}
               <p className="mt-1 text-xs text-[var(--melofy-muted)]">
                 {reviewedDate ? `Reviewed on ${reviewedDate}. ` : ''}
-                You may update your details below and submit a new application.
+                {t('settings.creatorRejectedHint')}
               </p>
             </div>
           ) : null}
@@ -234,7 +232,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
 
             <div>
               <label htmlFor="creator-stage-name" className="block text-sm font-medium">
-                Stage name
+                {t('settings.creatorStageName')}
               </label>
               <input
                 id="creator-stage-name"
@@ -261,7 +259,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
 
             <div>
               <label htmlFor="creator-bio" className="block text-sm font-medium">
-                Bio &amp; musical focus
+                {t('settings.creatorBio')}
               </label>
               <textarea
                 id="creator-bio"
@@ -270,7 +268,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 maxLength={BIO_MAX_LENGTH}
-                placeholder="Tell Admins what original or royalty-free music you plan to publish (min 10 characters)."
+                placeholder={t('settings.creatorBioPlaceholder')}
                 disabled={isSubmitting}
                 aria-invalid={Boolean(fieldErrors.bio)}
                 aria-describedby={fieldErrors.bio ? 'creator-bio-error' : undefined}
@@ -285,8 +283,10 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
 
             <div>
               <label htmlFor="creator-portfolio-url" className="block text-sm font-medium">
-                Portfolio URL{' '}
-                <span className="text-xs font-normal text-[var(--melofy-muted)]">(optional)</span>
+                {t('settings.creatorPortfolio')}{' '}
+                <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                  {t('common.optional')}
+                </span>
               </label>
               <input
                 id="creator-portfolio-url"
@@ -313,7 +313,7 @@ export function BecomeCreatorCard({ user }: BecomeCreatorCardProps) {
 
             <div className="flex justify-end">
               <Button type="submit" isLoading={isSubmitting}>
-                Submit Creator application
+                {t('settings.creatorSubmit')}
               </Button>
             </div>
           </form>

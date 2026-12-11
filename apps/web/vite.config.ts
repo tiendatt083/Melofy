@@ -31,7 +31,7 @@ export default defineConfig({
             },
             {
               name: 'vendor-libs',
-              test: /node_modules[\\/](axios|zod|lucide-react|sonner)[\\/]/,
+              test: /node_modules[\\/](axios|zod|lucide-react|sonner|i18next|react-i18next)[\\/]/,
             },
           ],
         },

@@ -19,14 +19,21 @@ test.describe('A12 Queue and shuffle E2E', () => {
     await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/queue');
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await expect(page.getByRole('heading', { name: 'Play queue' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Nothing queued yet' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Load sample queue' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Explore catalog' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Load sample queue' }).click();
+    // Add tracks from live catalog API via "Add track to queue" menu
+    for (let i = 0; i < 4; i++) {
+      await page.getByRole('button', { name: 'Add track to queue' }).click();
+      const menuItems = page.getByRole('menuitem');
+      await expect(menuItems.first()).toBeVisible();
+      await menuItems.nth(i % (await menuItems.count())).click();
+    }
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Now playing' }),
     ).toBeVisible();

@@ -165,35 +165,39 @@ model CreatorRequest {
 }
 
 model Artist {
-  id          String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  name        String   @db.VarChar(80)
-  bio         String?  @db.VarChar(500)
-  coverUrl    String?  @map("cover_url")
-  ownerUserId String?  @map("owner_user_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          String      @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  name        String      @db.VarChar(80)
+  bio         String?     @db.VarChar(500)
+  coverUrl    String?     @map("cover_url")
+  status      TrackStatus @default(PUBLISHED)
+  ownerUserId String?     @map("owner_user_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   owner  User?         @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
   albums AlbumArtist[]
   tracks TrackArtist[]
 
+  @@index([status], map: "idx_artists_status")
   @@index([ownerUserId], map: "idx_artists_owner")
   @@map("artists")
 }
 
 model Album {
-  id          String    @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  title       String    @db.VarChar(120)
-  coverUrl    String?   @map("cover_url")
-  releaseDate DateTime? @map("release_date") @db.Date
-  ownerUserId String?   @map("owner_user_id") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          String      @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  title       String      @db.VarChar(120)
+  coverUrl    String?     @map("cover_url")
+  releaseDate DateTime?   @map("release_date") @db.Date
+  status      TrackStatus @default(PUBLISHED)
+  ownerUserId String?     @map("owner_user_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   owner   User?         @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
   artists AlbumArtist[]
   tracks  Track[]
 
+  @@index([status], map: "idx_albums_status")
   @@index([ownerUserId], map: "idx_albums_owner")
   @@map("albums")
 }

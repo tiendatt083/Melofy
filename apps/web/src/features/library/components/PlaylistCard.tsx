@@ -1,4 +1,5 @@
 import type { PlaylistSummaryDto } from '@melofy/shared';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { cn } from '../../../shared/utils/cn.js';
 import { formatShortDate } from '../../../shared/utils/format.js';
@@ -11,8 +12,12 @@ export interface PlaylistCardProps {
 }
 
 export function PlaylistCard({ playlist, className }: PlaylistCardProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const href = `/playlist/${encodeURIComponent(playlist.id)}`;
-  const trackCountLabel = `${playlist.trackCount} ${playlist.trackCount === 1 ? 'track' : 'tracks'}`;
+  const trackCountLabel = isVi
+    ? `${playlist.trackCount} bài hát`
+    : `${playlist.trackCount} ${playlist.trackCount === 1 ? 'track' : 'tracks'}`;
   const updatedLabel = formatShortDate(playlist.updatedAt);
 
   return (
@@ -44,7 +49,7 @@ export function PlaylistCard({ playlist, className }: PlaylistCardProps) {
         </Link>
         <p className="truncate text-xs text-[var(--melofy-muted)]">
           {trackCountLabel}
-          {updatedLabel ? ` · Updated ${updatedLabel}` : ''}
+          {updatedLabel ? ` · ${isVi ? 'Cập nhật' : 'Updated'} ${updatedLabel}` : ''}
         </p>
         {playlist.description && (
           <p className="truncate text-xs text-[var(--melofy-muted)]">{playlist.description}</p>
