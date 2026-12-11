@@ -2,6 +2,7 @@ import type {
   AuthProvider,
   CreatorRequestStatus,
   ErrorCode,
+  RecommendationReason,
   SearchType,
   ThemeMode,
   TopTimeRange,
@@ -163,6 +164,16 @@ export interface TopArtistItemDto {
   timeRange: TopTimeRange;
   totalPlayCount: number;
   artist: ArtistDto;
+}
+
+export interface RecommendedTrackItemDto {
+  track: TrackDto;
+  reason: RecommendationReason;
+  /**
+   * 0–1. Cosine similarity for `co_listened` (weighted mean over seeds for `for-you`);
+   * always 0 for fallback reasons. An ordering hint only: never display it as a percentage.
+   */
+  score: number;
 }
 
 export interface GuestPlayResultDto {

@@ -38,6 +38,7 @@ test.describe('A20 Top Tracks & Top Artists E2E', () => {
     await page.getByRole('button', { name: /Chart time range/i }).click();
     await page.getByRole('menuitem', { name: '7 days' }).click();
     await expect(page).toHaveURL(/range=short_term/);
+    await expect(page.getByRole('button', { name: /Chart time range/i })).toContainText('7 days');
 
     await page.getByRole('tab', { name: 'Top Artists' }).click();
     await expect(page).toHaveURL(/type=artists&range=short_term/);

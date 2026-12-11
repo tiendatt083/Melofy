@@ -30,6 +30,7 @@ test.describe('A18 Liked Songs E2E', () => {
 
     // 2. Sign in -> navigate to /liked
     await page.getByRole('button', { name: /Continue demo account/i }).click();
+    await expect(page).not.toHaveURL(/\/login/);
     await page.goto('/liked');
 
     await expect(page.getByRole('heading', { name: 'Liked Songs' })).toBeVisible();

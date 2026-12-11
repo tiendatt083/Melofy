@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -107,6 +107,35 @@ describe('A06 Home page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Recently played' })).toBeInTheDocument();
     expect(screen.getAllByText('Midnight Dreams').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps quick play and catalog like actions alongside recommendations', async () => {
+    const actor = setMockAuthenticatedUser({})!;
+    setCsrfToken(actor.csrfToken);
+    const onPlayTrack = vi.fn();
+    const onToggleLikeTrack = vi.fn();
+    renderHome(
+      {
+        onPlayTrack,
+        onToggleLikeTrack,
+        likedTrackIds: new Set(['demo-track-001']),
+      },
+      { status: 'authenticated', user: actor },
+    );
+
+    expect(await screen.findByRole('region', { name: 'Recommended for you' })).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Quick play Midnight Dreams' }));
+    expect(onPlayTrack.mock.calls[0]?.[0].id).toBe('demo-track-001');
+
+    const freshPicks = screen.getByRole('region', { name: 'Fresh picks' });
+    await userEvent
+      .setup()
+      .click(
+        within(freshPicks).getByRole('button', { name: 'Remove Midnight Dreams from liked songs' }),
+      );
+    expect(onToggleLikeTrack.mock.calls[0]?.[0].id).toBe('demo-track-001');
   });
 
   it('renders ErrorState on API failure and recovers when Try again is clicked', async () => {

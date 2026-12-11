@@ -14,6 +14,7 @@ import { createHistoryRouter } from './features/history/history.routes.js';
 import { createLibraryRouter } from './features/library/library.routes.js';
 import { createPlaylistsRouter } from './features/playlists/playlists.routes.js';
 import { createPreferencesRouter } from './features/preferences/preferences.routes.js';
+import { createRecommendationsRouter } from './features/recommendations/recommendations.routes.js';
 import { createMediaRouter } from './features/storage/media.routes.js';
 import { createUsersRouter } from './features/users/users.routes.js';
 import {
@@ -75,6 +76,7 @@ export function createApp({
   app.use(`${API_PREFIX}/library`, createLibraryRouter(deps));
   app.use(`${API_PREFIX}/history`, createHistoryRouter(deps));
   app.use(`${API_PREFIX}/preferences`, createPreferencesRouter(deps));
+  app.use(`${API_PREFIX}/recommendations`, createRecommendationsRouter(deps));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ logger, logStack: config.NODE_ENV === 'development' }));

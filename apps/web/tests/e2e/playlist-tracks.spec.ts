@@ -35,6 +35,7 @@ test.describe('A17 Playlist track add/remove/reorder E2E', () => {
     // 2. Sign in -> navigate to Album demo-album-002 -> Add track to Study Session -> verify 409 duplicate
     await expect(page).toHaveURL(/\/login/);
     await page.getByRole('button', { name: /Continue demo account/i }).click();
+    await expect(page).not.toHaveURL(/\/login/);
     await page.goto('/album/demo-album-002');
     await expect(page.getByRole('heading', { name: 'Soft Echoes' })).toBeVisible();
 

@@ -3,6 +3,7 @@ import { MELOFY_LIMITS } from '../constants/limits.js';
 import {
   AUTH_PROVIDERS,
   CREATOR_REQUEST_STATUSES,
+  RECOMMENDATION_REASONS,
   SEARCH_TYPES,
   THEME_MODES,
   TOP_ITEM_TYPES,
@@ -19,6 +20,7 @@ export const ThemeModeSchema = z.enum(THEME_MODES);
 export const SearchTypeSchema = z.enum(SEARCH_TYPES);
 export const TopItemTypeSchema = z.enum(TOP_ITEM_TYPES);
 export const TopTimeRangeSchema = z.enum(TOP_TIME_RANGES);
+export const RecommendationReasonSchema = z.enum(RECOMMENDATION_REASONS);
 
 const SafeAssetOrHttpsUrlSchema = z
   .string()
@@ -64,6 +66,22 @@ export const ArtistDtoSchema = z.object({
   coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
   status: TrackStatusSchema.optional(),
   ownerUserId: z.string().min(1).nullable().optional(),
+});
+
+export const RecommendedTrackItemDtoSchema = z.object({
+  track: TrackDtoSchema,
+  reason: RecommendationReasonSchema,
+  score: z.number().min(0).max(1),
+});
+
+/** Query for `GET /music/tracks/:id/similar` and `GET /recommendations/for-you`. */
+export const RecommendationsQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MELOFY_LIMITS.RECOMMENDATIONS_MAX_LIMIT)
+    .default(MELOFY_LIMITS.RECOMMENDATIONS_DEFAULT_LIMIT),
 });
 
 export const PlaylistCreateSchema = z
