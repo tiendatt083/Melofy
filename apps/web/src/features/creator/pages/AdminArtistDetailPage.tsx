@@ -575,7 +575,7 @@ export function AdminArtistDetailPage({
                             </Badge>
                           </div>
                           <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                            {track.albumTitle} · #{track.trackNumber} ·{' '}
+                            {track.albumTitle ? `${track.albumTitle} · ` : ''}#{track.trackNumber} ·{' '}
                             {formatDuration(track.durationMs)} · {formatPlayCount(track.playCount)}
                           </p>
                         </div>

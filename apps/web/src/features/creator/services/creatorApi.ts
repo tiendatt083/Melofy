@@ -288,7 +288,7 @@ export function fetchCreatorTracks(
 
 export interface UploadCreatorTrackInput {
   title: string;
-  albumId: string;
+  albumId?: string | null;
   audio: File;
   cover?: File | null;
   trackNumber?: number;
@@ -299,7 +299,9 @@ export interface UploadCreatorTrackInput {
 export function uploadCreatorTrack(input: UploadCreatorTrackInput): Promise<TrackDto> {
   const formData = new FormData();
   formData.append('title', input.title.trim());
-  formData.append('albumId', input.albumId);
+  if (input.albumId && input.albumId.trim().length > 0) {
+    formData.append('albumId', input.albumId.trim());
+  }
   if (
     input.trackNumber !== undefined &&
     Number.isInteger(input.trackNumber) &&

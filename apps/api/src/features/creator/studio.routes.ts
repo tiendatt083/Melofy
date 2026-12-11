@@ -20,7 +20,7 @@ const MAX_ID = 64;
 /** Multipart text fields arrive as strings; an empty optional field means "clear it". */
 function blankToNull(body: unknown): Record<string, unknown> {
   const fields = { ...((body ?? {}) as Record<string, unknown>) };
-  for (const key of ['bio', 'releaseDate']) {
+  for (const key of ['bio', 'releaseDate', 'albumId']) {
     if (fields[key] === '') fields[key] = null;
   }
   return fields;
@@ -35,7 +35,7 @@ const positiveInt = z.coerce.number().int().positive();
 const trackCreate = z
   .object({
     title: z.string().trim().min(1).max(120),
-    albumId: z.string().trim().min(1).max(MAX_ID),
+    albumId: z.string().trim().min(1).max(MAX_ID).nullish(),
     trackNumber: positiveInt.optional(),
     // ponytail: accepted for the contract, but the duration decoded from the file wins.
     durationMs: positiveInt.optional(),
@@ -123,14 +123,14 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     );
   };
   const uploadTrack: RequestHandler = async (req, res) => {
-    const input = trackCreate.parse(req.body ?? {});
+    const input = trackCreate.parse(blankToNull(req.body));
     const audioFile = uploadedFile(req.files, 'audio');
     if (!audioFile) throw missingAudio();
     const { durationMs, ...audio } = await validateAudio(audioFile);
     const cover = coverOf(req);
     const track = await studio.uploadTrack(requireDb(db), media, actorOf(res), {
       title: input.title,
-      albumId: input.albumId,
+      albumId: input.albumId ?? null,
       trackNumber: input.trackNumber,
       durationMs,
       audio: { kind: 'audio', buffer: audioFile.buffer, ...audio },

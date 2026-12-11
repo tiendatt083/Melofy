@@ -1,5 +1,9 @@
 export { AlbumModerationTab } from './components/AlbumModerationTab.js';
 export { CreatorRequestsSection } from './components/CreatorRequestsSection.js';
+export {
+  StatusFilterDropdown,
+  type ModerationStatusFilter,
+} from './components/StatusFilterDropdown.js';
 export { TrackModerationTab } from './components/TrackModerationTab.js';
 export { UsersRolesSection } from './components/UsersRolesSection.js';
 export { useAdminAlbums, type AdminAlbumStatusFilter } from './hooks/useAdminAlbums.js';

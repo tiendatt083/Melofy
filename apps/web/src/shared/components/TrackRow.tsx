@@ -181,7 +181,7 @@ export function TrackRow({
 
       {showAlbum && (
         <p className="hidden min-w-0 flex-[1.2] truncate text-xs text-[var(--melofy-muted)] md:block">
-          {track.albumTitle}
+          {track.albumTitle ?? '—'}
         </p>
       )}
 

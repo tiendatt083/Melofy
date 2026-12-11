@@ -192,14 +192,15 @@ export function AlbumsPanel({
           </p>
         </div>
 
-        <Button
-          size="sm"
-          leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+        <TooltipIconButton
+          variant="primary"
+          tooltipAlign="right"
+          label={isVi ? 'Tạo album' : 'Create album'}
+          tooltip={isVi ? 'Tạo album' : 'Create album'}
           onClick={openCreateModal}
           disabled={artists.length === 0}
-        >
-          {isVi ? 'Tạo album' : 'Create album'}
-        </Button>
+          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+        />
       </div>
 
       {artists.length === 0 ? (
@@ -228,15 +229,6 @@ export function AlbumsPanel({
               isVi
                 ? 'Tạo album đầu tiên để bắt đầu tải lên các bài hát âm thanh.'
                 : 'Create your first album so you can start uploading audio tracks.'
-            }
-            action={
-              <Button
-                size="sm"
-                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                onClick={openCreateModal}
-              >
-                {isVi ? 'Tạo album' : 'Create album'}
-              </Button>
             }
           />
         </div>

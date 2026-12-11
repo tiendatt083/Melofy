@@ -148,10 +148,13 @@ export async function deleteArtist(
     const [albums, tracks] = await Promise.all([
       tx.album.findMany({ where: albumWhere, select: { coverUrl: true } }),
       tx.track.findMany({
-        where: { album: albumWhere },
-        select: { audioUrl: true, coverUrl: true },
+        where: {
+          OR: [{ album: albumWhere }, { artists: { some: { artistId: id } }, ...scope(actor) }],
+        },
+        select: { id: true, audioUrl: true, coverUrl: true },
       }),
     ]);
+    await tx.track.deleteMany({ where: { id: { in: tracks.map((t) => t.id) } } });
     await tx.album.deleteMany({ where: albumWhere });
     await tx.artist.delete({ where: { id } });
     return [artist.coverUrl, ...albums.map((album) => album.coverUrl), ...trackMedia(tracks)];
@@ -259,42 +262,81 @@ export async function listTracks(db: DbClient, actor: Actor, slice: Slice): Prom
 
 export interface TrackUpload {
   title: string;
-  albumId: string;
+  albumId?: string | null;
   trackNumber?: number;
   durationMs: number;
   audio: MediaUpload;
   cover?: MediaUpload;
 }
 
-/** Uploads are PUBLISHED immediately (Admin moderates afterwards). Credits follow the album. */
+/** Uploads are PUBLISHED immediately (Admin moderates afterwards). Album is optional. */
 export async function uploadTrack(
   db: Database,
   media: MediaContext,
   actor: Actor,
   input: TrackUpload,
 ): Promise<TrackDto> {
-  const album = await db.album.findFirst({
-    where: { id: input.albumId, ...scope(actor) },
-    select: { id: true, artists: { select: { artistId: true, position: true } } },
-  });
-  if (!album) throw notFound.album();
+  let albumArtists: { artistId: string; position: number }[] | null = null;
+  let fallbackArtistId: string | null = null;
+
+  if (input.albumId) {
+    const album = await db.album.findFirst({
+      where: { id: input.albumId, ...scope(actor) },
+      select: { id: true, artists: { select: { artistId: true, position: true } } },
+    });
+    if (!album) throw notFound.album();
+    albumArtists = album.artists;
+  } else {
+    const existingArtist = await db.artist.findFirst({
+      where: scope(actor),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    fallbackArtistId = existingArtist?.id ?? null;
+  }
+
   return withMedia(media, [input.audio, input.cover], ([audioUrl, coverUrl]) =>
     db.$transaction(async (tx) => {
-      const last = await tx.track.aggregate({
-        where: { albumId: album.id },
-        _max: { trackNumber: true },
-      });
+      let targetArtists = albumArtists;
+      if (!targetArtists) {
+        let artistId = fallbackArtistId;
+        if (!artistId) {
+          const owner = await tx.user.findUnique({
+            where: { id: actor.userId },
+            select: { displayName: true, avatarUrl: true },
+          });
+          const rawName = owner?.displayName?.trim() ?? '';
+          const defaultName = (rawName.length >= 2 ? rawName : 'Melofy Creator').slice(0, 80);
+          const createdArtist = await tx.artist.create({
+            data: {
+              name: defaultName,
+              coverUrl: owner?.avatarUrl ?? null,
+              ownerUserId: actor.userId,
+            },
+            select: { id: true },
+          });
+          artistId = createdArtist.id;
+        }
+        targetArtists = [{ artistId, position: 0 }];
+      }
+
+      const last = input.albumId
+        ? await tx.track.aggregate({
+            where: { albumId: input.albumId },
+            _max: { trackNumber: true },
+          })
+        : null;
       const row = await tx.track.create({
         data: {
           title: input.title,
-          albumId: album.id,
-          trackNumber: input.trackNumber ?? (last._max.trackNumber ?? 0) + 1,
+          albumId: input.albumId ?? null,
+          trackNumber: input.trackNumber ?? (last?._max.trackNumber ?? 0) + 1,
           durationMs: input.durationMs,
           audioUrl: audioUrl!,
           coverUrl: coverUrl ?? null,
           status: 'PUBLISHED',
           ownerUserId: actor.userId,
-          artists: { create: album.artists },
+          artists: { create: targetArtists },
         },
         include: trackInclude,
       });

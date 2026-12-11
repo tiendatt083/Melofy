@@ -91,7 +91,7 @@ describe('A12 Queue page and shuffle UI', () => {
     expect(within(upNextSection).getByText('3 tracks')).toBeInTheDocument();
   });
 
-  it('supports shuffle toggle, repeat all cycle, clear upcoming, and confirmed clear all', async () => {
+  it('supports shuffle toggle, repeat all cycle, and clear upcoming while omitting Clear all', async () => {
     const user = userEvent.setup();
     renderQueue(DEMO_TRACKS.slice(0, 4));
 
@@ -105,21 +105,19 @@ describe('A12 Queue page and shuffle UI', () => {
     await user.click(screen.getByRole('button', { name: /Repeat: Off/i }));
     expect(screen.getByRole('button', { name: /Repeat: All/i })).toBeInTheDocument();
 
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Audio Queue')).not.toBeInTheDocument();
+
     // Clear upcoming preserves Now playing
     await user.click(screen.getByRole('button', { name: 'Clear upcoming' }));
     expect(screen.getByText('0 tracks')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Now playing' })).toBeInTheDocument();
 
-    // Clear all requires confirmation dialog; Cancel preserves active item
-    await user.click(screen.getByRole('button', { name: 'Clear all' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'Clear entire play queue?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('region', { name: 'Now playing' })).toBeInTheDocument();
-
-    // Confirm Clear all empties queue completely
-    await user.click(screen.getByRole('button', { name: 'Clear all' }));
-    const confirmDialog = screen.getByRole('alertdialog', { name: 'Clear entire play queue?' });
-    await user.click(within(confirmDialog).getByRole('button', { name: 'Clear all' }));
+    // Removing the last active track empties the queue cleanly
+    const nowPlayingSection = screen.getByRole('region', { name: 'Now playing' });
+    await user.click(
+      within(nowPlayingSection).getByRole('button', { name: /Remove .* at position 1/i }),
+    );
     expect(screen.getByRole('heading', { name: 'Nothing queued yet' })).toBeInTheDocument();
   });
 });

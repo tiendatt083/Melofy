@@ -104,10 +104,23 @@ describe('B19 creator studio', () => {
       200,
     );
 
+    const standalone = await as(app, creator, 'post', `${C}/tracks`)
+      .field('title', 'Solo Single')
+      .attach('audio', MP3, { filename: 'solo.mp3', contentType: 'audio/mpeg' });
+    expect(standalone.status).toBe(201);
+    expect(standalone.body.data).toMatchObject({
+      title: 'Solo Single',
+      albumId: null,
+      albumTitle: null,
+      trackNumber: 1,
+      status: 'PUBLISHED',
+      artistIds: [artist.id],
+    });
+
     const second = await upload(creator, album.id);
     expect(second.body.data.trackNumber).toBe(2);
     const mine = await as(app, creator, 'get', `${C}/tracks`);
-    expect(mine.body.data).toHaveLength(2);
+    expect(mine.body.data).toHaveLength(3);
     expect((await as(app, rival, 'get', `${C}/tracks`)).body.data).toHaveLength(0);
   });
 

@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   SectionHeader,
+  TooltipIconButton,
 } from '../../../shared/components/index.js';
 import { CreatePlaylistModal, DEFAULT_PLAYLISTS_PAGE_LIMIT } from '../../playlist/index.js';
 import { PlaylistCard } from '../components/PlaylistCard.js';
@@ -33,7 +34,8 @@ function LibraryGridSkeleton() {
 }
 
 export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: LibraryPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const {
@@ -59,16 +61,18 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
           <div className="flex flex-wrap items-center gap-2.5">
             {!isLoading && !error && (
               <Badge tone="neutral">
-                {playlists.length} {playlists.length === 1 ? 'collection' : 'collections'}
+                {playlists.length}{' '}
+                {isVi ? 'bộ sưu tập' : playlists.length === 1 ? 'collection' : 'collections'}
               </Badge>
             )}
-            <Button
+            <TooltipIconButton
+              label={t('library.newPlaylist')}
+              tooltip={t('library.newPlaylist')}
+              tooltipAlign="right"
               variant="primary"
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
               onClick={() => setIsCreateModalOpen(true)}
-            >
-              {t('library.newPlaylist')}
-            </Button>
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            />
           </div>
         }
       />

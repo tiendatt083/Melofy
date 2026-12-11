@@ -10,11 +10,9 @@ import {
   ErrorState,
   SearchInput,
   Skeleton,
-  Tabs,
-  type TabOption,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError, type ApiClientError } from '../../../shared/services/index.js';
-import { fetchAdminArtists } from '../../admin/index.js';
+import { StatusFilterDropdown, fetchAdminArtists } from '../../admin/index.js';
 
 type ArtistStatusFilter = 'ALL' | TrackStatus;
 
@@ -24,12 +22,6 @@ const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 export function AdminArtistsDirectory() {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
-
-  const statusTabs: readonly TabOption<ArtistStatusFilter>[] = [
-    { value: 'ALL', label: isVi ? 'Tất cả' : 'All' },
-    { value: 'PUBLISHED', label: isVi ? 'Hiển thị' : 'Published' },
-    { value: 'HIDDEN', label: isVi ? 'Ẩn' : 'Hidden' },
-  ];
 
   const [statusFilter, setStatusFilter] = useState<ArtistStatusFilter>('ALL');
   const [searchInput, setSearchInput] = useState('');
@@ -133,13 +125,12 @@ export function AdminArtistsDirectory() {
             />
           </div>
 
-          <Tabs
+          <StatusFilterDropdown
+            value={statusFilter}
+            onChange={setStatusFilter}
             ariaLabel={
               isVi ? 'Lọc danh sách nghệ sĩ theo trạng thái' : 'Filter artists by visibility status'
             }
-            items={statusTabs}
-            value={statusFilter}
-            onChange={setStatusFilter}
           />
         </div>
 

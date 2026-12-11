@@ -191,7 +191,8 @@ export function TrackModerationTab({
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                      {isVi ? 'Creator:' : 'Creator:'} {creatorLabel} · {track.albumTitle} ·{' '}
+                      Creator: {creatorLabel}
+                      {track.albumTitle ? ` · ${track.albumTitle}` : ''} ·{' '}
                       {formatDuration(track.durationMs)} ·{' '}
                       <span data-testid={`admin-track-plays-${track.id}`}>
                         {formatPlayCount(track.playCount)}

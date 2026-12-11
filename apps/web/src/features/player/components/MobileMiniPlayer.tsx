@@ -128,7 +128,9 @@ export function MobileMiniPlayer() {
               </p>
               <p className="truncate text-[11px] text-[var(--melofy-muted)]">
                 {activeTrack
-                  ? `${artistsLabel} · ${activeTrack.albumTitle}`
+                  ? activeTrack.albumTitle
+                    ? `${artistsLabel} · ${activeTrack.albumTitle}`
+                    : artistsLabel
                   : t('player.miniIdleSubtitle')}
               </p>
             </div>
@@ -223,7 +225,9 @@ export function MobileMiniPlayer() {
                     {activeTrack.title}
                   </h2>
                   <p className="truncate text-sm text-[var(--melofy-muted)]">
-                    {artistsLabel} · {activeTrack.albumTitle}
+                    {activeTrack.albumTitle
+                      ? `${artistsLabel} · ${activeTrack.albumTitle}`
+                      : artistsLabel}
                   </p>
                 </div>
               </>

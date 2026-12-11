@@ -1,5 +1,5 @@
 import type { TrackDto } from '@melofy/shared';
-import { Disc3, Mic2, Music2, PlayCircle } from 'lucide-react';
+import { Disc3, Music2, PlayCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Skeleton, Tabs } from '../../../shared/components/index.js';
@@ -42,7 +42,6 @@ function CreatorStudioWorkspace({
     error,
     refetch,
     upsertArtist,
-    removeArtist,
     upsertAlbum,
     removeAlbum,
     addTrack,
@@ -67,15 +66,7 @@ function CreatorStudioWorkspace({
         <p className="text-sm text-[var(--melofy-muted)]">{t('studio.subtitle')}</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
-            <Mic2 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>{t('studio.artists')}</span>
-          </div>
-          <p className="mt-1 text-xl font-bold tabular-nums">{artists.length}</p>
-        </div>
-
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
             <Disc3 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
@@ -132,7 +123,7 @@ function CreatorStudioWorkspace({
           />
 
           {activeTab === 'artist' ? (
-            <ArtistProfilePanel artists={artists} onSaved={upsertArtist} onDeleted={removeArtist} />
+            <ArtistProfilePanel artists={artists} onSaved={upsertArtist} />
           ) : null}
 
           {activeTab === 'albums' ? (

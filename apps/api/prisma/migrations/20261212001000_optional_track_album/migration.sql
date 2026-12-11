@@ -1,0 +1,1 @@
+ALTER TABLE "tracks" ALTER COLUMN "album_id" DROP NOT NULL;

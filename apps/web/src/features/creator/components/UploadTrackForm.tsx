@@ -2,7 +2,7 @@ import { MELOFY_LIMITS, type AlbumDto, type TrackDto } from '@melofy/shared';
 import { CheckCircle2, FileAudio, ImagePlus, Upload } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, notify } from '../../../shared/components/index.js';
+import { Button, notify } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { formatDuration } from '../../../shared/utils/format.js';
 import {
@@ -17,14 +17,14 @@ import {
 export interface UploadTrackFormProps {
   albums: readonly AlbumDto[];
   onUploaded: (track: TrackDto) => void;
-  onGoToAlbums: () => void;
+  onGoToAlbums?: () => void;
 }
 
-export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrackFormProps) {
+export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
   const [title, setTitle] = useState('');
-  const [albumId, setAlbumId] = useState(albums[0]?.id ?? '');
+  const [albumId, setAlbumId] = useState('');
   const [trackNumberInput, setTrackNumberInput] = useState('');
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
@@ -40,8 +40,8 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
   const [publishedTrack, setPublishedTrack] = useState<TrackDto | null>(null);
 
   useEffect(() => {
-    if (albums.length > 0 && !albums.some((album) => album.id === albumId)) {
-      setAlbumId(albums[0]?.id ?? '');
+    if (albumId && !albums.some((album) => album.id === albumId)) {
+      setAlbumId('');
     }
   }, [albumId, albums]);
 
@@ -128,10 +128,6 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
       setFormError('Track title must be between 1 and 120 characters.');
       return;
     }
-    if (!albumId) {
-      setFormError('Please select a target album.');
-      return;
-    }
 
     const audioCheck = validateAudioFile(audioFile);
     if (!audioCheck.valid || !audioFile) {
@@ -159,7 +155,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
     try {
       const created = await uploadCreatorTrack({
         title: trimmedTitle,
-        albumId,
+        albumId: albumId || null,
         audio: audioFile,
         cover: coverFile,
         trackNumber,
@@ -183,35 +179,6 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
       setIsUploading(false);
     }
   };
-
-  if (albums.length === 0) {
-    return (
-      <section
-        aria-labelledby="studio-upload-heading"
-        className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
-      >
-        <h2 id="studio-upload-heading" className="text-lg font-semibold">
-          {isVi ? 'Tải lên bài hát' : 'Upload Track'}
-        </h2>
-        <div className="mt-5">
-          <EmptyState
-            icon={<FileAudio className="h-8 w-8" />}
-            title={isVi ? 'Hãy tạo một album trước' : 'Create an album first'}
-            description={
-              isVi
-                ? 'Mỗi bài hát tải lên đều phải thuộc về một album của bạn.'
-                : 'Every uploaded audio track belongs to one of your albums.'
-            }
-            action={
-              <Button size="sm" onClick={onGoToAlbums}>
-                {isVi ? 'Đi tới Album' : 'Go to Albums'}
-              </Button>
-            }
-          />
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section
@@ -252,13 +219,17 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
             <p className="mt-0.5 text-xs opacity-90">
               {isVi ? (
                 <>
-                  &ldquo;{publishedTrack.title}&rdquo; hiện ở trạng thái {publishedTrack.status}{' '}
-                  trong album {publishedTrack.albumTitle}.
+                  &ldquo;{publishedTrack.title}&rdquo; hiện ở trạng thái {publishedTrack.status}
+                  {publishedTrack.albumTitle
+                    ? ` trong album ${publishedTrack.albumTitle}.`
+                    : ' dưới dạng bài hát lẻ.'}
                 </>
               ) : (
                 <>
-                  &ldquo;{publishedTrack.title}&rdquo; is now {publishedTrack.status} in{' '}
-                  {publishedTrack.albumTitle}.
+                  &ldquo;{publishedTrack.title}&rdquo; is now {publishedTrack.status}
+                  {publishedTrack.albumTitle
+                    ? ` in ${publishedTrack.albumTitle}.`
+                    : ' as a standalone single.'}
                 </>
               )}
             </p>
@@ -358,7 +329,10 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
 
           <div>
             <label htmlFor="track-album-select" className="block text-sm font-medium">
-              {isVi ? 'Album đích' : 'Target album'}
+              {isVi ? 'Album' : 'Album'}{' '}
+              <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                {isVi ? '(tùy chọn)' : '(optional)'}
+              </span>
             </label>
             <select
               id="track-album-select"
@@ -367,6 +341,9 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
               disabled={isUploading}
               className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             >
+              <option value="">
+                {isVi ? 'Không thuộc album (Bài hát lẻ)' : 'No album (Single)'}
+              </option>
               {albums.map((album) => (
                 <option key={album.id} value={album.id}>
                   {album.title}

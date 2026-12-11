@@ -64,31 +64,54 @@ export function PlayerBar() {
       <div className="flex min-w-0 flex-1 items-center gap-3 md:max-w-[230px] lg:max-w-[290px]">
         {activeTrack ? (
           <>
-            <Link
-              to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
-              aria-label={`View album ${activeTrack.albumTitle}`}
-              className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]"
-            >
-              <img
-                src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
-                alt={`${activeTrack.title} cover`}
-                onError={(event) => {
-                  if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
-                    event.currentTarget.src = PLACEHOLDER_COVER;
-                  }
-                }}
-                className="h-11 w-11 object-cover"
-              />
-            </Link>
-            <div className="min-w-0 flex-1">
+            {activeTrack.albumId ? (
               <Link
                 to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
-                className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
+                aria-label={`View album ${activeTrack.albumTitle ?? activeTrack.title}`}
+                className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]"
               >
-                {activeTrack.title}
+                <img
+                  src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
+                  alt={`${activeTrack.title} cover`}
+                  onError={(event) => {
+                    if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
+                      event.currentTarget.src = PLACEHOLDER_COVER;
+                    }
+                  }}
+                  className="h-11 w-11 object-cover"
+                />
               </Link>
+            ) : (
+              <div className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]">
+                <img
+                  src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
+                  alt={`${activeTrack.title} cover`}
+                  onError={(event) => {
+                    if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
+                      event.currentTarget.src = PLACEHOLDER_COVER;
+                    }
+                  }}
+                  className="h-11 w-11 object-cover"
+                />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              {activeTrack.albumId ? (
+                <Link
+                  to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
+                  className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
+                >
+                  {activeTrack.title}
+                </Link>
+              ) : (
+                <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
+                  {activeTrack.title}
+                </p>
+              )}
               <p className="truncate text-xs text-[var(--melofy-muted)]">
-                {artistsLabel} · {activeTrack.albumTitle}
+                {activeTrack.albumTitle
+                  ? `${artistsLabel} · ${activeTrack.albumTitle}`
+                  : artistsLabel}
               </p>
             </div>
             {likedContext && (
