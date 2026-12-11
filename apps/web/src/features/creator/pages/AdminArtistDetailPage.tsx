@@ -20,6 +20,7 @@ import {
   IconButton,
   Modal,
   Skeleton,
+  TooltipIconButton,
   notify,
 } from '../../../shared/components/index.js';
 import { ApiClientError, normalizeAxiosError } from '../../../shared/services/index.js';
@@ -409,48 +410,49 @@ export function AdminArtistDetailPage({
                       : 'No biography provided for this artist yet.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Button
-                    type="button"
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <TooltipIconButton
                     variant="secondary"
-                    size="sm"
+                    size="md"
+                    tooltipAlign="left"
+                    label={isVi ? 'Chỉnh sửa nghệ sĩ' : 'Edit artist'}
                     onClick={openEditArtist}
                     disabled={isTogglingVisibility || isDeleting}
-                  >
-                    <Edit3 className="h-4 w-4" aria-hidden="true" />
-                    {isVi ? 'Chỉnh sửa nghệ sĩ' : 'Edit artist'}
-                  </Button>
+                    icon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
+                  />
 
-                  <Button
-                    type="button"
+                  <TooltipIconButton
                     variant="secondary"
-                    size="sm"
+                    size="md"
+                    label={
+                      detail.artist.status === 'HIDDEN'
+                        ? isVi
+                          ? 'Hiện nghệ sĩ'
+                          : 'Show artist'
+                        : isVi
+                          ? 'Ẩn nghệ sĩ'
+                          : 'Hide artist'
+                    }
                     onClick={() => void handleToggleVisibility()}
-                    disabled={isTogglingVisibility || isDeleting}
-                  >
-                    {detail.artist.status === 'HIDDEN' ? (
-                      <>
+                    isLoading={isTogglingVisibility}
+                    disabled={isDeleting}
+                    icon={
+                      detail.artist.status === 'HIDDEN' ? (
                         <Eye className="h-4 w-4" aria-hidden="true" />
-                        {isVi ? 'Hiện nghệ sĩ' : 'Show artist'}
-                      </>
-                    ) : (
-                      <>
+                      ) : (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        {isVi ? 'Ẩn nghệ sĩ' : 'Hide artist'}
-                      </>
-                    )}
-                  </Button>
+                      )
+                    }
+                  />
 
-                  <Button
-                    type="button"
+                  <TooltipIconButton
                     variant="danger"
-                    size="sm"
+                    size="md"
+                    label={isVi ? 'Xóa nghệ sĩ' : 'Delete artist'}
                     onClick={() => setIsDeleteOpen(true)}
                     disabled={isTogglingVisibility || isDeleting}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    {isVi ? 'Xóa nghệ sĩ' : 'Delete artist'}
-                  </Button>
+                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  />
                 </div>
               </div>
             </div>
@@ -479,18 +481,21 @@ export function AdminArtistDetailPage({
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {detail.albums.map((album) => (
-                  <div key={album.id} className="flex flex-col gap-2">
+                  <div key={album.id} className="group relative flex flex-col gap-2">
                     <AlbumCard album={album} />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="w-full"
-                      onClick={() => openEditAlbum(album)}
-                    >
-                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                      {isVi ? 'Chỉnh sửa album' : 'Edit album'}
-                    </Button>
+                    <div className="flex justify-end">
+                      <TooltipIconButton
+                        variant="secondary"
+                        size="sm"
+                        tooltipAlign="right"
+                        label={
+                          isVi ? `Chỉnh sửa album ${album.title}` : `Edit album ${album.title}`
+                        }
+                        tooltip={isVi ? 'Chỉnh sửa album' : 'Edit album'}
+                        onClick={() => openEditAlbum(album)}
+                        icon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -577,15 +582,14 @@ export function AdminArtistDetailPage({
                       </div>
 
                       <div className="flex shrink-0 items-center justify-end">
-                        <Button
-                          type="button"
+                        <TooltipIconButton
                           variant="secondary"
                           size="sm"
+                          tooltipAlign="right"
+                          label={isVi ? 'Chỉnh sửa' : 'Edit'}
                           onClick={() => openEditTrack(track)}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isVi ? 'Chỉnh sửa' : 'Edit'}
-                        </Button>
+                          icon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+                        />
                       </div>
                     </div>
                   );

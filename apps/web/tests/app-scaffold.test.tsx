@@ -35,7 +35,7 @@ describe('A01 frontend scaffold', () => {
     expect(
       within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('Guest'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Audio Ready')).toBeInTheDocument();
+    expect(screen.getByText('Melofy Audio Player')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
   });
 

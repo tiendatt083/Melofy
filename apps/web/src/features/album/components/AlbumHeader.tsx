@@ -3,7 +3,7 @@ import { Play, Plus, User } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button } from '../../../shared/components/index.js';
+import { Badge, TooltipIconButton } from '../../../shared/components/index.js';
 import {
   formatPlayCount,
   formatReleaseYear,
@@ -137,34 +137,41 @@ export function AlbumHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
           {onPlayAlbum && tracks.length > 0 && (
-            <Button
+            <TooltipIconButton
               variant="primary"
+              size="lg"
+              tooltipAlign="left"
+              label={t('album.playAlbum')}
               onClick={() => onPlayAlbum(tracks, album)}
-              leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-            >
-              {t('album.playAlbum')}
-            </Button>
+              icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+            />
           )}
 
           {onAddAlbumToPlaylist && tracks.length > 0 && (
-            <Button
+            <TooltipIconButton
               variant="secondary"
+              size="md"
+              label={t('common.addToPlaylist')}
               onClick={() => onAddAlbumToPlaylist(album, tracks)}
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            >
-              {t('common.addToPlaylist')}
-            </Button>
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            />
           )}
 
           {firstArtistId && (
             <Link
               to={`/artist/${encodeURIComponent(firstArtistId)}`}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
+              aria-label={isVi ? 'Xem nghệ sĩ' : 'View artist'}
+              className="group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)] transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span>{isVi ? 'Xem nghệ sĩ' : 'View artist'}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+              >
+                {isVi ? 'Xem nghệ sĩ' : 'View artist'}
+              </span>
             </Link>
           )}
         </div>

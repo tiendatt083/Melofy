@@ -2,7 +2,6 @@ import { Disc3, ListMusic, Play } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 
@@ -17,8 +16,8 @@ export interface NowPlayingPanelProps {
  * Displays active track artwork, artist/album links, play count, and Up Next preview.
  */
 export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
-  const { t, i18n } = useTranslation();
-  const { activeTrack, activeIndex, isPlaying, queue } = usePlayerState();
+  const { t } = useTranslation();
+  const { activeTrack, activeIndex, queue } = usePlayerState();
   const actions = usePlayerActions();
 
   const upcomingPreview = activeIndex >= 0 ? queue.slice(activeIndex + 1, activeIndex + 4) : [];
@@ -31,15 +30,6 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
           <h2 className="text-sm font-semibold text-[var(--melofy-text)]">
             {t('player.nowPlaying')}
           </h2>
-          {!isPlaying ? (
-            <Badge tone="neutral">
-              {activeTrack
-                ? i18n.resolvedLanguage === 'vi'
-                  ? 'Tạm dừng'
-                  : 'Paused'
-                : t('player.ready')}
-            </Badge>
-          ) : null}
         </div>
 
         {activeTrack ? (

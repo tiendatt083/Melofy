@@ -79,7 +79,8 @@ describe('A20 Top Tracks & Top Artists public real charts', () => {
     renderTopPage('/top?type=tracks&range=medium_term');
     expect(await screen.findByText('#1')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'All time' }));
+    await user.click(screen.getByRole('button', { name: /Chart time range/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'All time' }));
     expect(screen.getByTestId('top-location')).toHaveTextContent(
       '/top?type=tracks&range=long_term',
     );
@@ -118,7 +119,8 @@ describe('A20 Top Tracks & Top Artists public real charts', () => {
     });
     expect(signals[0]?.aborted).toBe(false);
 
-    await user.click(screen.getByRole('tab', { name: '7 days' }));
+    await user.click(screen.getByRole('button', { name: /Chart time range/i }));
+    await user.click(screen.getByRole('menuitem', { name: '7 days' }));
 
     await waitFor(() => {
       expect(signals[0]?.aborted).toBe(true);

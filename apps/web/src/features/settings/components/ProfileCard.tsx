@@ -93,65 +93,31 @@ export function ProfileCard({ user, onAvatarUpdated }: ProfileCardProps) {
   return (
     <section
       aria-labelledby="settings-profile-heading"
-      className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
+      className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 sm:p-5"
     >
       <h2 id="settings-profile-heading" className="sr-only">
         {t('settings.profileTitle')}
       </h2>
 
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+      <div className="flex flex-wrap items-center gap-5 sm:gap-6">
+        <div className="relative inline-block shrink-0">
           {user.avatarUrl && !avatarFailed ? (
             <img
               src={user.avatarUrl}
               alt={user.displayName}
               referrerPolicy="no-referrer"
-              className="h-24 w-24 shrink-0 rounded-full border-2 border-[var(--melofy-border)] object-cover sm:h-28 sm:w-28"
+              className="h-28 w-28 rounded-full border-2 border-[var(--melofy-border)] object-cover sm:h-32 sm:w-32"
               onError={() => setAvatarFailed(true)}
             />
           ) : (
             <div
               aria-hidden="true"
-              className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-[var(--melofy-border)] bg-[var(--melofy-accent-soft)] text-2xl font-semibold text-[var(--melofy-accent)] sm:h-28 sm:w-28"
+              className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-[var(--melofy-border)] bg-[var(--melofy-accent-soft)] text-3xl font-semibold text-[var(--melofy-accent)] sm:h-32 sm:w-32"
             >
               {getInitials(user.displayName)}
             </div>
           )}
 
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <p className="truncate text-xl font-bold text-[var(--melofy-text)]">
-                {user.displayName}
-              </p>
-              <Badge tone={roleMeta.tone}>
-                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{roleMeta.label}</span>
-              </Badge>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--melofy-muted)]">
-              {googleConnected ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>{t('settings.googleConnected')}</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-[var(--melofy-muted)]">
-                  <UserCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>{t('settings.demoSession')}</span>
-                </span>
-              )}
-            </div>
-
-            {avatarError ? (
-              <p role="alert" className="text-xs text-[var(--melofy-danger)]">
-                {avatarError}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end">
           <input
             ref={fileInputRef}
             type="file"
@@ -165,16 +131,48 @@ export function ProfileCard({ user, onAvatarUpdated }: ProfileCardProps) {
             disabled={isUploadingAvatar}
             aria-label={changeAvatarLabel}
             onClick={() => fileInputRef.current?.click()}
-            className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] text-[var(--melofy-muted)] transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="group absolute bottom-0 right-0 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--melofy-surface)] bg-[var(--melofy-bg-elevated)] text-[var(--melofy-text)] shadow-md transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
             >
               {changeAvatarLabel}
             </span>
           </button>
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="truncate text-xl font-bold text-[var(--melofy-text)]">
+              {user.displayName}
+            </p>
+            <Badge tone={roleMeta.tone}>
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{roleMeta.label}</span>
+            </Badge>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--melofy-muted)]">
+            {googleConnected ? (
+              <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{t('settings.googleConnected')}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[var(--melofy-muted)]">
+                <UserCheck className="h-4 w-4" aria-hidden="true" />
+                <span>{t('settings.demoSession')}</span>
+              </span>
+            )}
+          </div>
+
+          {avatarError ? (
+            <p role="alert" className="text-xs text-[var(--melofy-danger)]">
+              {avatarError}
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

@@ -21,6 +21,7 @@ import {
   IconButton,
   SearchInput,
   Skeleton,
+  TooltipIconButton,
   notify,
 } from '../../../shared/components/index.js';
 import {
@@ -238,45 +239,44 @@ export function AlbumModerationTab({
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button
-                    type="button"
+                  <TooltipIconButton
                     variant="secondary"
                     size="sm"
-                    leftIcon={
-                      isHidden ? (
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      )
-                    }
-                    onClick={() => void handleToggleVisibility(activeAlbum)}
-                    isLoading={isPending}
-                    aria-label={
+                    tooltipAlign="left"
+                    label={
                       isHidden
                         ? `Restore album ${activeAlbum.title}`
                         : `Hide album ${activeAlbum.title}`
                     }
-                  >
-                    {isHidden
-                      ? isVi
-                        ? 'Hiện album'
-                        : 'Show album'
-                      : isVi
-                        ? 'Ẩn album'
-                        : 'Hide album'}
-                  </Button>
+                    tooltip={
+                      isHidden
+                        ? isVi
+                          ? 'Hiện album'
+                          : 'Show album'
+                        : isVi
+                          ? 'Ẩn album'
+                          : 'Hide album'
+                    }
+                    onClick={() => void handleToggleVisibility(activeAlbum)}
+                    isLoading={isPending}
+                    icon={
+                      isHidden ? (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      )
+                    }
+                  />
 
-                  <Button
-                    type="button"
+                  <TooltipIconButton
                     variant="danger"
                     size="sm"
-                    leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    label={`Delete album permanently ${activeAlbum.title}`}
+                    tooltip={isVi ? 'Xóa album' : 'Delete album'}
                     onClick={() => setDeleteTarget(activeAlbum)}
                     disabled={isPending}
-                    aria-label={`Delete album permanently ${activeAlbum.title}`}
-                  >
-                    {isVi ? 'Xóa album' : 'Delete album'}
-                  </Button>
+                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  />
                 </div>
               </div>
             </div>

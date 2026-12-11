@@ -1,16 +1,20 @@
 import type { AdminUserDto, UserRole } from '@melofy/shared';
-import { Shield, Users } from 'lucide-react';
+import { ChevronDown, ListFilter, Mic2, Shield, User, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
+  Dropdown,
   EmptyState,
   ErrorState,
   Skeleton,
   notify,
   type BadgeTone,
+  type DropdownItem,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError, type ApiClientError } from '../../../shared/services/index.js';
+
+export type AdminUserRoleFilter = 'ALL' | 'CREATOR' | 'USER';
 
 export interface UsersRolesSectionProps {
   currentAdminId: string | null;
@@ -41,7 +45,50 @@ export function UsersRolesSection({
 }: UsersRolesSectionProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
+  const [roleFilter, setRoleFilter] = useState<AdminUserRoleFilter>('ALL');
   const [roleError, setRoleError] = useState<string | null>(null);
+
+  const filterLabelByValue: Record<AdminUserRoleFilter, string> = {
+    ALL: isVi ? 'Tất cả' : 'All',
+    CREATOR: 'Creator',
+    USER: 'User',
+  };
+
+  const roleFilterItems: DropdownItem[] = [
+    {
+      id: 'ALL',
+      label: filterLabelByValue.ALL,
+      icon: <Users className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />,
+      onSelect: () => setRoleFilter('ALL'),
+    },
+    {
+      id: 'CREATOR',
+      label: filterLabelByValue.CREATOR,
+      icon: <Mic2 className="h-4 w-4 text-[var(--melofy-warning)]" aria-hidden="true" />,
+      onSelect: () => setRoleFilter('CREATOR'),
+    },
+    {
+      id: 'USER',
+      label: filterLabelByValue.USER,
+      icon: <User className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />,
+      onSelect: () => setRoleFilter('USER'),
+    },
+  ];
+
+  // Always keep ADMIN account(s) pinned at the top across every filter option.
+  const adminUsers = users
+    .filter((u) => u.role === 'ADMIN')
+    .sort((a, b) => (a.id === currentAdminId ? -1 : b.id === currentAdminId ? 1 : 0));
+  const filteredNonAdmins = users.filter((u) => {
+    if (u.role === 'ADMIN') {
+      return false;
+    }
+    if (roleFilter === 'ALL') {
+      return true;
+    }
+    return u.role === roleFilter;
+  });
+  const visibleUsers = [...adminUsers, ...filteredNonAdmins];
 
   const handleRoleSelect = async (user: AdminUserDto, nextRole: UserRole) => {
     if (nextRole === user.role) {
@@ -63,15 +110,32 @@ export function UsersRolesSection({
       aria-labelledby="admin-users-heading"
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div>
-        <h2 id="admin-users-heading" className="text-lg font-semibold">
-          {isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
-        </h2>
-        <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-          {isVi
-            ? 'Phân quyền giữa USER và CREATOR. Tài khoản ADMIN được khóa cố định và không thể thay đổi.'
-            : 'Manage permissions between USER and CREATOR accounts. ADMIN roles are locked and cannot be changed.'}
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="admin-users-heading" className="text-lg font-semibold">
+            {isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
+          </h2>
+          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
+            {isVi
+              ? 'Phân quyền giữa USER và CREATOR. Tài khoản ADMIN được khóa cố định và luôn hiển thị đầu danh sách.'
+              : 'Manage permissions between USER and CREATOR accounts. ADMIN accounts remain locked and pinned at the top.'}
+          </p>
+        </div>
+
+        <Dropdown
+          triggerLabel={isVi ? 'Lọc người dùng theo vai trò' : 'Filter users by role'}
+          triggerClassName="min-h-10 w-auto min-w-[144px] justify-between gap-2.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)] hover:bg-[var(--melofy-surface-hover)]"
+          triggerIcon={
+            <>
+              <span className="inline-flex items-center gap-2">
+                <ListFilter className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />
+                <span>{filterLabelByValue[roleFilter]}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />
+            </>
+          }
+          items={roleFilterItems}
+        />
       </div>
 
       {roleError ? (
@@ -94,7 +158,7 @@ export function UsersRolesSection({
           message={error.message}
           onRetry={onRetry}
         />
-      ) : users.length === 0 ? (
+      ) : visibleUsers.length === 0 ? (
         <EmptyState
           icon={<Users className="h-8 w-8" />}
           title={isVi ? 'Không tìm thấy người dùng' : 'No users found'}
@@ -106,7 +170,7 @@ export function UsersRolesSection({
         />
       ) : (
         <div className="space-y-2.5">
-          {users.map((user) => {
+          {visibleUsers.map((user) => {
             const isSelf = currentAdminId === user.id;
             const isPending = pendingUserIds.has(user.id);
 
@@ -176,6 +240,13 @@ export function UsersRolesSection({
               </div>
             );
           })}
+          {roleFilter !== 'ALL' && filteredNonAdmins.length === 0 ? (
+            <p className="rounded-[var(--melofy-radius-sm)] border border-dashed border-[var(--melofy-border)] px-4 py-3 text-center text-xs text-[var(--melofy-muted)]">
+              {isVi
+                ? `Không có tài khoản ${roleFilter} nào khác.`
+                : `No other ${roleFilter} accounts found.`}
+            </p>
+          ) : null}
         </div>
       )}
     </section>

@@ -1,15 +1,26 @@
 import type { TopItemType, TopTimeRange, TrackDto } from '@melofy/shared';
-import { BarChart3, ListPlus, Play, User } from 'lucide-react';
+import {
+  BarChart3,
+  Calendar,
+  ChevronDown,
+  Clock,
+  ListPlus,
+  Play,
+  Sparkles,
+  User,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlbumCardSkeleton,
   Badge,
   Button,
+  Dropdown,
   EmptyState,
   ErrorState,
   SectionHeader,
   Tabs,
+  TooltipIconButton,
   TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
@@ -128,6 +139,31 @@ export function TopMusicPage({
 
   const trackDtos = tracks.map((item) => item.track);
   const isEmpty = chartType === 'tracks' ? tracks.length === 0 : artists.length === 0;
+  const timeRangeLabelByValue: Record<TopTimeRange, string> = {
+    short_term: t('top.range7d'),
+    medium_term: t('top.range30d'),
+    long_term: t('top.rangeAll'),
+  };
+  const timeRangeItems: DropdownItem[] = [
+    {
+      id: 'short_term',
+      label: t('top.range7d'),
+      icon: <Clock className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />,
+      onSelect: () => updateTimeRange('short_term'),
+    },
+    {
+      id: 'medium_term',
+      label: t('top.range30d'),
+      icon: <Calendar className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />,
+      onSelect: () => updateTimeRange('medium_term'),
+    },
+    {
+      id: 'long_term',
+      label: t('top.rangeAll'),
+      icon: <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />,
+      onSelect: () => updateTimeRange('long_term'),
+    },
+  ];
 
   return (
     <div className="space-y-8">
@@ -138,13 +174,14 @@ export function TopMusicPage({
         subtitle={t('top.subtitle')}
         action={
           chartType === 'tracks' && trackDtos.length > 0 && onPlayAll ? (
-            <Button
+            <TooltipIconButton
               variant="primary"
+              size="lg"
+              tooltipAlign="right"
+              label={t('top.playTopTracks')}
               onClick={() => onPlayAll(trackDtos)}
-              leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-            >
-              {t('top.playTopTracks')}
-            </Button>
+              icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+            />
           ) : undefined
         }
       />
@@ -160,15 +197,19 @@ export function TopMusicPage({
           ariaLabel="Chart category"
         />
 
-        <Tabs
-          items={[
-            { value: 'short_term', label: t('top.range7d') },
-            { value: 'medium_term', label: t('top.range30d') },
-            { value: 'long_term', label: t('top.rangeAll') },
-          ]}
-          value={timeRange}
-          onChange={updateTimeRange}
-          ariaLabel="Chart time range"
+        <Dropdown
+          triggerLabel={isVi ? 'Chọn khoảng thời gian xếp hạng' : 'Chart time range'}
+          triggerClassName="min-h-10 w-auto min-w-[152px] justify-between gap-2.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)] hover:bg-[var(--melofy-surface-hover)]"
+          triggerIcon={
+            <>
+              <span className="inline-flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />
+                <span>{timeRangeLabelByValue[timeRange]}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-[var(--melofy-muted)]" aria-hidden="true" />
+            </>
+          }
+          items={timeRangeItems}
         />
       </div>
 

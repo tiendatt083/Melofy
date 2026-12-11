@@ -42,41 +42,34 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1.5">
+    <div className="space-y-4">
+      <header className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--melofy-accent)]">
           {t('settings.eyebrow')}
         </p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('settings.title')}</h1>
-        <p className="text-sm text-[var(--melofy-muted)]">{t('settings.subtitle')}</p>
       </header>
 
       <ProfileCard user={user} onAvatarUpdated={() => authContext?.refreshSession()} />
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <section
           aria-labelledby="settings-appearance-heading"
-          className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
+          className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 sm:p-5"
         >
-          <h2 id="settings-appearance-heading" className="text-base font-semibold">
+          <h2 id="settings-appearance-heading" className="mb-3 text-base font-semibold">
             {t('settings.appearanceTitle')}
           </h2>
-          <p className="mt-1 mb-4 text-sm text-[var(--melofy-muted)]">
-            {t('settings.appearanceDesc')}
-          </p>
           <ThemeSegmentedControl />
         </section>
 
         <section
           aria-labelledby="settings-language-heading"
-          className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
+          className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 sm:p-5"
         >
-          <h2 id="settings-language-heading" className="text-base font-semibold">
+          <h2 id="settings-language-heading" className="mb-3 text-base font-semibold">
             {t('settings.languageTitle')}
           </h2>
-          <p className="mt-1 mb-4 text-sm text-[var(--melofy-muted)]">
-            {t('settings.languageDesc')}
-          </p>
           <LanguageSegmentedControl />
         </section>
       </div>
@@ -87,7 +80,7 @@ export function SettingsPage() {
 
       <section
         aria-label="Account security and session controls"
-        className="flex items-center justify-end rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
+        className="flex items-center justify-end rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 sm:p-5"
       >
         <Button
           variant="secondary"

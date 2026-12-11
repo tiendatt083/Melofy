@@ -10,6 +10,7 @@ import {
   Dropdown,
   EmptyState,
   SectionHeader,
+  TooltipIconButton,
   notify,
   type DropdownItem,
 } from '../../../shared/components/index.js';
@@ -64,6 +65,7 @@ export function QueuePage() {
           },
         ];
 
+  const shuffleLabel = shuffleEnabled ? t('queue.shuffleOn') : t('queue.shuffleOff');
   const repeatLabel =
     repeatMode === 'one'
       ? t('queue.repeatOne')
@@ -81,33 +83,36 @@ export function QueuePage() {
         subtitle={t('queue.subtitle')}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <TooltipIconButton
+              label={shuffleLabel}
+              tooltip={shuffleLabel}
               variant={shuffleEnabled ? 'primary' : 'secondary'}
-              size="sm"
               aria-pressed={shuffleEnabled}
               onClick={() => actions.toggleShuffle()}
-              leftIcon={<Shuffle className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              {shuffleEnabled ? t('queue.shuffleOn') : t('queue.shuffleOff')}
-            </Button>
+              icon={<Shuffle className="h-4 w-4" aria-hidden="true" />}
+            />
 
-            <Button
+            <TooltipIconButton
+              label={repeatLabel}
+              tooltip={repeatLabel}
               variant={repeatMode === 'off' ? 'secondary' : 'primary'}
-              size="sm"
               onClick={() => actions.cycleRepeat()}
-              leftIcon={<RepeatIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              {repeatLabel}
-            </Button>
+              icon={<RepeatIcon className="h-4 w-4" aria-hidden="true" />}
+            />
 
             <Dropdown
               triggerLabel={isVi ? 'Thêm bài hát vào hàng đợi' : 'Add track to queue'}
-              triggerClassName="min-h-9 w-auto whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 py-1.5 text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
+              triggerClassName="group relative border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)] hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
               triggerIcon={
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t('queue.addTrack')}</span>
-                </span>
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 group-aria-[expanded=true]:opacity-0"
+                  >
+                    {t('queue.addTrack')}
+                  </span>
+                </>
               }
               items={addTrackItems}
             />
