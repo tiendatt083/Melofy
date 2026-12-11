@@ -1,85 +1,85 @@
 # Melofy — Your music. Your mood.
 
-Ứng dụng web khám phá và quản lý âm nhạc cá nhân theo hướng **Demo-first** (catalog giả lập gốc, trình phát mô phỏng không phát audio thật; tích hợp Spotify và Google OAuth ở chế độ tùy chọn/gated).
-
-> **Trạng thái hiện tại (trên nhánh `tienda_fe`):** Đã hoàn thành nền tảng chung (`S00`–`S02`) và Frontend `A01`–`A05` (scaffold, design system, responsive app shell, theme Dark/Light/System, Axios HTTP client + contract mock API). Phần Backend (`apps/api`, `B01`–`B21`) và các trang tính năng tiếp theo (`A06`–`A24`) đang được phát triển theo từng task.
+Self-hosted full-stack music streaming and creator publishing platform built with strict TypeScript (`React + Vite + Express + Prisma + PostgreSQL`), real HTML5 `<audio>` playback (`Range 206`), real `playCount` analytics, and 4-role RBAC (`Guest` / `USER` / `CREATOR` / `ADMIN`).
 
 ---
 
-## 1. Kiến trúc & Công nghệ
+## 1. Core Capabilities & Architecture
 
-- **Monorepo:** `npm workspaces` (`packages/shared`, `apps/web`, `apps/api`), Node.js `24.18.0` (`.nvmrc`)
-- **Frontend (`apps/web`):** React 19, Vite 8, TypeScript strict, Tailwind CSS v4, React Router DOM 7, Context API + `useReducer`, Axios, Lucide React, Sonner, Vitest + React Testing Library, Playwright
-- **Backend (`apps/api` — thuộc lộ trình `B01`–`B21`):** Node.js LTS, Express, TypeScript strict, Prisma ORM, PostgreSQL, Zod, Helmet, Supertest
-- **Shared (`packages/shared`):** Hợp đồng DTO v1.0.0, enum chuẩn, Zod validation schemas, giới hạn nghiệp vụ, và catalog demo gốc (`6` artists, `8` albums, `28` tracks)
-
-### Cấu trúc thư mục chính
-
-```text
-Melofy/
-  apps/
-    web/          # Frontend React + Vite (Member A)
-    api/          # Backend Express + Prisma (Member B)
-  packages/
-    shared/       # @melofy/shared DTOs, Zod schemas, demo catalog
-  docs/           # Kế hoạch, đặc tả API/OpenAPI, database design, bằng chứng task (S*/A*/B*)
-  .github/        # CI workflow (.github/workflows/ci.yml)
-```
+- **Self-Hosted Audio Streaming:** Real `<audio>` playback backed by local filesystem storage in development (`apps/api/storage/seed` & `apps/api/uploads`) and S3-compatible object storage (**Cloudflare R2** / **Supabase Storage** / **AWS S3**) in production (`STORAGE_DRIVER=s3`), with HTTP `Range 206 Partial Content` streaming. Zero Spotify or external music scraping dependencies.
+- **4-Role RBAC (`v2.0.0` Contract):**
+  - **Guest** _(unauthenticated)_: Browse public `PUBLISHED` catalog (`/`, `/search`, `/artist/:id`, `/album/:id`, `/top`, `/queue`), stream real `<audio>`, and increment `playCount` via session-deduped rate-limited endpoint (`POST /api/v1/music/tracks/:id/play`).
+  - **`USER`**: Google OAuth sign-in, personal Playlists (optimistic-lock `version`), Liked Songs, Recently Played (`POST /api/v1/history` atomically writes history and increments `playCount`), theme preference sync, Become a Creator application, and account deletion.
+  - **`CREATOR`**: All `USER` features + `/studio` (Artist profile management, Album CRUD, `.mp3` / `.ogg` / `.wav` + cover upload published immediately as `PUBLISHED`, track edit/delete, real `playCount` stats).
+  - **`ADMIN`**: All `USER` / `CREATOR` features + `/admin` moderation console (`PUBLISHED` / `HIDDEN` visibility toggle, permanent track delete with storage cleanup, Creator application approval/rejection, and User role management).
+- **Monorepo (`npm workspaces`, Node.js `24.18.0` in `.nvmrc`):**
+  - `packages/shared` (`@melofy/shared`): Contract DTOs (`v2.0.0`), enums, Zod validation schemas, limits, sanitizers, and test catalog fixtures.
+  - `apps/api` (`@melofy/api`): Express 5, TypeScript strict, Prisma ORM 7, PostgreSQL 17, opaque DB sessions (`HttpOnly`), `X-CSRF-Token`, strict `Origin` check, PKCE Google OAuth, Multer + magic-byte media validation, S3/local storage adapter.
+  - `apps/web` (`@melofy/web`): React 19, Vite 8 (route-level `React.lazy` + Rolldown vendor splitting), TypeScript strict, Tailwind CSS v4, React Router 7, Context + `useReducer`, Axios, Lucide React, Sonner.
 
 ---
 
-## 2. Hướng dẫn cài đặt & chạy nhanh (Local)
+## 2. Local Development Setup
 
-### Yêu cầu môi trường
+### Prerequisites
 
-- **Node.js:** `24.18.0` (xem `.nvmrc`)
+- **Node.js:** `24.18.0` (pinned in [`.nvmrc`](.nvmrc))
 - **npm:** `11.x`
-- **Docker Desktop:** Chưa cần cho Frontend hiện tại; cần bật trước khi chạy Backend PostgreSQL (`B02`+).
+- **PostgreSQL 17** (local Windows/macOS install on `127.0.0.1:5432` or Docker Compose via `npm run db:up -w @melofy/api` on `127.0.0.1:5433`)
 
-### Các bước chạy Frontend ngay
+### Quick Start
 
-```powershell
-# 1. Cài dependencies từ lockfile
+```bash
+# 1. Install dependencies from lockfile & build shared DTO contract
 npm ci
-
-# 2. Build gói dùng chung (@melofy/shared)
 npm run build -w @melofy/shared
 
-# 3. Chạy Frontend dev server tại http://127.0.0.1:5173
+# 2. Configure API & Web environment files (never commit .env)
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+# Update DATABASE_URL in apps/api/.env to match your local PostgreSQL instance.
+# Optional local testing without Google credentials: set DEV_DEMO_AUTH=true in apps/api/.env.
+
+# 3. Apply database migrations & seed initial royalty-free catalog (7 artists, 9 albums, 30 tracks, 4 dev users)
+npm run db:deploy -w @melofy/api
+npm run db:seed -w @melofy/api
+
+# 4. Start Express API (http://127.0.0.1:3001) and Vite Web (http://127.0.0.1:5173)
+npm run dev:api
 npm run dev:web
 ```
 
-Mở trình duyệt tới `http://127.0.0.1:5173` để xem giao diện (chuyển trang trong App Shell, tìm kiếm nhanh ở Topbar, đổi theme Dark/Light/System).
+Open `http://127.0.0.1:5173` in your browser.
 
 ---
 
-## 3. Các lệnh kiểm tra chất lượng
+## 3. Quality & Verification Commands
 
-```powershell
-npm run lint           # Kiểm tra ESLint toàn repo
-npm run format:check   # Kiểm tra format Prettier
-npm run typecheck      # Kiểm tra TypeScript strict trên tất cả workspaces
-npm run build          # Build @melofy/shared và bundle Vite production
-npm test               # Chạy Vitest + React Testing Library
-npm run test:e2e       # Chạy Playwright E2E trên Chromium thực tế
+```bash
+npm run format:check          # Prettier check across workspace
+npm run lint                  # ESLint across workspace
+npm run typecheck             # Strict TypeScript checks across shared, api, web
+npm run build                 # Production builds (shared + api tsc + web Vite chunks)
+npm test                      # Vitest unit/component tests across all workspaces
+npm run test:integration      # PostgreSQL integration tests (requires TEST_DATABASE_URL -> *_test DB)
+npm run test:e2e              # Playwright Chromium UI E2E suite
+npx tsx apps/web/tests/e2e/run-live-e2e.ts  # Full-stack live Chromium E2E against melofy_test
 ```
 
-_(Lưu ý trên Windows: nếu mới cài repo lần đầu, chạy `npx playwright install chromium` trước khi chạy `npm run test:e2e`.)_
+---
+
+## 4. Security & Storage Rules
+
+- Keep all secrets (`DATABASE_URL`, `DIRECT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`) strictly in server environment variables — never commit `.env` files or expose secrets via `VITE_*`.
+- `NODE_ENV=production` rejects `DEV_DEMO_AUTH=true`, requires an `https://` `APP_URL`, requires `DATABASE_URL`, and requires full S3/R2 configuration when `STORAGE_DRIVER=s3`.
 
 ---
 
-## 4. Quy tắc sản phẩm & bảo mật cốt lõi
+## 5. Documentation
 
-- **Demo Mode là mặc định:** Dữ liệu catalog gốc trong `@melofy/shared`, trình phát mô phỏng im lặng (`SIMULATION · NO AUDIO`), không streaming audio, không tải MP3.
-- **Spotify tích hợp có kiểm soát (gated):** Tắt mặc định (`ENABLE_SPOTIFY_AUTH=false`, `ENABLE_SPOTIFY_CATALOG=false`); chỉ hiển thị metadata + liên kết mở ngoài trên Spotify, không mô phỏng phát hay lưu catalog Spotify vào PostgreSQL.
-- **Không commit bí mật:** Không đưa `.env`, token, hoặc OAuth client secret vào Git hay các biến `VITE_*`.
-
----
-
-## 5. Tài liệu liên quan
-
-- [Kế hoạch triển khai](./docs/implementation-plan.md)
-- [Quyết định kỹ thuật & Contract](./docs/team-decisions.md)
-- [Đặc tả REST API](./docs/api-specification.md) & [OpenAPI 3.0.3](./docs/openapi.yaml)
-- [Thiết kế cơ sở dữ liệu](./docs/database-design.md)
-- [Hướng dẫn thiết lập chi tiết](./docs/setup.md)
+- [Production Deployment Blueprint](./docs/deployment.md) & [Backend Docker/Cloud Guide](./docs/backend-deploy.md)
+- [Release Readiness Checklist](./docs/release-checklist.md)
+- [Cross-Stack Test Plan](./docs/test-plan.md) & [Integration Results](./docs/integration-results.md)
+- [Frontend QA & Bundle Report](./docs/frontend-qa.md) & [Backend QA Report](./docs/backend-qa.md)
+- [REST API Specification](./docs/api-specification.md) & [OpenAPI 3.0.3](./docs/openapi.yaml)
+- [Database Design](./docs/database-design.md) & [Team Decisions](./docs/team-decisions.md)

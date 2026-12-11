@@ -25,8 +25,7 @@ test.describe('A06 Home page E2E', () => {
     await expect(page.getByRole('heading', { name: 'Fresh picks' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Featured artists' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Discover albums' })).toBeVisible();
@@ -49,16 +48,14 @@ test.describe('A06 Home page E2E', () => {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a06-home-desktop-dark.png') });
 
     // 2. Desktop Light 1440x900
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Light/ }).click();
+    await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Discover albums' })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a06-home-desktop-light.png') });
 
     // Restore Dark for Tablet & Mobile screenshots
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Discover albums' })).toBeVisible();

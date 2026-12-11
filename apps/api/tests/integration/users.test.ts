@@ -192,3 +192,44 @@ describe('DELETE /users/me', () => {
     expect((await as(app, creator, 'get', '/api/v1/users/me')).status).toBe(401);
   });
 });
+
+describe('PATCH /users/me/avatar', () => {
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  );
+
+  it('uploads a custom avatar, updates /users/me, replaces the old stored file, and rejects missing/invalid images', async () => {
+    const user = await signIn(db, 'USER', 'Linh');
+
+    const missing = await as(app, user, 'patch', '/api/v1/users/me/avatar');
+    expect(missing.status).toBe(400);
+
+    const bad = await as(app, user, 'patch', '/api/v1/users/me/avatar').attach(
+      'avatar',
+      Buffer.from('not-an-image'),
+      { filename: 'bad.png', contentType: 'image/png' },
+    );
+    expect(bad.status).toBe(400);
+
+    const first = await as(app, user, 'patch', '/api/v1/users/me/avatar').attach('avatar', PNG, {
+      filename: 'a1.png',
+      contentType: 'image/png',
+    });
+    expect(first.status).toBe(200);
+    const firstUrl = first.body.data.avatarUrl as string;
+    expect(firstUrl).toMatch(/^https:\/\/cdn\.test\/covers\/.+\.png$/);
+
+    const second = await as(app, user, 'patch', '/api/v1/users/me/avatar').attach('avatar', PNG, {
+      filename: 'a2.png',
+      contentType: 'image/png',
+    });
+    expect(second.status).toBe(200);
+    const secondUrl = second.body.data.avatarUrl as string;
+    expect(secondUrl).not.toBe(firstUrl);
+    expect(storage.deletes).toContain(firstUrl);
+
+    const me = await as(app, user, 'get', '/api/v1/users/me');
+    expect(me.body.data.avatarUrl).toBe(secondUrl);
+  });
+});

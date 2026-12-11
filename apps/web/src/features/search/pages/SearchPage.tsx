@@ -1,6 +1,7 @@
 import type { AlbumDto, SearchType, TrackDto } from '@melofy/shared';
 import { Search, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlbumCardSkeleton,
@@ -20,14 +21,10 @@ import { useSearchCatalog, validateSearchQuery } from '../hooks/useSearchCatalog
 export interface SearchPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
-
-const SEARCH_TAB_OPTIONS: readonly TabOption<SearchType>[] = [
-  { value: 'all', label: 'All' },
-  { value: 'track', label: 'Tracks' },
-  { value: 'artist', label: 'Artists' },
-  { value: 'album', label: 'Albums' },
-];
 
 const QUICK_SUGGESTIONS = ['Midnight', 'Luna', 'Velvet', 'Ocean'] as const;
 
@@ -74,7 +71,21 @@ function SearchSkeleton() {
   );
 }
 
-export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
+export function SearchPage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: SearchPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
+  const searchTabOptions: readonly TabOption<SearchType>[] = [
+    { value: 'all', label: t('search.all') },
+    { value: 'track', label: t('search.tracks') },
+    { value: 'artist', label: t('search.artists') },
+    { value: 'album', label: t('search.albums') },
+  ];
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const activeType = parseSearchType(searchParams.get('type'));
@@ -211,8 +222,12 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
     if (validation.trimmed.length === 0) {
       return (
         <EmptyState
-          title="Discover music"
-          description="Type at least 2 characters to browse tracks, artists, and albums."
+          title={t('search.discoverHeading')}
+          description={
+            isVi
+              ? 'Nhập tối thiểu 2 ký tự để duyệt bài hát, nghệ sĩ và album.'
+              : 'Type at least 2 characters to browse tracks, artists, and albums.'
+          }
           icon={<Search className="h-6 w-6" aria-hidden="true" />}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -241,7 +256,7 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
       if (isOfflineError) {
         return (
           <ErrorState
-            title="You appear to be offline"
+            title={isVi ? 'Bạn đang ngoại tuyến' : 'You appear to be offline'}
             message={error.message}
             code={error.code}
             onRetry={handleRetry}
@@ -252,11 +267,11 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
       if (error.status === 429) {
         const retryNotice =
           error.retryAfter !== undefined
-            ? `${error.message} Please wait ${error.retryAfter}s before trying again.`
+            ? `${error.message} ${isVi ? `Vui lòng đợi ${error.retryAfter} giây trước khi thử lại.` : `Please wait ${error.retryAfter}s before trying again.`}`
             : error.message;
         return (
           <ErrorState
-            title="Too many search requests"
+            title={isVi ? 'Quá nhiều yêu cầu tìm kiếm' : 'Too many search requests'}
             message={retryNotice}
             code={error.code}
             onRetry={handleRetry}
@@ -266,7 +281,7 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
 
       return (
         <ErrorState
-          title="Unable to search catalog"
+          title={isVi ? 'Không thể tìm kiếm danh mục' : 'Unable to search catalog'}
           message={error.message}
           code={error.code}
           onRetry={handleRetry}
@@ -281,8 +296,14 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
             role="status"
             className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-6 text-center text-sm text-[var(--melofy-muted)]"
           >
-            Press Enter to search for &ldquo;{validation.trimmed}&rdquo; immediately, or pause
-            typing...
+            {isVi ? (
+              <>Nhấn Enter để tìm ngay &ldquo;{validation.trimmed}&rdquo; hoặc tạm ngừng gõ...</>
+            ) : (
+              <>
+                Press Enter to search for &ldquo;{validation.trimmed}&rdquo; immediately, or pause
+                typing...
+              </>
+            )}
           </div>
         );
       }
@@ -300,6 +321,9 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
         onClearSearch={handleClear}
         onPlayTrack={onPlayTrack}
         onPlayAlbum={onPlayAlbum}
+        onAddTrackToPlaylist={onAddTrackToPlaylist}
+        likedTrackIds={likedTrackIds}
+        onToggleLikeTrack={onToggleLikeTrack}
       />
     );
   };
@@ -308,9 +332,9 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
     <div className="space-y-6">
       <SectionHeader
         as="h1"
-        eyebrow="Discover"
-        title="Search"
-        subtitle="Find tracks, artists and albums in your music space."
+        eyebrow={t('search.eyebrow')}
+        title={t('search.title')}
+        subtitle={t('search.subtitle')}
       />
 
       {isOffline && !error && (
@@ -319,14 +343,14 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
           className="flex items-center gap-2.5 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-warning)]/40 bg-[var(--melofy-surface)] px-4 py-3 text-sm text-[var(--melofy-text)]"
         >
           <WifiOff className="h-4 w-4 shrink-0 text-[var(--melofy-warning)]" aria-hidden="true" />
-          <span>You are offline. Reconnect to search the catalog.</span>
+          <span>{t('search.offlineNotice')}</span>
         </div>
       )}
 
       <form
         onSubmit={handleFormSubmit}
         role="search"
-        aria-label="Search music catalog"
+        aria-label={isVi ? 'Tìm kiếm danh mục nhạc' : 'Search music catalog'}
         className="space-y-4"
       >
         <SearchInput
@@ -335,14 +359,14 @@ export function SearchPage({ onPlayTrack, onPlayAlbum }: SearchPageProps) {
           onClear={handleClear}
           isLoading={isLoading}
           label="Search catalog query"
-          placeholder="Search tracks, artists, albums (min 2 characters)"
+          placeholder={t('search.placeholder')}
         />
 
         <Tabs
-          items={SEARCH_TAB_OPTIONS}
+          items={searchTabOptions}
           value={activeType}
           onChange={handleTabChange}
-          ariaLabel="Search result filters"
+          ariaLabel={isVi ? 'Bộ lọc kết quả tìm kiếm' : 'Search result filters'}
         />
       </form>
 

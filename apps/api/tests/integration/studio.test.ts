@@ -134,14 +134,32 @@ describe('B19 creator studio', () => {
     expect(await db.track.count()).toBe(1);
   });
 
-  it('Admin can manage any Creator’s rows', async () => {
+  it('Admin can edit existing rows but is blocked (403) from upload and My Tracks endpoints', async () => {
     const admin = await signIn(db, 'ADMIN');
-    const { album } = await catalogFor(creator);
+    const { artist, album } = await catalogFor(creator);
+    const track = (await upload(creator, album.id)).body.data;
+
+    const editedArtist = await as(app, admin, 'patch', `${C}/artists/${artist.id}`).send({
+      name: 'Edited Band',
+    });
+    expect(editedArtist.status).toBe(200);
     const renamed = await as(app, admin, 'patch', `${C}/albums/${album.id}`).send({
       title: 'Edited',
     });
     expect(renamed.status).toBe(200);
+    const editedTrack = await as(app, admin, 'patch', `${C}/tracks/${track.id}`).send({
+      title: 'Edited Track',
+    });
+    expect(editedTrack.status).toBe(200);
     expect((await as(app, admin, 'get', `${C}/albums`)).body.data).toHaveLength(1);
+
+    expect((await as(app, admin, 'get', `${C}/tracks`)).status).toBe(403);
+    expect((await upload(admin, album.id)).status).toBe(403);
+    expect((await as(app, admin, 'post', `${C}/artists`).send({ name: 'New' })).status).toBe(403);
+    expect(
+      (await as(app, admin, 'post', `${C}/albums`).send({ title: 'New', artistId: artist.id }))
+        .status,
+    ).toBe(403);
   });
 
   it('Creator cannot unhide an Admin-HIDDEN track; title edits keep HIDDEN', async () => {

@@ -73,9 +73,20 @@ test.describe('A03 App shell & responsive navigation E2E', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    await page.getByRole('link', { name: 'Search' }).first().click();
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Primary sidebar' })
+        .getByRole('link', { name: 'Search' }),
+    ).toHaveCount(0);
+    const quickSearch = page.getByRole('searchbox', {
+      name: 'Quick search tracks, albums, and artists',
+    });
+    await quickSearch.press('Enter');
     await expect(page).toHaveURL(/\/search$/);
     await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible();
+    await expect(
+      page.getByRole('searchbox', { name: 'Quick search tracks, albums, and artists' }),
+    ).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Queue' }).first().click();
     await expect(page).toHaveURL(/\/queue$/);

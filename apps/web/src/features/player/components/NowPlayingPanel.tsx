@@ -1,7 +1,7 @@
 import { Disc3, ListMusic, Play } from 'lucide-react';
 import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 
@@ -16,7 +16,8 @@ export interface NowPlayingPanelProps {
  * Displays active track artwork, artist/album links, play count, and Up Next preview.
  */
 export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
-  const { activeTrack, activeIndex, isPlaying, queue } = usePlayerState();
+  const { t } = useTranslation();
+  const { activeTrack, activeIndex, queue } = usePlayerState();
   const actions = usePlayerActions();
 
   const upcomingPreview = activeIndex >= 0 ? queue.slice(activeIndex + 1, activeIndex + 4) : [];
@@ -26,10 +27,9 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
     <div className="flex h-full flex-col justify-between gap-5 overflow-y-auto p-5">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[var(--melofy-text)]">Now Playing</h2>
-          <Badge tone={isPlaying ? 'accent' : 'neutral'}>
-            {isPlaying ? 'Playing' : activeTrack ? 'Paused' : 'Ready'}
-          </Badge>
+          <h2 className="text-sm font-semibold text-[var(--melofy-text)]">
+            {t('player.nowPlaying')}
+          </h2>
         </div>
 
         {activeTrack ? (
@@ -87,18 +87,16 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
               <Disc3 className="h-7 w-7" aria-hidden="true" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[var(--melofy-text)]">
-              No track selected
+              {t('player.noTrackSelected')}
             </p>
-            <p className="mt-1 text-xs text-[var(--melofy-muted)]">
-              Select a track or album to start audio playback.
-            </p>
+            <p className="mt-1 text-xs text-[var(--melofy-muted)]">{t('player.noTrackHint')}</p>
           </div>
         )}
 
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
-              Up next
+              {t('player.upNext')}
             </p>
             <span className="text-xs text-[var(--melofy-muted)]">
               {totalUpcomingCount} {totalUpcomingCount === 1 ? 'track' : 'tracks'}
@@ -142,7 +140,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
             </ul>
           ) : (
             <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] p-3 text-xs text-[var(--melofy-muted)]">
-              Your queue stays with you as you browse.
+              {t('player.emptyQueueHint')}
             </div>
           )}
         </div>
@@ -154,7 +152,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-3 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
       >
         <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Open queue</span>
+        <span>{t('player.openQueue')}</span>
       </Link>
     </div>
   );

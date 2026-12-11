@@ -11,7 +11,7 @@ const MAX_FIELD_BYTES = 2_000;
  * larger of the two) and are validated by signature before anything is stored. Only the named
  * file fields are accepted; any other file field is a 400.
  */
-export function parseUpload(fields: ('audio' | 'cover')[]): RequestHandler {
+export function parseUpload(fields: ('audio' | 'cover' | 'avatar')[]): RequestHandler {
   const handler = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -43,7 +43,7 @@ export function parseUpload(fields: ('audio' | 'cover')[]): RequestHandler {
 
 export function uploadedFile(
   files: unknown,
-  field: 'audio' | 'cover',
+  field: 'audio' | 'cover' | 'avatar',
 ): Express.Multer.File | undefined {
   const map = files as Record<string, Express.Multer.File[] | undefined> | undefined;
   return map?.[field]?.[0];

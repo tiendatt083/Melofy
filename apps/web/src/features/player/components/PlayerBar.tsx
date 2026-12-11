@@ -1,6 +1,6 @@
 import {
   Disc3,
-  ListMusic,
+  Heart,
   Pause,
   Play,
   Repeat,
@@ -12,8 +12,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, IconButton } from '../../../shared/components/index.js';
+import { IconButton } from '../../../shared/components/index.js';
+import { cn } from '../../../shared/utils/cn.js';
+import { useOptionalLikedSongs } from '../../library/context/LikedSongsContext.js';
 import { DEFAULT_PLAYER_VOLUME } from '../types/player.types.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 import { PlayerProgressBar } from './PlayerProgressBar.js';
@@ -25,8 +28,10 @@ const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
  * Controls transport, seekbar, shuffle, repeat, real audio volume, and queue link.
  */
 export function PlayerBar() {
+  const { t } = useTranslation();
   const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
   const actions = usePlayerActions();
+  const likedContext = useOptionalLikedSongs();
   const lastNonZeroVolumeRef = useRef<number>(DEFAULT_PLAYER_VOLUME);
 
   if (volume > 0) {
@@ -75,7 +80,7 @@ export function PlayerBar() {
                 className="h-11 w-11 object-cover"
               />
             </Link>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <Link
                 to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
                 className="block truncate text-sm font-semibold text-[var(--melofy-text)] hover:underline"
@@ -86,6 +91,30 @@ export function PlayerBar() {
                 {artistsLabel} · {activeTrack.albumTitle}
               </p>
             </div>
+            {likedContext && (
+              <IconButton
+                label={
+                  likedContext.isLiked(activeTrack.id)
+                    ? `Remove ${activeTrack.title} from liked songs`
+                    : `Like ${activeTrack.title}`
+                }
+                aria-pressed={likedContext.isLiked(activeTrack.id)}
+                size="sm"
+                disabled={likedContext.pendingTrackIds.has(activeTrack.id)}
+                onClick={() => void likedContext.toggleLike(activeTrack)}
+                icon={
+                  <Heart
+                    className={cn(
+                      'h-4 w-4',
+                      likedContext.isLiked(activeTrack.id)
+                        ? 'fill-[var(--melofy-accent)] text-[var(--melofy-accent)]'
+                        : 'text-[var(--melofy-muted)]',
+                    )}
+                    aria-hidden="true"
+                  />
+                }
+              />
+            )}
           </>
         ) : (
           <>
@@ -94,10 +123,10 @@ export function PlayerBar() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
-                Melofy Audio Player
+                {t('player.idleTitle')}
               </p>
               <p className="truncate text-xs text-[var(--melofy-muted)]">
-                Select a track to start listening
+                {t('player.idleSubtitle')}
               </p>
             </div>
           </>
@@ -178,23 +207,8 @@ export function PlayerBar() {
         <PlayerProgressBar disabled={!hasTrack} compact />
       </div>
 
-      {/* Right: Audio status badge + queue link + volume slider */}
+      {/* Right: Volume slider */}
       <div className="flex shrink-0 items-center gap-2 lg:gap-3">
-        <div className="hidden xl:block">
-          <Badge tone={isPlaying ? 'accent' : 'neutral'}>
-            {isPlaying ? 'Now Playing' : 'Audio Ready'}
-          </Badge>
-        </div>
-
-        <Link
-          to="/queue"
-          aria-label="View queue"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] px-2.5 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
-        >
-          <ListMusic className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden lg:inline">Queue</span>
-        </Link>
-
         <div className="flex items-center gap-1.5">
           <IconButton
             label={volume === 0 ? 'Unmute audio' : 'Mute audio'}

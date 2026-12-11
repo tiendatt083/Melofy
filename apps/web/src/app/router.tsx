@@ -1,96 +1,280 @@
-import { DEMO_ALBUMS, DEMO_TRACKS } from '@melofy/shared';
+import { lazy } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Route, Routes } from 'react-router-dom';
-import { AlbumPage } from '../features/album/index.js';
-import { ArtistPage } from '../features/artist/index.js';
-import { LoginPage, OAuthResultPage } from '../features/auth/index.js';
 import { HomePage } from '../features/home/index.js';
-import { useDiscoveryPlayback } from '../features/player/index.js';
-import { QueuePage } from '../features/queue/index.js';
-import { SearchPage } from '../features/search/index.js';
-import { ThemeSegmentedControl } from '../features/settings/index.js';
+import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
+import {
+  useDiscoveryPlayback,
+  usePlayerActions,
+  usePlayerState,
+} from '../features/player/index.js';
+import { useAddToPlaylist } from '../features/playlist/context/AddToPlaylistContext.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
-import { Badge, SectionHeader } from '../shared/components/index.js';
-import { getApiBaseUrl } from '../shared/config/env.js';
-import { AuthGuard, RoleGuard } from '../shared/navigation/AuthGuard.js';
+import { AuthGuard, RoleGuard, useAuthSession } from '../shared/navigation/AuthGuard.js';
 
-interface ShellRouteViewProps {
-  title: string;
-  description: string;
-  routePath: string;
-  eyebrow?: string;
-}
-
-function ShellRouteView({
-  title,
-  description,
-  routePath,
-  eyebrow = 'Melofy Workspace',
-}: ShellRouteViewProps) {
-  const apiBase = getApiBaseUrl();
-
-  return (
-    <div className="space-y-6">
-      <SectionHeader
-        as="h1"
-        eyebrow={eyebrow}
-        title={title}
-        subtitle={description}
-        action={<Badge tone="demo">Route {routePath}</Badge>}
-      />
-
-      <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <dt className="text-[var(--melofy-muted)]">Catalog Tracks</dt>
-          <dd className="mt-1 text-lg font-semibold">{DEMO_TRACKS.length}</dd>
-        </div>
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <dt className="text-[var(--melofy-muted)]">Catalog Albums</dt>
-          <dd className="mt-1 text-lg font-semibold">{DEMO_ALBUMS.length}</dd>
-        </div>
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <dt className="text-[var(--melofy-muted)]">API Proxy Base</dt>
-          <dd className="mt-1 font-mono text-sm">{apiBase}</dd>
-        </div>
-      </dl>
-    </div>
-  );
-}
+const SearchPage = lazy(() =>
+  import('../features/search/pages/SearchPage.js').then((m) => ({ default: m.SearchPage })),
+);
+const ArtistPage = lazy(() =>
+  import('../features/artist/pages/ArtistPage.js').then((m) => ({ default: m.ArtistPage })),
+);
+const AlbumPage = lazy(() =>
+  import('../features/album/pages/AlbumPage.js').then((m) => ({ default: m.AlbumPage })),
+);
+const QueuePage = lazy(() =>
+  import('../features/queue/pages/QueuePage.js').then((m) => ({ default: m.QueuePage })),
+);
+const TopMusicPage = lazy(() =>
+  import('../features/top-music/pages/TopMusicPage.js').then((m) => ({
+    default: m.TopMusicPage,
+  })),
+);
+const LibraryPage = lazy(() =>
+  import('../features/library/pages/LibraryPage.js').then((m) => ({ default: m.LibraryPage })),
+);
+const LikedSongsPage = lazy(() =>
+  import('../features/library/pages/LikedSongsPage.js').then((m) => ({
+    default: m.LikedSongsPage,
+  })),
+);
+const PlaylistPage = lazy(() =>
+  import('../features/playlist/pages/PlaylistPage.js').then((m) => ({
+    default: m.PlaylistPage,
+  })),
+);
+const RecentlyPlayedPage = lazy(() =>
+  import('../features/history/pages/RecentlyPlayedPage.js').then((m) => ({
+    default: m.RecentlyPlayedPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import('../features/settings/pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })),
+);
+const AdminArtistDetailPage = lazy(() =>
+  import('../features/creator/pages/AdminArtistDetailPage.js').then((m) => ({
+    default: m.AdminArtistDetailPage,
+  })),
+);
+const CreatorStudioPage = lazy(() =>
+  import('../features/creator/pages/CreatorStudioPage.js').then((m) => ({
+    default: m.CreatorStudioPage,
+  })),
+);
+const AdminConsolePage = lazy(() =>
+  import('../features/admin/pages/AdminConsolePage.js').then((m) => ({
+    default: m.AdminConsolePage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import('../features/auth/pages/LoginPage.js').then((m) => ({ default: m.LoginPage })),
+);
+const OAuthResultPage = lazy(() =>
+  import('../features/auth/pages/OAuthResultPage.js').then((m) => ({
+    default: m.OAuthResultPage,
+  })),
+);
 
 function NotFoundPage() {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--melofy-bg)] px-6 text-center text-[var(--melofy-text)]">
-      <h1 className="text-3xl font-bold">Page not found</h1>
+      <h1 className="text-3xl font-bold">{isVi ? 'Không tìm thấy trang' : 'Page not found'}</h1>
       <p className="mt-2 text-sm text-[var(--melofy-muted)]">
-        The requested route does not exist in Melofy.
+        {isVi
+          ? 'Đường dẫn bạn yêu cầu không tồn tại trong Melofy.'
+          : 'The requested route does not exist in Melofy.'}
       </p>
       <Link
         to="/"
         className="mt-6 inline-flex min-h-11 items-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
       >
-        Back home
+        {t('common.backHome')}
       </Link>
     </main>
   );
 }
 
+function useIsAdminRole(): boolean {
+  const { status, user } = useAuthSession();
+  return status === 'authenticated' && user?.role === 'ADMIN';
+}
+
 function ConnectedHomePage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <HomePage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <HomePage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+    />
+  );
 }
 
 function ConnectedSearchPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <SearchPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <SearchPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+    />
+  );
 }
 
 function ConnectedArtistPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
-  return <ArtistPage onPlayTrack={playTrack} onPlayAlbum={playAlbum} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <ArtistPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbum}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+    />
+  );
 }
 
 function ConnectedAlbumPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
-  return <AlbumPage onPlayTrack={playTrack} onPlayAlbum={playAlbumTracks} />;
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <AlbumPage
+      onPlayTrack={playTrack}
+      onPlayAlbum={playAlbumTracks}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+    />
+  );
+}
+
+function ConnectedPlaylistPage() {
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <PlaylistPage
+      onPlayAll={playAlbumTracks}
+      onPlayTrack={playTrack}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedLikedSongsPage() {
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const playerActions = usePlayerActions();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  return (
+    <LikedSongsPage
+      onPlayAll={playAlbumTracks}
+      onShufflePlay={(tracks) => {
+        if (tracks.length === 0) return;
+        const shuffled = [...tracks].sort(() => Math.random() - 0.5);
+        playerActions.setQueue(shuffled, { startIndex: 0, autoplay: true });
+      }}
+      onPlayTrack={playTrack}
+      onAddTrackToPlaylist={openAddToPlaylist}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedRecentlyPlayedPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <RecentlyPlayedPage
+      onPlayTrack={playTrack}
+      onAddTrackToPlaylist={openAddToPlaylist}
+      likedTrackIds={likedTrackIds}
+      onToggleLikeTrack={(track) => void toggleLike(track)}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedTopMusicPage() {
+  const isAdmin = useIsAdminRole();
+  const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
+  const playerActions = usePlayerActions();
+  const { activeTrack, isPlaying } = usePlayerState();
+  const { openAddToPlaylist } = useAddToPlaylist();
+  const { likedTrackIds, toggleLike } = useLikedSongs();
+  return (
+    <TopMusicPage
+      onPlayAll={playAlbumTracks}
+      onPlayTrack={playTrack}
+      onAddToQueue={(track) => {
+        playerActions.addToQueue(track, 'end');
+      }}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedCreatorStudioPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <CreatorStudioPage
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedAdminArtistDetailPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <AdminArtistDetailPage
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedAdminConsolePage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <AdminConsolePage
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
 }
 
 export function AppRoutes() {
@@ -102,110 +286,25 @@ export function AppRoutes() {
         <Route path="/artist/:id" element={<ConnectedArtistPage />} />
         <Route path="/album/:id" element={<ConnectedAlbumPage />} />
         <Route path="/queue" element={<QueuePage />} />
-        <Route
-          path="/top"
-          element={
-            <ShellRouteView
-              eyebrow="Charts"
-              title="Top Music"
-              description="Public Top tracks and artists ranked by real plays (full UI in A20)."
-              routePath="/top"
-            />
-          }
-        />
+        <Route path="/top" element={<ConnectedTopMusicPage />} />
 
         <Route element={<AuthGuard />}>
-          <Route
-            path="/library"
-            element={
-              <ShellRouteView
-                eyebrow="Your Library"
-                title="Your Library"
-                description="Personal playlists workspace (full UI in A15)."
-                routePath="/library"
-              />
-            }
-          />
-          <Route
-            path="/liked"
-            element={
-              <ShellRouteView
-                eyebrow="Your Library"
-                title="Liked Songs"
-                description="Saved favorite tracks (full UI in A18)."
-                routePath="/liked"
-              />
-            }
-          />
-          <Route
-            path="/playlist/:id"
-            element={
-              <ShellRouteView
-                eyebrow="Private Playlist"
-                title="Playlist Detail"
-                description="Playlist editor and track reorder workspace (full UI in A16–A17)."
-                routePath="/playlist/:id"
-              />
-            }
-          />
-          <Route
-            path="/recently-played"
-            element={
-              <ShellRouteView
-                eyebrow="Your Activity"
-                title="Recently Played"
-                description="Playback history log (full UI in A19)."
-                routePath="/recently-played"
-              />
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <div className="space-y-6">
-                <ShellRouteView
-                  eyebrow="Your Music Space"
-                  title="Settings"
-                  description="Theme, account preferences, and Creator role request (full UI in A21)."
-                  routePath="/settings"
-                />
-                <section className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5">
-                  <h2 className="text-base font-semibold">Appearance</h2>
-                  <p className="mt-1 mb-4 text-sm text-[var(--melofy-muted)]">
-                    Choose your preferred theme.
-                  </p>
-                  <ThemeSegmentedControl />
-                </section>
-              </div>
-            }
-          />
+          <Route path="/settings" element={<SettingsPage />} />
+
+          <Route element={<RoleGuard allowedRoles={['USER', 'CREATOR']} />}>
+            <Route path="/library" element={<LibraryPage />} />
+            <Route path="/liked" element={<ConnectedLikedSongsPage />} />
+            <Route path="/playlist/:id" element={<ConnectedPlaylistPage />} />
+            <Route path="/recently-played" element={<ConnectedRecentlyPlayedPage />} />
+          </Route>
 
           <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
-            <Route
-              path="/studio"
-              element={
-                <ShellRouteView
-                  eyebrow="Creator Studio"
-                  title="Creator Studio"
-                  description="Artist profile, album manager, and audio upload workspace (full UI in A22)."
-                  routePath="/studio"
-                />
-              }
-            />
+            <Route path="/studio" element={<ConnectedCreatorStudioPage />} />
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
-            <Route
-              path="/admin"
-              element={
-                <ShellRouteView
-                  eyebrow="Administration"
-                  title="Admin Console"
-                  description="Track moderation, Creator approval requests, and user roles (full UI in A23)."
-                  routePath="/admin"
-                />
-              }
-            />
+            <Route path="/studio/artists/:id" element={<ConnectedAdminArtistDetailPage />} />
+            <Route path="/admin" element={<ConnectedAdminConsolePage />} />
           </Route>
         </Route>
       </Route>

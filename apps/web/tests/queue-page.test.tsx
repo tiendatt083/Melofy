@@ -36,20 +36,30 @@ function renderQueue(initialTracks = DEMO_TRACKS.slice(0, 3)) {
 }
 
 describe('A12 Queue page and shuffle UI', () => {
-  it('loads empty queue sample, adds duplicate demo track, reorders via accessible Up/Down, and removes current cleanly', async () => {
+  it('renders empty queue without sample button, adds catalog track from API, reorders via Up/Down, and removes current cleanly', async () => {
     const user = userEvent.setup();
-    renderQueue([]);
+    const emptyRender = renderQueue([]);
 
     expect(screen.getByRole('heading', { name: 'Nothing queued yet' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Load sample queue' }));
+    expect(screen.getByRole('link', { name: 'Explore catalog' })).toHaveAttribute(
+      'href',
+      '/search',
+    );
+    expect(screen.queryByRole('button', { name: 'Load sample queue' })).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Add track to queue' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Midnight Dreams/i }));
     expect(await screen.findByRole('heading', { name: 'Now playing' })).toBeInTheDocument();
+    emptyRender.unmount();
+
+    renderQueue(DEMO_TRACKS.slice(0, 4));
+    expect(screen.getByRole('heading', { name: 'Now playing' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Up next' })).toBeInTheDocument();
     expect(screen.getByText('3 tracks')).toBeInTheDocument();
 
     // Add duplicate track Midnight Dreams via dropdown
     await user.click(screen.getByRole('button', { name: 'Add track to queue' }));
-    await user.click(screen.getByRole('menuitem', { name: /Midnight Dreams/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /Midnight Dreams/i }));
     expect(screen.getByText('4 tracks')).toBeInTheDocument();
 
     // Verify first upcoming Move Up is disabled, last upcoming Move Down is disabled

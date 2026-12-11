@@ -24,6 +24,13 @@ describe('A03 App shell, navigation & auth guard', () => {
     expect(screen.getByRole('complementary', { name: 'Now Playing panel' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo', { name: 'Player bar' })).toBeInTheDocument();
 
+    // Left sidebar omits redundant Search link; only one searchbox renders on /search
+    const sidebar = screen.getByRole('complementary', { name: 'Primary sidebar' });
+    expect(sidebar.querySelector('a[href="/search"]')).toBeNull();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Quick search tracks, albums, and artists' }),
+    ).not.toBeInTheDocument();
+
     const activeLinks = screen
       .getAllByRole('link', { name: 'Search' })
       .filter((el) => el.getAttribute('aria-current') === 'page');
@@ -32,18 +39,26 @@ describe('A03 App shell, navigation & auth guard', () => {
 
   it('navigates via Topbar quick search and handles blank search safely', async () => {
     const user = userEvent.setup();
-    renderRouter('/');
+    const firstRender = renderRouter('/');
 
     const quickSearch = screen.getByRole('searchbox', {
       name: 'Quick search tracks, albums, and artists',
     });
     await user.type(quickSearch, '  midnight  {Enter}');
 
-    expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search catalog query' })).toHaveValue('midnight');
+    expect(
+      screen.queryByRole('searchbox', { name: 'Quick search tracks, albums, and artists' }),
+    ).not.toBeInTheDocument();
+    firstRender.unmount();
 
-    await user.clear(quickSearch);
-    await user.type(quickSearch, '   {Enter}');
+    renderRouter('/');
+    const blankQuickSearch = screen.getByRole('searchbox', {
+      name: 'Quick search tracks, albums, and artists',
+    });
+    await user.type(blankQuickSearch, '   {Enter}');
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.getByText('Discover music')).toBeInTheDocument();
   });
 
@@ -89,7 +104,7 @@ describe('A03 App shell, navigation & auth guard', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders protected routes when authenticated', () => {
+  it('renders protected routes when authenticated', async () => {
     renderRouter('/library', {
       status: 'authenticated',
       user: {
@@ -107,6 +122,6 @@ describe('A03 App shell, navigation & auth guard', () => {
       },
     });
 
-    expect(screen.getByRole('heading', { name: 'Your Library' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your Library' })).toBeInTheDocument();
   });
 });

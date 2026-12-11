@@ -1,5 +1,6 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
-import { Disc3 } from 'lucide-react';
+import { Disc3, Play } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   AlbumCard,
@@ -11,6 +12,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
@@ -26,6 +28,9 @@ import { useHomeData } from '../hooks/useHomeData.js';
 export interface HomePageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 function HomeSkeleton() {
@@ -52,10 +57,27 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
-  const { status: authStatus } = useAuthSession();
+function getGreetingLabel(isVi: boolean): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return isVi ? 'Chào buổi sáng' : 'Good morning';
+  if (hour < 18) return isVi ? 'Chào buổi chiều' : 'Good afternoon';
+  return isVi ? 'Chào buổi tối' : 'Good evening';
+}
+
+export function HomePage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: HomePageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.language.startsWith('vi');
+  const { status: authStatus, user } = useAuthSession();
+  const isAdmin = authStatus === 'authenticated' && user?.role === 'ADMIN';
   const { data, recentHistory, error, isLoading, reload } = useHomeData();
   const forYou = useRecommendations(authStatus === 'authenticated' ? 'for-you' : null, fetchForYou);
+  const hasRowActions = Boolean(onToggleLikeTrack || onAddTrackToPlaylist);
 
   if (isLoading) {
     return <HomeSkeleton />;
@@ -64,7 +86,11 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
   if (error) {
     return (
       <ErrorState
-        title="Unable to load Home catalog"
+        title={
+          t('home.discoverAlbums') === 'Khám phá album'
+            ? 'Không thể tải danh mục Trang chủ'
+            : 'Unable to load Home catalog'
+        }
         message={error.message}
         code={error.code}
         onRetry={reload}
@@ -80,17 +106,69 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
   if (!data || isEmpty) {
     return (
       <EmptyState
-        title="No catalog items available"
-        description="The Melofy catalog returned no albums, tracks, or artists."
+        title={t('home.noCatalogTitle')}
+        description={t('home.noCatalogDesc')}
         icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
-        action={<Button onClick={reload}>Refresh catalog</Button>}
+        action={<Button onClick={reload}>{t('common.refreshCatalog')}</Button>}
       />
     );
   }
 
+  const quickPlayTracks = tracks.slice(0, 6);
+
   return (
     <div className="space-y-8">
-      {data.hero && <HomeHero hero={data.hero} />}
+      <div className="space-y-6 rounded-[var(--melofy-radius-lg)] bg-gradient-to-b from-[var(--melofy-accent)]/15 via-[var(--melofy-surface)]/40 to-transparent p-1 sm:p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h2 className="text-xl font-bold tracking-tight text-[var(--melofy-text)] sm:text-2xl">
+            {getGreetingLabel(isVi)}
+          </h2>
+          {user?.displayName && (
+            <span className="text-xs font-medium text-[var(--melofy-muted)]">
+              {user.displayName}
+            </span>
+          )}
+        </div>
+
+        {quickPlayTracks.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {quickPlayTracks.map((track) => (
+              <button
+                key={`quick-${track.id}`}
+                type="button"
+                aria-label={`Quick play ${track.title}`}
+                disabled={!onPlayTrack}
+                onClick={() => onPlayTrack?.(track, tracks)}
+                className="group flex items-center gap-3 overflow-hidden rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)]/80 bg-[var(--melofy-surface)]/85 pr-3 text-left transition-colors hover:bg-[var(--melofy-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-default"
+              >
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden bg-[var(--melofy-surface-muted)]">
+                  {track.coverUrl ? (
+                    <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Disc3 className="h-5 w-5 text-[var(--melofy-muted)]" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
+                    {track.title}
+                  </p>
+                  <p className="truncate text-xs text-[var(--melofy-muted)]">
+                    {track.artistNames.join(', ')}
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-[var(--melofy-accent)] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+                >
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {data.hero && <HomeHero hero={data.hero} />}
+      </div>
 
       {authStatus === 'authenticated' && (
         <RecommendationSection
@@ -106,13 +184,13 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
         <section aria-labelledby="home-discover-albums" className="space-y-4">
           <SectionHeader
             headingId="home-discover-albums"
-            title="Discover albums"
+            title={t('home.discoverAlbums')}
             action={
               <Link
                 to="/search?type=album"
                 className="text-sm font-medium text-[var(--melofy-accent)] hover:underline"
               >
-                View all →
+                {t('home.viewAll')}
               </Link>
             }
           />
@@ -128,19 +206,12 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
         <section aria-labelledby="home-fresh-picks" className="space-y-3">
           <SectionHeader
             headingId="home-fresh-picks"
-            title="Fresh picks"
-            action={<Badge tone="demo">Catalog picks</Badge>}
+            title={t('home.freshPicks')}
+            action={<Badge tone="demo">{t('home.catalogPicks')}</Badge>}
           />
 
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-              <span className="w-8 shrink-0 text-center">#</span>
-              <span className="w-10 shrink-0" />
-              <span className="flex-1">Track</span>
-              <span className="flex-1">Album</span>
-              <span className="hidden w-24 text-right sm:block">Plays</span>
-              <span className="w-12 text-right">Time</span>
-            </div>
+            <TrackListHeader hasActions={hasRowActions} />
 
             <div className="divide-y divide-[var(--melofy-border)]/40">
               {tracks.map((track, index) => (
@@ -148,7 +219,11 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
                   key={track.id}
                   track={track}
                   index={index}
+                  isLiked={likedTrackIds?.has(track.id) ?? false}
+                  reserveActionSpace={hasRowActions}
                   onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                  onToggleLike={onToggleLikeTrack}
+                  onAddToPlaylist={onAddTrackToPlaylist}
                 />
               ))}
             </div>
@@ -160,13 +235,13 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
         <section aria-labelledby="home-featured-artists" className="space-y-4">
           <SectionHeader
             headingId="home-featured-artists"
-            title="Featured artists"
+            title={t('home.featuredArtists')}
             action={
               <Link
                 to="/search?type=artist"
                 className="text-sm font-medium text-[var(--melofy-accent)] hover:underline"
               >
-                View all →
+                {t('home.viewAll')}
               </Link>
             }
           />
@@ -178,29 +253,36 @@ export function HomePage({ onPlayTrack, onPlayAlbum }: HomePageProps) {
         </section>
       )}
 
-      {authStatus === 'authenticated' && recentHistory.length > 0 && (
+      {authStatus === 'authenticated' && !isAdmin && recentHistory.length > 0 && (
         <section aria-labelledby="home-recently-played" className="space-y-3">
           <SectionHeader
             headingId="home-recently-played"
-            title="Recently played"
+            title={t('home.recentlyPlayed')}
             action={
               <Link
                 to="/recently-played"
                 className="text-sm font-medium text-[var(--melofy-accent)] hover:underline"
               >
-                View all →
+                {t('home.viewAll')}
               </Link>
             }
           />
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            {recentHistory.map((item, index) => (
-              <TrackRow
-                key={item.id}
-                track={item.track}
-                index={index}
-                onPlay={onPlayTrack ? (selected) => onPlayTrack(selected) : undefined}
-              />
-            ))}
+            <TrackListHeader hasActions={hasRowActions} />
+            <div className="divide-y divide-[var(--melofy-border)]/40">
+              {recentHistory.map((item, index) => (
+                <TrackRow
+                  key={item.id}
+                  track={item.track}
+                  index={index}
+                  isLiked={likedTrackIds?.has(item.track.id) ?? false}
+                  reserveActionSpace={hasRowActions}
+                  onPlay={onPlayTrack ? (selected) => onPlayTrack(selected) : undefined}
+                  onToggleLike={onToggleLikeTrack}
+                  onAddToPlaylist={onAddTrackToPlaylist}
+                />
+              ))}
+            </div>
           </div>
         </section>
       )}

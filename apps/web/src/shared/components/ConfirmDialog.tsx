@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './Button.js';
 import { Modal } from './Modal.js';
 
@@ -21,12 +22,16 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   tone = 'default',
   isConfirming = false,
   children,
 }: ConfirmDialogProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
+  const resolvedConfirmLabel = confirmLabel ?? (isVi ? 'Xác nhận' : 'Confirm');
+  const resolvedCancelLabel = cancelLabel ?? (isVi ? 'Hủy' : 'Cancel');
   return (
     <Modal
       open={open}
@@ -39,14 +44,14 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isConfirming}>
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
           <Button
             variant={tone === 'danger' ? 'danger' : 'primary'}
             onClick={onConfirm}
             isLoading={isConfirming}
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </Button>
         </>
       }

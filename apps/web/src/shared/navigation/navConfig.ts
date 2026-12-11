@@ -16,29 +16,52 @@ import {
 export interface NavItem {
   to: string;
   label: string;
+  labelKey: string;
   shortLabel?: string;
+  shortLabelKey?: string;
   icon: LucideIcon;
   requiresAuth?: boolean;
   allowedRoles?: readonly UserRole[];
 }
 
 export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/search', label: 'Search', icon: Search },
-  { to: '/top', label: 'Top Music', icon: Compass },
+  { to: '/', label: 'Home', labelKey: 'nav.home', icon: Home },
+  { to: '/top', label: 'Top Music', labelKey: 'nav.topMusic', icon: Compass },
 ];
 
+export const SEARCH_NAV_ITEM: NavItem = {
+  to: '/search',
+  label: 'Search',
+  labelKey: 'nav.search',
+  icon: Search,
+};
+
 export const LIBRARY_NAV_ITEMS: readonly NavItem[] = [
-  { to: '/library', label: 'Library', icon: Library, requiresAuth: true },
-  { to: '/liked', label: 'Liked Songs', shortLabel: 'Liked', icon: Heart, requiresAuth: true },
-  { to: '/recently-played', label: 'Recently Played', icon: Clock, requiresAuth: true },
-  { to: '/queue', label: 'Queue', icon: ListMusic },
+  { to: '/library', label: 'Library', labelKey: 'nav.library', icon: Library, requiresAuth: true },
+  {
+    to: '/liked',
+    label: 'Liked Songs',
+    labelKey: 'nav.likedSongs',
+    shortLabel: 'Liked',
+    shortLabelKey: 'nav.likedShort',
+    icon: Heart,
+    requiresAuth: true,
+  },
+  {
+    to: '/recently-played',
+    label: 'Recently Played',
+    labelKey: 'nav.recentlyPlayed',
+    icon: Clock,
+    requiresAuth: true,
+  },
+  { to: '/queue', label: 'Queue', labelKey: 'nav.queue', icon: ListMusic },
 ];
 
 export const ROLE_NAV_ITEMS: readonly NavItem[] = [
   {
     to: '/studio',
     label: 'Creator Studio',
+    labelKey: 'nav.creatorStudio',
     icon: Mic2,
     requiresAuth: true,
     allowedRoles: ['CREATOR', 'ADMIN'],
@@ -46,6 +69,7 @@ export const ROLE_NAV_ITEMS: readonly NavItem[] = [
   {
     to: '/admin',
     label: 'Admin',
+    labelKey: 'nav.admin',
     icon: ShieldCheck,
     requiresAuth: true,
     allowedRoles: ['ADMIN'],
@@ -55,14 +79,43 @@ export const ROLE_NAV_ITEMS: readonly NavItem[] = [
 export const SETTINGS_NAV_ITEM: NavItem = {
   to: '/settings',
   label: 'Settings',
+  labelKey: 'nav.settings',
   icon: Settings,
   requiresAuth: true,
 };
 
 export const MOBILE_BOTTOM_NAV_ITEMS: readonly NavItem[] = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/search', label: 'Search', icon: Search },
-  { to: '/liked', label: 'Liked', icon: Heart, requiresAuth: true },
-  { to: '/library', label: 'Library', icon: Library, requiresAuth: true },
-  { to: '/queue', label: 'Queue', icon: ListMusic },
+  { to: '/', label: 'Home', labelKey: 'nav.home', icon: Home },
+  { to: '/search', label: 'Search', labelKey: 'nav.search', icon: Search },
+  {
+    to: '/liked',
+    label: 'Liked',
+    labelKey: 'nav.likedShort',
+    icon: Heart,
+    requiresAuth: true,
+  },
+  { to: '/library', label: 'Library', labelKey: 'nav.library', icon: Library, requiresAuth: true },
+  { to: '/queue', label: 'Queue', labelKey: 'nav.queue', icon: ListMusic },
+];
+
+export const ADMIN_MOBILE_BOTTOM_NAV_ITEMS: readonly NavItem[] = [
+  { to: '/', label: 'Home', labelKey: 'nav.home', icon: Home },
+  { to: '/search', label: 'Search', labelKey: 'nav.search', icon: Search },
+  { to: '/top', label: 'Top Music', labelKey: 'nav.topMusic', icon: Compass },
+  {
+    to: '/studio',
+    label: 'Creator Studio',
+    labelKey: 'nav.creatorStudio',
+    icon: Mic2,
+    requiresAuth: true,
+    allowedRoles: ['CREATOR', 'ADMIN'],
+  },
+  {
+    to: '/admin',
+    label: 'Admin',
+    labelKey: 'nav.admin',
+    icon: ShieldCheck,
+    requiresAuth: true,
+    allowedRoles: ['ADMIN'],
+  },
 ];

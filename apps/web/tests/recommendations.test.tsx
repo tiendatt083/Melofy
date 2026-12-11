@@ -69,7 +69,7 @@ const item = (
   score = 0,
 ): RecommendedTrackItemDto => ({ track, reason, score });
 
-describe('A25 Home "Recommended for you"', () => {
+describe('A26 Home "Recommended for you"', () => {
   beforeEach(() => {
     resetMockApiState();
     clearCsrfToken();
@@ -160,7 +160,7 @@ describe('A25 Home "Recommended for you"', () => {
   });
 });
 
-describe('A25 Queue "Similar tracks"', () => {
+describe('A26 Queue "Similar tracks"', () => {
   beforeEach(() => {
     resetMockApiState();
   });

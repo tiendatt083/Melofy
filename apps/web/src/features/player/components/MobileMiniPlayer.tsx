@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge, IconButton } from '../../../shared/components/index.js';
 import { usePlayerActions, usePlayerProgress, usePlayerState } from '../context/PlayerContext.js';
@@ -41,6 +42,7 @@ function MiniProgressStrip() {
  * Supports reduced motion, safe-area insets, keyboard Escape dismiss, and focus restoration.
  */
 export function MobileMiniPlayer() {
+  const { t } = useTranslation();
   const { activeTrack, queue, isPlaying, volume, repeatMode, shuffleEnabled } = usePlayerState();
   const actions = usePlayerActions();
   const [expanded, setExpanded] = useState(false);
@@ -122,12 +124,12 @@ export function MobileMiniPlayer() {
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-[var(--melofy-text)]">
-                {activeTrack ? activeTrack.title : 'Audio player idle'}
+                {activeTrack ? activeTrack.title : t('player.miniIdleTitle')}
               </p>
               <p className="truncate text-[11px] text-[var(--melofy-muted)]">
                 {activeTrack
                   ? `${artistsLabel} · ${activeTrack.albumTitle}`
-                  : 'Select a track to play'}
+                  : t('player.miniIdleSubtitle')}
               </p>
             </div>
 
@@ -162,7 +164,7 @@ export function MobileMiniPlayer() {
                 to="/queue"
                 className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-[var(--melofy-border)] px-3 text-xs font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
               >
-                Queue
+                {t('player.queue')}
               </Link>
             )}
           </div>

@@ -55,6 +55,7 @@ export const AlbumDtoSchema = z.object({
   coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
   releaseDate: z.string().min(1).nullable(),
   totalTracks: z.number().int().nonnegative().nullable(),
+  status: TrackStatusSchema.optional(),
   ownerUserId: z.string().min(1).nullable().optional(),
 });
 
@@ -63,6 +64,7 @@ export const ArtistDtoSchema = z.object({
   name: z.string().min(1),
   bio: z.string().nullable().optional(),
   coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
+  status: TrackStatusSchema.optional(),
   ownerUserId: z.string().min(1).nullable().optional(),
 });
 
@@ -212,6 +214,9 @@ export const AdminTrackVisibilitySchema = z
     status: TrackStatusSchema,
   })
   .strict();
+
+export const AdminArtistVisibilitySchema = AdminTrackVisibilitySchema;
+export const AdminAlbumVisibilitySchema = AdminTrackVisibilitySchema;
 
 export const AdminUserRolePatchSchema = z
   .object({

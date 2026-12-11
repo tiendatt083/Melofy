@@ -9,6 +9,8 @@ export default tseslint.config(
       '**/build/**',
       '**/coverage/**',
       'ex/**',
+      'graphify-out/**',
+      '.github/modernize/**',
       'playwright-report/**',
       'test-results/**',
     ],

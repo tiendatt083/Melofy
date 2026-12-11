@@ -1,9 +1,14 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Play, Plus, User } from 'lucide-react';
 import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button } from '../../../shared/components/index.js';
-import { formatPlayCount, formatReleaseYear } from '../../../shared/utils/format.js';
+import { Badge, TooltipIconButton } from '../../../shared/components/index.js';
+import {
+  formatPlayCount,
+  formatReleaseYear,
+  formatTotalDuration,
+} from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
@@ -18,17 +23,7 @@ export interface AlbumHeaderProps {
 }
 
 export function formatAlbumTotalDuration(totalMs: number): string {
-  const totalSeconds = Math.max(0, Math.floor(totalMs / 1000));
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  if (totalMinutes >= 60) {
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return minutes > 0 ? `${hours} hr ${minutes} min` : `${hours} hr`;
-  }
-  if (totalMinutes >= 1) {
-    return `${totalMinutes} min`;
-  }
-  return `${Math.max(1, totalSeconds)} sec`;
+  return formatTotalDuration(totalMs);
 }
 
 export function AlbumHeader({
@@ -40,16 +35,22 @@ export function AlbumHeader({
   onPlayAlbum,
   onAddAlbumToPlaylist,
 }: AlbumHeaderProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const releaseYear = formatReleaseYear(album.releaseDate);
   const firstArtistId = album.artistIds[0];
 
   const trackCountText = (() => {
     if (album.totalTracks !== null) {
-      return `${album.totalTracks} ${album.totalTracks === 1 ? 'track' : 'tracks'}`;
+      return isVi
+        ? `${album.totalTracks} bài hát`
+        : `${album.totalTracks} ${album.totalTracks === 1 ? 'track' : 'tracks'}`;
     }
     if (tracks.length > 0) {
       const suffix = hasMoreTracks ? '+' : '';
-      return `${tracks.length}${suffix} ${tracks.length === 1 && !hasMoreTracks ? 'track' : 'tracks'}`;
+      return isVi
+        ? `${tracks.length}${suffix} bài hát`
+        : `${tracks.length}${suffix} ${tracks.length === 1 && !hasMoreTracks ? 'track' : 'tracks'}`;
     }
     return null;
   })();
@@ -77,10 +78,10 @@ export function AlbumHeader({
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            Album
+            {t('album.typeEyebrow')}
             {releaseYear ? ` · ${releaseYear}` : ''}
           </span>
-          <Badge tone="demo">Audio Album</Badge>
+          <Badge tone="demo">{t('album.badge')}</Badge>
         </div>
 
         <div>
@@ -136,34 +137,41 @@ export function AlbumHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
           {onPlayAlbum && tracks.length > 0 && (
-            <Button
+            <TooltipIconButton
               variant="primary"
+              size="lg"
+              tooltipAlign="left"
+              label={t('album.playAlbum')}
               onClick={() => onPlayAlbum(tracks, album)}
-              leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-            >
-              Play album
-            </Button>
+              icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
+            />
           )}
 
           {onAddAlbumToPlaylist && tracks.length > 0 && (
-            <Button
+            <TooltipIconButton
               variant="secondary"
+              size="md"
+              label={t('common.addToPlaylist')}
               onClick={() => onAddAlbumToPlaylist(album, tracks)}
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            >
-              Add to playlist
-            </Button>
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            />
           )}
 
           {firstArtistId && (
             <Link
               to={`/artist/${encodeURIComponent(firstArtistId)}`}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
+              aria-label={isVi ? 'Xem nghệ sĩ' : 'View artist'}
+              className="group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)] transition-colors duration-150 hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span>View artist</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+              >
+                {isVi ? 'Xem nghệ sĩ' : 'View artist'}
+              </span>
             </Link>
           )}
         </div>

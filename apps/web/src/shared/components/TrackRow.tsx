@@ -1,11 +1,68 @@
 import type { TrackDto } from '@melofy/shared';
-import { AudioLines, Heart, MoreHorizontal, Play } from 'lucide-react';
+import { AudioLines, Heart, ListMusic, MoreHorizontal, Play } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn.js';
 import { formatDuration, formatPlayCount } from '../utils/format.js';
 import { Dropdown, type DropdownItem } from './Dropdown.js';
 import { IconButton } from './IconButton.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
+
+export interface TrackListHeaderProps {
+  showAlbum?: boolean;
+  showPlayCount?: boolean;
+  hasActions?: boolean;
+  actionsLabel?: string;
+  actionsWidthClassName?: string;
+  className?: string;
+}
+
+/**
+ * Column header paired with `<TrackRow />` using identical flex widths and padding
+ * so `#`, `Title`, `Album`, `Plays`, `Time`, and trailing actions align cleanly.
+ */
+export function TrackListHeader({
+  showAlbum = true,
+  showPlayCount = true,
+  hasActions = false,
+  actionsLabel,
+  actionsWidthClassName,
+  className,
+}: TrackListHeaderProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div
+      className={cn(
+        'hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex',
+        className,
+      )}
+    >
+      <span className="w-8 shrink-0 text-center">#</span>
+      <div className="flex min-w-0 flex-[2] items-center gap-3">
+        <span className="w-10 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{t('common.track')}</span>
+      </div>
+      {showAlbum && <span className="min-w-0 flex-[1.2] truncate">{t('common.album')}</span>}
+      {showPlayCount && (
+        <span className="w-24 shrink-0 whitespace-nowrap text-right">{t('common.plays')}</span>
+      )}
+      <span className="w-20 shrink-0 whitespace-nowrap text-right">{t('common.time')}</span>
+      {hasActions && (
+        <span
+          className={cn(
+            'shrink-0 whitespace-nowrap text-right',
+            actionsWidthClassName ?? 'w-[76px]',
+          )}
+          aria-hidden={!actionsLabel || undefined}
+        >
+          {actionsLabel ?? null}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export interface TrackRowProps {
   track: TrackDto;
@@ -15,9 +72,13 @@ export interface TrackRowProps {
   isLiked?: boolean;
   showAlbum?: boolean;
   showPlayCount?: boolean;
+  reserveActionSpace?: boolean;
+  actionsWidthClassName?: string;
   onPlay?: (track: TrackDto) => void;
   onToggleLike?: (track: TrackDto) => void;
+  onAddToPlaylist?: (track: TrackDto) => void;
   likeDisabled?: boolean;
+  trailingSlot?: ReactNode;
   actions?: readonly DropdownItem[];
   className?: string;
 }
@@ -30,15 +91,35 @@ export function TrackRow({
   isLiked = false,
   showAlbum = true,
   showPlayCount = true,
+  reserveActionSpace = false,
+  actionsWidthClassName,
   onPlay,
   onToggleLike,
+  onAddToPlaylist,
   likeDisabled = false,
+  trailingSlot,
   actions,
   className,
 }: TrackRowProps) {
+  const { t } = useTranslation();
   const artistsLabel =
     track.artistNames.length > 0 ? track.artistNames.join(', ') : 'Unknown artist';
   const canPlay = Boolean(onPlay);
+  const mergedActions: DropdownItem[] = [
+    ...(actions ?? []),
+    ...(onAddToPlaylist
+      ? [
+          {
+            id: 'add-to-playlist',
+            label: t('common.addToPlaylist'),
+            icon: <ListMusic className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => onAddToPlaylist(track),
+          },
+        ]
+      : []),
+  ];
+  const hasTrailing =
+    reserveActionSpace || Boolean(onToggleLike || trailingSlot || mergedActions.length > 0);
 
   return (
     <div
@@ -74,30 +155,32 @@ export function TrackRow({
         )}
       </div>
 
-      <img
-        src={track.coverUrl ?? PLACEHOLDER_COVER}
-        alt={`${track.title} cover`}
-        loading="lazy"
-        onError={(event) => {
-          event.currentTarget.src = PLACEHOLDER_COVER;
-        }}
-        className="h-10 w-10 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
-      />
+      <div className="flex min-w-0 flex-[2] items-center gap-3">
+        <img
+          src={track.coverUrl ?? PLACEHOLDER_COVER}
+          alt={`${track.title} cover`}
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.src = PLACEHOLDER_COVER;
+          }}
+          className="h-10 w-10 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
+        />
 
-      <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            'truncate text-sm font-medium',
-            isActive ? 'font-semibold text-[var(--melofy-accent)]' : 'text-[var(--melofy-text)]',
-          )}
-        >
-          {track.title}
-        </p>
-        <p className="truncate text-xs text-[var(--melofy-muted)]">{artistsLabel}</p>
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              'truncate text-sm font-medium',
+              isActive ? 'font-semibold text-[var(--melofy-accent)]' : 'text-[var(--melofy-text)]',
+            )}
+          >
+            {track.title}
+          </p>
+          <p className="truncate text-xs text-[var(--melofy-muted)]">{artistsLabel}</p>
+        </div>
       </div>
 
       {showAlbum && (
-        <p className="hidden min-w-0 flex-1 truncate text-xs text-[var(--melofy-muted)] md:block">
+        <p className="hidden min-w-0 flex-[1.2] truncate text-xs text-[var(--melofy-muted)] md:block">
           {track.albumTitle}
         </p>
       )}
@@ -105,43 +188,54 @@ export function TrackRow({
       {showPlayCount && (
         <span
           data-testid={`track-play-count-${track.id}`}
-          className="hidden shrink-0 tabular-nums text-xs text-[var(--melofy-muted)] sm:inline-block"
+          className="hidden w-24 shrink-0 text-right tabular-nums text-xs text-[var(--melofy-muted)] sm:block"
         >
           {formatPlayCount(track.playCount)}
         </span>
       )}
 
-      <span className="shrink-0 tabular-nums text-xs text-[var(--melofy-muted)]">
+      <span className="w-20 shrink-0 text-right tabular-nums text-xs text-[var(--melofy-muted)]">
         {formatDuration(track.durationMs)}
       </span>
 
-      {onToggleLike && (
-        <IconButton
-          label={isLiked ? `Remove ${track.title} from liked songs` : `Like ${track.title}`}
-          aria-pressed={isLiked}
-          size="sm"
-          disabled={likeDisabled}
-          onClick={() => onToggleLike(track)}
-          icon={
-            <Heart
-              className={cn(
-                'h-4 w-4',
-                isLiked
-                  ? 'fill-[var(--melofy-accent)] text-[var(--melofy-accent)]'
-                  : 'text-[var(--melofy-muted)]',
-              )}
-              aria-hidden="true"
+      {hasTrailing && (
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-end gap-1',
+            actionsWidthClassName ?? 'min-w-[76px]',
+          )}
+        >
+          {onToggleLike && (
+            <IconButton
+              label={isLiked ? `Remove ${track.title} from liked songs` : `Like ${track.title}`}
+              aria-pressed={isLiked}
+              size="sm"
+              disabled={likeDisabled}
+              onClick={() => onToggleLike(track)}
+              icon={
+                <Heart
+                  className={cn(
+                    'h-4 w-4',
+                    isLiked
+                      ? 'fill-[var(--melofy-accent)] text-[var(--melofy-accent)]'
+                      : 'text-[var(--melofy-muted)]',
+                  )}
+                  aria-hidden="true"
+                />
+              }
             />
-          }
-        />
-      )}
+          )}
 
-      {actions && actions.length > 0 && (
-        <Dropdown
-          triggerLabel={`More actions for ${track.title}`}
-          triggerIcon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
-          items={actions}
-        />
+          {trailingSlot}
+
+          {mergedActions.length > 0 && (
+            <Dropdown
+              triggerLabel={`More actions for ${track.title}`}
+              triggerIcon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+              items={mergedActions}
+            />
+          )}
+        </div>
       )}
     </div>
   );

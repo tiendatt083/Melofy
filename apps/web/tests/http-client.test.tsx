@@ -305,4 +305,58 @@ describe('A05 HTTP client, error normalization & contract mock API', () => {
     expect(asyncHook.result.current.error).toBeNull();
     expect(asyncHook.result.current.isLoading).toBe(false);
   });
+
+  it('preserves X-CSRF-Token on FormData mutations without overriding multipart Content-Type and maps 413 PAYLOAD_TOO_LARGE', async () => {
+    setCsrfToken('csrf_multipart_test');
+    let observedContentType: unknown;
+    let observedCsrf: string | undefined;
+
+    const multipartClient = createApiClient({
+      adapter: async (config) => {
+        const headers = AxiosHeaders.from(config.headers);
+        observedContentType = headers.get('Content-Type');
+        observedCsrf = String(headers.get('X-CSRF-Token') ?? '');
+
+        if (config.url === '/creator/tracks') {
+          const response413 = {
+            status: 413,
+            statusText: 'Payload Too Large',
+            headers: new AxiosHeaders(),
+            config,
+            data: 'Request Entity Too Large',
+          } as AxiosResponse;
+          throw new AxiosError(
+            'Request Entity Too Large',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            response413,
+          );
+        }
+
+        return {
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          config,
+          data: { success: true, data: { ok: true } },
+        } as AxiosResponse;
+      },
+    });
+
+    const typed = createTypedApiHelpers(multipartClient);
+    const form = new FormData();
+    form.append('name', 'Test Artist');
+
+    const res = await typed.post<{ ok: boolean }>('/creator/artists', form);
+    expect(res.ok).toBe(true);
+    expect(observedCsrf).toBe('csrf_multipart_test');
+    expect(observedContentType).not.toBe('application/json');
+
+    await expect(typed.post('/creator/tracks', form)).rejects.toMatchObject({
+      status: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Uploaded file exceeds the maximum allowed size.',
+    });
+  });
 });

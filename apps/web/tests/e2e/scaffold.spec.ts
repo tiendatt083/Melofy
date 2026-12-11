@@ -14,7 +14,7 @@ test.describe('A01/A02 frontend scaffold & design tokens E2E', () => {
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Music for every mood.' })).toBeVisible();
-    await expect(page.getByText('Audio Ready').first()).toBeVisible();
+    await expect(page.getByRole('contentinfo', { name: 'Player bar' })).toBeVisible();
 
     const tokens = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
@@ -28,7 +28,9 @@ test.describe('A01/A02 frontend scaffold & design tokens E2E', () => {
     expect(tokens.primary).toBe('#7c3aed');
     expect(['#0f0f14', '#f8fafc']).toContain(tokens.bg);
 
-    await page.getByRole('link', { name: 'Search' }).click();
+    await page
+      .getByRole('searchbox', { name: 'Quick search tracks, albums, and artists' })
+      .press('Enter');
     await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible();
 
     await page.reload();

@@ -54,7 +54,9 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
       if (csrfToken) {
         headers.set(MELOFY_LIMITS.CSRF_HEADER, csrfToken);
       }
-      if (config.data !== undefined && !headers.hasContentType()) {
+      if (config.data instanceof FormData) {
+        headers.delete('Content-Type');
+      } else if (config.data !== undefined && !headers.hasContentType()) {
         headers.setContentType('application/json');
       }
     }

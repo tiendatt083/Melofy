@@ -1,8 +1,9 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { NowPlayingPanel, PlayerBar } from '../features/player/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
+import { RouteSkeleton } from '../shared/components/Skeleton.js';
 import { MobileBottomChrome, MobileNavDrawer } from './MobileLayout.js';
 import { Sidebar } from './Sidebar.js';
 import { Topbar } from './Topbar.js';
@@ -58,7 +59,7 @@ export function MainLayout({ children }: MainLayoutProps) {
             tabIndex={-1}
             className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8"
           >
-            {children ?? <Outlet />}
+            <Suspense fallback={<RouteSkeleton />}>{children ?? <Outlet />}</Suspense>
           </main>
         </div>
 

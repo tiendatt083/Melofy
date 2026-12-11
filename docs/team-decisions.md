@@ -100,6 +100,6 @@
   - `GET /api/v1/music/tracks/demo-track-001/similar?limit=2` → `200 { "success": true, "data": [ { "track": TrackDto, "reason": "co_listened", "score": 0.71 }, { "track": TrackDto, "reason": "same_album", "score": 0 } ] }`
   - `GET /api/v1/recommendations/for-you` without a session → `401 UNAUTHENTICATED`.
 - **Privacy:** a `co_listened` pair needs at least 2 distinct users, so the public endpoint cannot reveal one user's listening. Guest plays are not used.
-- **UI / API / DB Impact & Migration:** no DB migration. API work in `B23`, UI work in `A25`. The UI shows the `reason` as plain text and must not present `score` as a percentage or call the feature "AI that understands your taste".
-- **Required Tests:** shared schema tests (`S05`); API integration tests for the privacy guard, `HIDDEN` exclusion, limits, `401` and `429` (`B23`); UI states and Playwright flow (`A25`).
+- **UI / API / DB Impact & Migration:** no DB migration. API work in `B23`, UI work in `A26`. The UI shows the `reason` as plain text and must not present `score` as a percentage or call the feature "AI that understands your taste".
+- **Required Tests:** shared schema tests (`S05`); API integration tests for the privacy guard, `HIDDEN` exclusion, limits, `401` and `429` (`B23`); UI states and Playwright flow (`A26`).
 - **Approval:** A [ ] (pending PR review) / B [x] (2026-12-11)

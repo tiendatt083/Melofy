@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,17 +32,19 @@ describe('A01 frontend scaffold', () => {
     expect(
       await screen.findByRole('heading', { name: 'Music for every mood.' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Role: Guest')).toBeInTheDocument();
-    expect(screen.getByText('Audio Ready')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('Guest'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Melofy Audio Player')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
   });
 
-  it('renders deep-linked scaffold routes directly', () => {
+  it('renders deep-linked scaffold routes directly', async () => {
     renderAtRoute('/search');
-    expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
 
     renderAtRoute('/queue');
-    expect(screen.getByRole('heading', { name: 'Play queue' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Play queue' })).toBeInTheDocument();
   });
 
   it('renders 404 page on unknown routes and navigates back home', async () => {

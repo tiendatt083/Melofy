@@ -66,7 +66,7 @@ function rankArtists(db: DbClient, since: Date | null, take: number, skip: numbe
     ${window}
     SELECT ta.artist_id AS id, ${metric}::bigint AS plays FROM track_artists ta
     JOIN tracks t ON t.id = ta.track_id AND t.status = 'PUBLISHED'
-    JOIN artists a ON a.id = ta.artist_id
+    JOIN artists a ON a.id = ta.artist_id AND a.status = 'PUBLISHED'
     ${recentJoin}
     GROUP BY ta.artist_id, a.name
     ORDER BY plays DESC, SUM(t.play_count) DESC, a.name ASC, ta.artist_id ASC

@@ -1,7 +1,13 @@
 import type {
+  AdminAlbumDetailDto,
+  AdminAlbumSummaryDto,
+  AdminArtistDetailDto,
+  AdminArtistSummaryDto,
+  AdminTrackModerationDto,
   AlbumDto,
   ApiError,
   ArtistDto,
+  CreatorRequestDto,
   HomeResponseDto,
   PlaylistDetailDto,
   PlaylistSummaryDto,
@@ -13,6 +19,15 @@ import type {
   TrackDto,
 } from '@melofy/shared';
 import {
+  AdminAlbumVisibilitySchema,
+  AdminArtistVisibilitySchema,
+  AdminTrackVisibilitySchema,
+  AdminUserRolePatchSchema,
+  CreatorAlbumUpsertSchema,
+  CreatorArtistUpsertSchema,
+  CreatorRequestCreateSchema,
+  CreatorRequestReviewSchema,
+  CreatorTrackPatchSchema,
   DEMO_ALBUMS,
   DEMO_ARTISTS,
   DEMO_HOME_FEATURED,
@@ -199,6 +214,16 @@ function parseLimitOffset(
   return { limit, offset };
 }
 
+function clonePlaylist(playlist: PlaylistDetailDto): PlaylistDetailDto {
+  return {
+    ...playlist,
+    tracks: playlist.tracks.map((item) => ({
+      ...item,
+      track: { ...item.track },
+    })),
+  };
+}
+
 function paginate<T>(items: readonly T[], limit: number, offset: number) {
   const sliced = items.slice(offset, offset + limit);
   return {
@@ -243,6 +268,27 @@ function requireAuth(
     }
   }
   return null;
+}
+
+function readFormFields(body: unknown): Record<string, unknown> {
+  if (body instanceof FormData) {
+    const out: Record<string, unknown> = {};
+    body.forEach((value, key) => {
+      if (typeof value === 'string') {
+        out[key] = value;
+      } else {
+        out[key] = value;
+      }
+    });
+    return out;
+  }
+  return (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+}
+
+function getCreatorScopeUserId(): string | null {
+  const user = getMockState().authenticatedUser;
+  if (!user) return null;
+  return user.role === 'ADMIN' ? null : user.id;
 }
 
 export const contractMockAdapter: AxiosAdapter = async (config) => {
@@ -361,6 +407,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     state.playlists = [];
     state.liked = [];
     state.history = [];
+    state.creatorRequest = null;
     return buildSuccessResponse(config, 204, undefined);
   }
 
@@ -659,7 +706,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         tracks: [],
       };
       state.playlists.unshift(created);
-      return buildSuccessResponse(config, 201, { success: true, data: created });
+      return buildSuccessResponse(config, 201, { success: true, data: clonePlaylist(created) });
     }
   }
 
@@ -675,7 +722,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
 
     if (segments.length === 1) {
       if (method === 'GET') {
-        return buildSuccessResponse(config, 200, { success: true, data: playlist });
+        return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
       }
       if (method === 'PATCH') {
         const parsed = PlaylistPatchSchema.safeParse(parsedBody);
@@ -689,7 +736,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         if (parsed.data.description !== undefined) playlist.description = parsed.data.description;
         playlist.version += 1;
         playlist.updatedAt = new Date().toISOString();
-        return buildSuccessResponse(config, 200, { success: true, data: playlist });
+        return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
       }
       if (method === 'DELETE') {
         const versionRaw = params.get('version');
@@ -734,11 +781,11 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         itemId: nextMockUuid(),
         position: playlist.tracks.length,
         addedAt: now,
-        track,
+        track: { ...track },
       });
       playlist.version += 1;
       playlist.updatedAt = now;
-      return buildSuccessResponse(config, 201, { success: true, data: playlist });
+      return buildSuccessResponse(config, 201, { success: true, data: clonePlaylist(playlist) });
     }
 
     if (
@@ -775,7 +822,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       }));
       playlist.version += 1;
       playlist.updatedAt = new Date().toISOString();
-      return buildSuccessResponse(config, 200, { success: true, data: playlist });
+      return buildSuccessResponse(config, 200, { success: true, data: clonePlaylist(playlist) });
     }
 
     if (segments.length === 3 && segments[1] === 'tracks' && method === 'DELETE') {
@@ -948,6 +995,730 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         success: true,
         data: { theme: state.theme, updatedAt: new Date().toISOString() },
       });
+    }
+  }
+
+  // --- Creator Requests ---
+  if (method === 'GET' && path === '/creator-requests/me') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: state.creatorRequest,
+    });
+  }
+
+  if (method === 'POST' && path === '/creator-requests') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    if (state.authenticatedUser?.role !== 'USER') {
+      throw buildErrorResponse(
+        config,
+        403,
+        'FORBIDDEN',
+        'Only standard USER accounts can apply to become a Creator',
+      );
+    }
+    if (state.creatorRequest?.status === 'PENDING') {
+      throw buildErrorResponse(
+        config,
+        409,
+        'CREATOR_REQUEST_EXISTS',
+        'A pending Creator application already exists',
+      );
+    }
+    const parsed = CreatorRequestCreateSchema.safeParse(parsedBody);
+    if (!parsed.success) {
+      throw buildErrorResponse(
+        config,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid Creator application payload',
+      );
+    }
+    const now = new Date().toISOString();
+    const created: CreatorRequestDto = {
+      id: nextMockUuid(),
+      userId: state.authenticatedUser.id,
+      stageName: parsed.data.stageName,
+      bio: parsed.data.bio,
+      portfolioUrl: parsed.data.portfolioUrl ?? null,
+      status: 'PENDING',
+      reviewedBy: null,
+      reviewNote: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.creatorRequest = created;
+    if (state.authenticatedUser) {
+      state.authenticatedUser.creatorRequestStatus = 'PENDING';
+    }
+    return buildSuccessResponse(config, 201, {
+      success: true,
+      data: created,
+    });
+  }
+
+  if (method === 'PATCH' && path === '/users/me/avatar') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    const fields = readFormFields(parsedBody);
+    const avatar = fields.avatar instanceof File ? fields.avatar : null;
+    if (!avatar) {
+      throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Avatar image file is required');
+    }
+    const nextAvatarUrl = `/api/v1/media/uploads/covers/${encodeURIComponent(avatar.name)}`;
+    state.authenticatedUser = {
+      ...state.authenticatedUser!,
+      avatarUrl: nextAvatarUrl,
+    };
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: state.authenticatedUser,
+    });
+  }
+
+  // --- Creator Studio ---
+  if (path.startsWith('/creator/')) {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    const role = state.authenticatedUser?.role;
+    if (role !== 'CREATOR' && role !== 'ADMIN') {
+      throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+    }
+    const scopeUserId = getCreatorScopeUserId();
+    const isOwned = (ownerUserId: string | null | undefined) =>
+      scopeUserId === null || ownerUserId === scopeUserId;
+
+    if (path === '/creator/artists') {
+      if (method === 'GET') {
+        const page = parseLimitOffset(params);
+        if (!page) {
+          throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+        }
+        const owned = state.artists.filter((artist) => isOwned(artist.ownerUserId));
+        const paged = paginate(owned, page.limit, page.offset);
+        return buildSuccessResponse(config, 200, {
+          success: true,
+          data: paged.items,
+          pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+        });
+      }
+      if (method === 'POST') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
+        const fields = readFormFields(parsedBody);
+        const parsed = CreatorArtistUpsertSchema.safeParse({
+          name: typeof fields.name === 'string' ? fields.name : '',
+          bio:
+            typeof fields.bio === 'string' && fields.bio.trim().length > 0
+              ? fields.bio.trim()
+              : null,
+        });
+        if (!parsed.success) {
+          throw buildErrorResponse(
+            config,
+            400,
+            'VALIDATION_ERROR',
+            parsed.error.issues[0]?.message ?? 'Invalid artist input',
+          );
+        }
+        const cover = fields.cover instanceof File ? fields.cover : null;
+        const created: ArtistDto = {
+          id: `creator-artist-${nextMockUuid()}`,
+          name: parsed.data.name,
+          bio: parsed.data.bio ?? null,
+          coverUrl: cover ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}` : null,
+          ownerUserId: state.authenticatedUser!.id,
+        };
+        state.artists.unshift(created);
+        return buildSuccessResponse(config, 201, { success: true, data: created });
+      }
+    }
+
+    if (path.startsWith('/creator/artists/')) {
+      const artistId = decodeURIComponent(path.slice('/creator/artists/'.length));
+      const idx = state.artists.findIndex((a) => a.id === artistId && isOwned(a.ownerUserId));
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
+      }
+      if (method === 'PATCH') {
+        const fields = readFormFields(parsedBody);
+        const target = state.artists[idx]!;
+        const nextName =
+          typeof fields.name === 'string' && fields.name.trim().length > 0
+            ? fields.name.trim()
+            : target.name;
+        const nextBio =
+          fields.bio !== undefined
+            ? typeof fields.bio === 'string' && fields.bio.trim().length > 0
+              ? fields.bio.trim()
+              : null
+            : target.bio;
+        const cover = fields.cover instanceof File ? fields.cover : null;
+        const updated: ArtistDto = {
+          ...target,
+          name: nextName,
+          bio: nextBio,
+          coverUrl: cover
+            ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+            : target.coverUrl,
+        };
+        state.artists[idx] = updated;
+        return buildSuccessResponse(config, 200, { success: true, data: updated });
+      }
+      if (method === 'DELETE') {
+        state.artists.splice(idx, 1);
+        const removedAlbumIds = new Set(
+          state.albums.filter((a) => a.artistIds.includes(artistId)).map((a) => a.id),
+        );
+        state.albums = state.albums.filter((a) => !removedAlbumIds.has(a.id));
+        state.tracks = state.tracks.filter((t) => !removedAlbumIds.has(t.albumId));
+        return buildSuccessResponse(config, 204, undefined);
+      }
+    }
+
+    if (path === '/creator/albums') {
+      if (method === 'GET') {
+        const page = parseLimitOffset(params);
+        if (!page) {
+          throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+        }
+        const owned = state.albums.filter((album) => isOwned(album.ownerUserId));
+        const paged = paginate(owned, page.limit, page.offset);
+        return buildSuccessResponse(config, 200, {
+          success: true,
+          data: paged.items,
+          pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+        });
+      }
+      if (method === 'POST') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
+        const fields = readFormFields(parsedBody);
+        const parsed = CreatorAlbumUpsertSchema.safeParse({
+          title: typeof fields.title === 'string' ? fields.title : '',
+          releaseDate:
+            typeof fields.releaseDate === 'string' && fields.releaseDate.trim().length > 0
+              ? fields.releaseDate.trim()
+              : null,
+        });
+        const targetArtistId = typeof fields.artistId === 'string' ? fields.artistId : '';
+        const artist = state.artists.find((a) => a.id === targetArtistId && isOwned(a.ownerUserId));
+        if (!artist) {
+          throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
+        }
+        if (!parsed.success) {
+          throw buildErrorResponse(
+            config,
+            400,
+            'VALIDATION_ERROR',
+            parsed.error.issues[0]?.message ?? 'Invalid album input',
+          );
+        }
+        const cover = fields.cover instanceof File ? fields.cover : null;
+        const created: AlbumDto = {
+          id: `creator-album-${nextMockUuid()}`,
+          title: parsed.data.title,
+          artistIds: [artist.id],
+          artistNames: [artist.name],
+          coverUrl: cover ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}` : null,
+          releaseDate: parsed.data.releaseDate ?? null,
+          totalTracks: 0,
+          ownerUserId: state.authenticatedUser!.id,
+        };
+        state.albums.unshift(created);
+        return buildSuccessResponse(config, 201, { success: true, data: created });
+      }
+    }
+
+    if (path.startsWith('/creator/albums/')) {
+      const albumId = decodeURIComponent(path.slice('/creator/albums/'.length));
+      const idx = state.albums.findIndex((a) => a.id === albumId && isOwned(a.ownerUserId));
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
+      }
+      if (method === 'PATCH') {
+        const fields = readFormFields(parsedBody);
+        const target = state.albums[idx]!;
+        const cover = fields.cover instanceof File ? fields.cover : null;
+        const updated: AlbumDto = {
+          ...target,
+          title:
+            typeof fields.title === 'string' && fields.title.trim().length > 0
+              ? fields.title.trim()
+              : target.title,
+          releaseDate:
+            fields.releaseDate !== undefined
+              ? typeof fields.releaseDate === 'string' && fields.releaseDate.trim().length > 0
+                ? fields.releaseDate.trim()
+                : null
+              : target.releaseDate,
+          coverUrl: cover
+            ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+            : target.coverUrl,
+        };
+        state.albums[idx] = updated;
+        return buildSuccessResponse(config, 200, { success: true, data: updated });
+      }
+      if (method === 'DELETE') {
+        state.albums.splice(idx, 1);
+        state.tracks = state.tracks.filter((t) => t.albumId !== albumId);
+        return buildSuccessResponse(config, 204, undefined);
+      }
+    }
+
+    if (path === '/creator/tracks') {
+      if (role !== 'CREATOR') {
+        throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+      }
+      if (method === 'GET') {
+        const page = parseLimitOffset(params);
+        if (!page) {
+          throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+        }
+        const owned = state.tracks.filter((track) => isOwned(track.ownerUserId));
+        const paged = paginate(owned, page.limit, page.offset);
+        return buildSuccessResponse(config, 200, {
+          success: true,
+          data: paged.items,
+          pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+        });
+      }
+      if (method === 'POST') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
+        const fields = readFormFields(parsedBody);
+        const audio = fields.audio instanceof File ? fields.audio : null;
+        if (!audio) {
+          throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Audio file is required');
+        }
+        const title = typeof fields.title === 'string' ? fields.title.trim() : '';
+        const albumId = typeof fields.albumId === 'string' ? fields.albumId : '';
+        const album = state.albums.find((a) => a.id === albumId && isOwned(a.ownerUserId));
+        if (!album) {
+          throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
+        }
+        if (!title) {
+          throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Track title is required');
+        }
+        const rawTrackNumber =
+          typeof fields.trackNumber === 'string' ? Number(fields.trackNumber) : NaN;
+        const albumTrackCount = state.tracks.filter((t) => t.albumId === album.id).length;
+        const rawDuration =
+          typeof fields.durationMs === 'string' ? Number(fields.durationMs) : 20_000;
+        const cover = fields.cover instanceof File ? fields.cover : null;
+        const created: TrackDto = {
+          id: `creator-track-${nextMockUuid()}`,
+          title,
+          artistIds: [...album.artistIds],
+          artistNames: [...album.artistNames],
+          albumId: album.id,
+          albumTitle: album.title,
+          trackNumber:
+            Number.isInteger(rawTrackNumber) && rawTrackNumber > 0
+              ? rawTrackNumber
+              : albumTrackCount + 1,
+          durationMs: Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 20_000,
+          audioUrl: `/api/v1/media/audio/${encodeURIComponent(audio.name)}`,
+          coverUrl: cover
+            ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+            : album.coverUrl,
+          playCount: 0,
+          status: 'PUBLISHED',
+          ownerUserId: state.authenticatedUser!.id,
+          createdAt: new Date().toISOString(),
+        };
+        state.tracks.unshift(created);
+        album.totalTracks = (album.totalTracks ?? 0) + 1;
+        return buildSuccessResponse(config, 201, { success: true, data: created });
+      }
+    }
+
+    if (path.startsWith('/creator/tracks/')) {
+      const trackId = decodeURIComponent(path.slice('/creator/tracks/'.length));
+      const idx = state.tracks.findIndex((t) => t.id === trackId && isOwned(t.ownerUserId));
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
+      }
+      if (method === 'PATCH') {
+        const parsed = CreatorTrackPatchSchema.safeParse(parsedBody);
+        if (!parsed.success) {
+          throw buildErrorResponse(
+            config,
+            400,
+            'VALIDATION_ERROR',
+            parsed.error.issues[0]?.message ?? 'Invalid track update payload',
+          );
+        }
+        const target = state.tracks[idx]!;
+        const updated: TrackDto = {
+          ...target,
+          ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
+          ...(parsed.data.trackNumber !== undefined
+            ? { trackNumber: parsed.data.trackNumber }
+            : {}),
+        };
+        state.tracks[idx] = updated;
+        return buildSuccessResponse(config, 200, { success: true, data: updated });
+      }
+      if (method === 'DELETE') {
+        const target = state.tracks[idx]!;
+        state.tracks.splice(idx, 1);
+        const album = state.albums.find((a) => a.id === target.albumId);
+        if (album && album.totalTracks) {
+          album.totalTracks = Math.max(0, album.totalTracks - 1);
+        }
+        return buildSuccessResponse(config, 204, undefined);
+      }
+    }
+  }
+
+  // --- Admin Console ---
+  if (path.startsWith('/admin/')) {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    if (state.authenticatedUser?.role !== 'ADMIN') {
+      throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Admin role required');
+    }
+
+    if (method === 'GET' && path === '/admin/artists') {
+      const page = parseLimitOffset(params);
+      if (!page) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+      }
+      const statusParam = params.get('status');
+      const q = (params.get('q') ?? '').trim().toLowerCase();
+      const summaries: AdminArtistSummaryDto[] = state.artists
+        .map((artist) => ({
+          ...artist,
+          status: artist.status ?? 'PUBLISHED',
+          albumCount: state.albums.filter((album) => album.artistIds.includes(artist.id)).length,
+          trackCount: state.tracks.filter((track) => track.artistIds.includes(artist.id)).length,
+          ownerDisplayName:
+            state.adminUsers.find((u) => u.id === artist.ownerUserId)?.displayName ?? null,
+        }))
+        .filter((artist) => (!statusParam ? true : artist.status === statusParam))
+        .filter((artist) => (!q ? true : artist.name.toLowerCase().includes(q)));
+      const paged = paginate(summaries, page.limit, page.offset);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: paged.items,
+        pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+      });
+    }
+
+    if (method === 'PATCH' && path.startsWith('/admin/artists/') && path.endsWith('/visibility')) {
+      const artistId = decodeURIComponent(
+        path.slice('/admin/artists/'.length, -'/visibility'.length),
+      );
+      const parsed = AdminArtistVisibilitySchema.safeParse(parsedBody);
+      if (!parsed.success) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid artist status');
+      }
+      const idx = state.artists.findIndex((a) => a.id === artistId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
+      }
+      const updatedArtist: ArtistDto = { ...state.artists[idx]!, status: parsed.data.status };
+      state.artists[idx] = updatedArtist;
+      state.tracks = state.tracks.map((track) =>
+        track.artistIds.includes(artistId) ? { ...track, status: parsed.data.status } : track,
+      );
+      const summary: AdminArtistSummaryDto = {
+        ...updatedArtist,
+        status: updatedArtist.status ?? 'PUBLISHED',
+        albumCount: state.albums.filter((album) => album.artistIds.includes(artistId)).length,
+        trackCount: state.tracks.filter((track) => track.artistIds.includes(artistId)).length,
+        ownerDisplayName:
+          state.adminUsers.find((u) => u.id === updatedArtist.ownerUserId)?.displayName ?? null,
+      };
+      return buildSuccessResponse(config, 200, { success: true, data: summary });
+    }
+
+    if (method === 'GET' && path.startsWith('/admin/artists/')) {
+      const artistId = decodeURIComponent(path.slice('/admin/artists/'.length));
+      const artist = state.artists.find((a) => a.id === artistId);
+      if (!artist) {
+        throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
+      }
+      const albums = state.albums.filter((album) => album.artistIds.includes(artistId));
+      const tracks = state.tracks.filter((track) => track.artistIds.includes(artistId));
+      const detail: AdminArtistDetailDto = {
+        artist: {
+          ...artist,
+          status: artist.status ?? 'PUBLISHED',
+          albumCount: albums.length,
+          trackCount: tracks.length,
+          ownerDisplayName:
+            state.adminUsers.find((u) => u.id === artist.ownerUserId)?.displayName ?? null,
+        },
+        albums,
+        tracks,
+      };
+      return buildSuccessResponse(config, 200, { success: true, data: detail });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/admin/artists/')) {
+      const artistId = decodeURIComponent(path.slice('/admin/artists/'.length));
+      const idx = state.artists.findIndex((a) => a.id === artistId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
+      }
+      state.artists.splice(idx, 1);
+      state.albums = state.albums.filter((album) => !album.artistIds.includes(artistId));
+      state.tracks = state.tracks.filter((track) => !track.artistIds.includes(artistId));
+      return buildSuccessResponse(config, 204, undefined);
+    }
+
+    if (method === 'GET' && path === '/admin/albums') {
+      const page = parseLimitOffset(params);
+      if (!page) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+      }
+      const statusParam = params.get('status');
+      const q = (params.get('q') ?? '').trim().toLowerCase();
+      const summaries: AdminAlbumSummaryDto[] = state.albums
+        .map((album) => ({
+          ...album,
+          status: album.status ?? 'PUBLISHED',
+          totalTracks: state.tracks.filter((t) => t.albumId === album.id).length,
+          ownerDisplayName:
+            state.adminUsers.find((u) => u.id === album.ownerUserId)?.displayName ?? null,
+        }))
+        .filter((album) => (!statusParam ? true : album.status === statusParam))
+        .filter((album) =>
+          !q
+            ? true
+            : album.title.toLowerCase().includes(q) ||
+              album.artistNames.some((n) => n.toLowerCase().includes(q)),
+        );
+      const paged = paginate(summaries, page.limit, page.offset);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: paged.items,
+        pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+      });
+    }
+
+    if (method === 'PATCH' && path.startsWith('/admin/albums/') && path.endsWith('/visibility')) {
+      const albumId = decodeURIComponent(
+        path.slice('/admin/albums/'.length, -'/visibility'.length),
+      );
+      const parsed = AdminAlbumVisibilitySchema.safeParse(parsedBody);
+      if (!parsed.success) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid album status');
+      }
+      const idx = state.albums.findIndex((a) => a.id === albumId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
+      }
+      const updatedAlbum: AlbumDto = { ...state.albums[idx]!, status: parsed.data.status };
+      state.albums[idx] = updatedAlbum;
+      state.tracks = state.tracks.map((track) =>
+        track.albumId === albumId ? { ...track, status: parsed.data.status } : track,
+      );
+      const summary: AdminAlbumSummaryDto = {
+        ...updatedAlbum,
+        status: updatedAlbum.status ?? 'PUBLISHED',
+        totalTracks: state.tracks.filter((t) => t.albumId === albumId).length,
+        ownerDisplayName:
+          state.adminUsers.find((u) => u.id === updatedAlbum.ownerUserId)?.displayName ?? null,
+      };
+      return buildSuccessResponse(config, 200, { success: true, data: summary });
+    }
+
+    if (method === 'GET' && path.startsWith('/admin/albums/')) {
+      const albumId = decodeURIComponent(path.slice('/admin/albums/'.length));
+      const album = state.albums.find((a) => a.id === albumId);
+      if (!album) {
+        throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
+      }
+      const tracks = state.tracks.filter((track) => track.albumId === albumId);
+      const detail: AdminAlbumDetailDto = {
+        album: {
+          ...album,
+          status: album.status ?? 'PUBLISHED',
+          totalTracks: tracks.length,
+          ownerDisplayName:
+            state.adminUsers.find((u) => u.id === album.ownerUserId)?.displayName ?? null,
+        },
+        tracks,
+      };
+      return buildSuccessResponse(config, 200, { success: true, data: detail });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/admin/albums/')) {
+      const albumId = decodeURIComponent(path.slice('/admin/albums/'.length));
+      const idx = state.albums.findIndex((a) => a.id === albumId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
+      }
+      state.albums.splice(idx, 1);
+      state.tracks = state.tracks.filter((track) => track.albumId !== albumId);
+      return buildSuccessResponse(config, 204, undefined);
+    }
+
+    if (method === 'GET' && path === '/admin/tracks') {
+      const page = parseLimitOffset(params);
+      if (!page) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+      }
+      const statusParam = params.get('status');
+      const q = (params.get('q') ?? '').trim().toLowerCase();
+      const filtered: AdminTrackModerationDto[] = state.tracks
+        .filter((track) => (!statusParam ? true : track.status === statusParam))
+        .filter((track) => {
+          if (!q) return true;
+          return (
+            track.title.toLowerCase().includes(q) ||
+            track.albumTitle.toLowerCase().includes(q) ||
+            track.artistNames.some((name) => name.toLowerCase().includes(q))
+          );
+        })
+        .map((track) => ({
+          ...track,
+          ownerDisplayName: track.artistNames[0] ?? 'Melofy Creator',
+        }));
+      const paged = paginate(filtered, page.limit, page.offset);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: paged.items,
+        pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+      });
+    }
+
+    if (method === 'PATCH' && path.startsWith('/admin/tracks/') && path.endsWith('/visibility')) {
+      const trackId = decodeURIComponent(
+        path.slice('/admin/tracks/'.length, -'/visibility'.length),
+      );
+      const parsed = AdminTrackVisibilitySchema.safeParse(parsedBody);
+      if (!parsed.success) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid track status');
+      }
+      const idx = state.tracks.findIndex((t) => t.id === trackId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
+      }
+      const updated = { ...state.tracks[idx]!, status: parsed.data.status };
+      state.tracks[idx] = updated;
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: {
+          ...updated,
+          ownerDisplayName: updated.artistNames[0] ?? 'Melofy Creator',
+        },
+      });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/admin/tracks/')) {
+      const trackId = decodeURIComponent(path.slice('/admin/tracks/'.length));
+      const idx = state.tracks.findIndex((t) => t.id === trackId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
+      }
+      state.tracks.splice(idx, 1);
+      return buildSuccessResponse(config, 204, undefined);
+    }
+
+    if (method === 'GET' && path === '/admin/creator-requests') {
+      const page = parseLimitOffset(params);
+      if (!page) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+      }
+      const statusParam = params.get('status') ?? 'PENDING';
+      const filtered = state.adminCreatorRequests.filter((req) => req.status === statusParam);
+      const paged = paginate(filtered, page.limit, page.offset);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: paged.items,
+        pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+      });
+    }
+
+    if (
+      method === 'POST' &&
+      path.startsWith('/admin/creator-requests/') &&
+      (path.endsWith('/approve') || path.endsWith('/reject'))
+    ) {
+      const isApprove = path.endsWith('/approve');
+      const reqId = decodeURIComponent(
+        path.slice(
+          '/admin/creator-requests/'.length,
+          -(isApprove ? '/approve'.length : '/reject'.length),
+        ),
+      );
+      const idx = state.adminCreatorRequests.findIndex((r) => r.id === reqId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'CREATOR_REQUEST_NOT_FOUND', 'Request not found');
+      }
+      const current = state.adminCreatorRequests[idx]!;
+      if (current.status !== 'PENDING') {
+        throw buildErrorResponse(
+          config,
+          409,
+          'CREATOR_REQUEST_RESOLVED',
+          'Request already reviewed',
+        );
+      }
+      const parsed = CreatorRequestReviewSchema.safeParse(parsedBody ?? {});
+      if (!parsed.success) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid review payload');
+      }
+      const updated: CreatorRequestDto = {
+        ...current,
+        status: isApprove ? 'APPROVED' : 'REJECTED',
+        reviewedBy: state.authenticatedUser.id,
+        reviewNote: parsed.data.reviewNote ?? null,
+        updatedAt: new Date().toISOString(),
+      };
+      state.adminCreatorRequests[idx] = updated;
+      if (isApprove) {
+        const userIdx = state.adminUsers.findIndex((u) => u.id === current.userId);
+        if (userIdx >= 0 && state.adminUsers[userIdx]!.role === 'USER') {
+          state.adminUsers[userIdx] = { ...state.adminUsers[userIdx]!, role: 'CREATOR' };
+        }
+      }
+      return buildSuccessResponse(config, 200, { success: true, data: updated });
+    }
+
+    if (method === 'GET' && path === '/admin/users') {
+      const page = parseLimitOffset(params);
+      if (!page) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination params');
+      }
+      const paged = paginate(state.adminUsers, page.limit, page.offset);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: paged.items,
+        pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
+      });
+    }
+
+    if (method === 'PATCH' && path.startsWith('/admin/users/') && path.endsWith('/role')) {
+      const userId = decodeURIComponent(path.slice('/admin/users/'.length, -'/role'.length));
+      const parsed = AdminUserRolePatchSchema.safeParse(parsedBody);
+      if (!parsed.success) {
+        throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid role payload');
+      }
+      if (userId === state.authenticatedUser.id && parsed.data.role !== 'ADMIN') {
+        throw buildErrorResponse(
+          config,
+          409,
+          'ADMIN_SELF_DEMOTION_FORBIDDEN',
+          'Admins cannot demote their own account',
+        );
+      }
+      const idx = state.adminUsers.findIndex((u) => u.id === userId);
+      if (idx < 0) {
+        throw buildErrorResponse(config, 404, 'USER_NOT_FOUND', 'User not found');
+      }
+      const updated = { ...state.adminUsers[idx]!, role: parsed.data.role };
+      state.adminUsers[idx] = updated;
+      return buildSuccessResponse(config, 200, { success: true, data: updated });
     }
   }
 

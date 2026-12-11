@@ -1,5 +1,6 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2, UserX } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlbumCard,
@@ -10,6 +11,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
@@ -19,6 +21,9 @@ import { useArtistDetail } from '../hooks/useArtistDetail.js';
 export interface ArtistPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
+  onAddTrackToPlaylist?: (track: TrackDto) => void;
+  likedTrackIds?: ReadonlySet<string>;
+  onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
 function ArtistSkeleton() {
@@ -55,7 +60,15 @@ function ArtistSkeleton() {
   );
 }
 
-export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
+export function ArtistPage({
+  onPlayTrack,
+  onPlayAlbum,
+  onAddTrackToPlaylist,
+  likedTrackIds,
+  onToggleLikeTrack,
+}: ArtistPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const { id } = useParams<{ id: string }>();
 
   const {
@@ -84,8 +97,12 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
     if (isNotFound) {
       return (
         <EmptyState
-          title="Artist not found"
-          description="We could not find this artist in the Melofy catalog."
+          title={isVi ? 'Không tìm thấy nghệ sĩ' : 'Artist not found'}
+          description={
+            isVi
+              ? 'Chúng tôi không tìm thấy nghệ sĩ này trong danh mục Melofy.'
+              : 'We could not find this artist in the Melofy catalog.'
+          }
           icon={<UserX className="h-6 w-6" aria-hidden="true" />}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -93,13 +110,13 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                 to="/search"
                 className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
               >
-                Explore catalog
+                {t('common.exploreCatalog')}
               </Link>
               <Link
                 to="/"
                 className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
               >
-                Back home
+                {t('common.backHome')}
               </Link>
             </div>
           }
@@ -109,10 +126,10 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
 
     return (
       <ErrorState
-        title="Unable to load artist"
+        title={isVi ? 'Không thể tải nghệ sĩ' : 'Unable to load artist'}
         message={
           error.status === 429 && error.retryAfter !== undefined
-            ? `${error.message} Try again in ${error.retryAfter}s.`
+            ? `${error.message} ${isVi ? `Thử lại sau ${error.retryAfter} giây.` : `Try again in ${error.retryAfter}s.`}`
             : error.message
         }
         code={error.code}
@@ -138,18 +155,22 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
       >
         <SectionHeader
           headingId="artist-discography-heading"
-          title="Discography"
+          title={t('artist.discography')}
           action={
             <span className="text-xs font-medium text-[var(--melofy-muted)]">
-              {albumsPagination?.hasMore ? `${albums.length}+ albums` : `${albums.length} albums`}
+              {albumsPagination?.hasMore
+                ? `${albums.length}+ ${isVi ? 'album' : 'albums'}`
+                : isVi
+                  ? `${albums.length} album`
+                  : `${albums.length} albums`}
             </span>
           }
         />
 
         {albums.length === 0 ? (
           <EmptyState
-            title="No albums available"
-            description="This artist does not have any albums listed yet."
+            title={t('artist.noAlbumsTitle')}
+            description={t('artist.noAlbumsDesc')}
             icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
           />
         ) : (
@@ -162,7 +183,7 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
 
             {loadMoreError && (
               <ErrorState
-                title="Unable to load more albums"
+                title={isVi ? 'Không thể tải thêm album' : 'Unable to load more albums'}
                 message={loadMoreError.message}
                 code={loadMoreError.code}
                 onRetry={() => {
@@ -186,7 +207,13 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                     ) : undefined
                   }
                 >
-                  {isLoadingMoreAlbums ? 'Loading more albums...' : 'Load more albums'}
+                  {isLoadingMoreAlbums
+                    ? isVi
+                      ? 'Đang tải thêm album...'
+                      : 'Loading more albums...'
+                    : isVi
+                      ? 'Tải thêm album'
+                      : 'Load more albums'}
                 </Button>
               </div>
             )}
@@ -198,8 +225,8 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
         <section aria-labelledby="artist-tracks-heading" className="space-y-3">
           <SectionHeader
             headingId="artist-tracks-heading"
-            title="Tracks from albums"
-            action={<Badge tone="demo">Catalog tracks</Badge>}
+            title={isVi ? 'Bài hát từ các album' : 'Tracks from albums'}
+            action={<Badge tone="demo">{isVi ? 'Danh mục bài hát' : 'Catalog tracks'}</Badge>}
           />
 
           {isTracksLoading ? (
@@ -215,21 +242,14 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
             </div>
           ) : tracksError ? (
             <ErrorState
-              title="Unable to load album tracks"
+              title={isVi ? 'Không thể tải bài hát từ album' : 'Unable to load album tracks'}
               message={tracksError.message}
               code={tracksError.code}
               onRetry={reload}
             />
           ) : tracks.length > 0 ? (
             <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-              <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-                <span className="w-8 shrink-0 text-center">#</span>
-                <span className="w-10 shrink-0" />
-                <span className="flex-1">Track</span>
-                <span className="flex-1">Album</span>
-                <span className="hidden w-24 text-right sm:block">Plays</span>
-                <span className="w-12 text-right">Time</span>
-              </div>
+              <TrackListHeader hasActions={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)} />
 
               <div className="divide-y divide-[var(--melofy-border)]/40">
                 {tracks.map((track, index) => (
@@ -237,15 +257,23 @@ export function ArtistPage({ onPlayTrack, onPlayAlbum }: ArtistPageProps) {
                     key={track.id}
                     track={track}
                     index={index}
+                    isLiked={likedTrackIds?.has(track.id) ?? false}
+                    reserveActionSpace={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)}
                     onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
+                    onToggleLike={onToggleLikeTrack}
+                    onAddToPlaylist={onAddTrackToPlaylist}
                   />
                 ))}
               </div>
             </div>
           ) : (
             <EmptyState
-              title="No tracks found"
-              description="No tracks are available across this artist's listed albums."
+              title={isVi ? 'Không tìm thấy bài hát' : 'No tracks found'}
+              description={
+                isVi
+                  ? 'Không có bài hát nào trong các album hiện có của nghệ sĩ này.'
+                  : "No tracks are available across this artist's listed albums."
+              }
               icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
             />
           )}

@@ -1,3 +1,5 @@
+import i18n from '../i18n/i18n.js';
+
 export function formatDuration(durationMs: number): string {
   if (!Number.isFinite(durationMs) || durationMs <= 0) {
     return '0:00';
@@ -18,5 +20,38 @@ export function formatReleaseYear(releaseDate: string | null | undefined): strin
 
 export function formatPlayCount(playCount: number): string {
   const safe = Number.isFinite(playCount) && playCount > 0 ? Math.floor(playCount) : 0;
+  if (i18n.resolvedLanguage === 'vi') {
+    return `${safe.toLocaleString('vi-VN')} lượt nghe`;
+  }
   return `${safe.toLocaleString('en-US')} ${safe === 1 ? 'play' : 'plays'}`;
+}
+
+export function formatShortDate(isoDate: string | null | undefined): string | null {
+  if (!isoDate) {
+    return null;
+  }
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
+export function formatTotalDuration(totalMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(totalMs / 1000));
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes >= 60) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return minutes > 0 ? `${hours} hr ${minutes} min` : `${hours} hr`;
+  }
+  if (totalMinutes >= 1) {
+    return `${totalMinutes} min`;
+  }
+  return `${Math.max(1, totalSeconds)} sec`;
 }

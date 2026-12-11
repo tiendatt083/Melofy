@@ -144,17 +144,24 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
   };
 
   const cover = parseUpload(['cover']);
+  const creatorOnly = requireRole('CREATOR');
   router.use(noStore, guard.session, requireRole('CREATOR', 'ADMIN'));
   router.get('/artists', page(studio.listArtists));
-  router.post('/artists', guard.uploadCsrf, cover, createArtist);
+  router.post('/artists', creatorOnly, guard.uploadCsrf, cover, createArtist);
   router.patch('/artists/:id', guard.uploadCsrf, cover, updateArtist);
   router.delete('/artists/:id', guard.csrf, remove(studio.deleteArtist));
   router.get('/albums', page(studio.listAlbums));
-  router.post('/albums', guard.uploadCsrf, cover, createAlbum);
+  router.post('/albums', creatorOnly, guard.uploadCsrf, cover, createAlbum);
   router.patch('/albums/:id', guard.uploadCsrf, cover, updateAlbum);
   router.delete('/albums/:id', guard.csrf, remove(studio.deleteAlbum));
-  router.get('/tracks', page(studio.listTracks));
-  router.post('/tracks', guard.uploadCsrf, parseUpload(['audio', 'cover']), uploadTrack);
+  router.get('/tracks', creatorOnly, page(studio.listTracks));
+  router.post(
+    '/tracks',
+    creatorOnly,
+    guard.uploadCsrf,
+    parseUpload(['audio', 'cover']),
+    uploadTrack,
+  );
   router.patch('/tracks/:id', guard.csrf, updateTrack);
   router.delete('/tracks/:id', guard.csrf, remove(studio.deleteTrack));
   return router;

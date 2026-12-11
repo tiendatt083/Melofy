@@ -23,6 +23,7 @@ import {
   getAuthProviders,
   loginWithDevDemo,
   logoutSession,
+  type DevDemoUserSlot,
 } from '../services/authApi.js';
 
 export interface AuthContextValue {
@@ -35,7 +36,7 @@ export interface AuthContextValue {
   authError: ApiClientError | null;
   refreshSession: () => Promise<AuthMeDto | null>;
   refreshProviders: () => Promise<AuthProvidersDto | null>;
-  signInDevDemo: (userSlot?: 'primary' | 'secondary') => Promise<AuthMeDto>;
+  signInDevDemo: (userSlot?: DevDemoUserSlot) => Promise<AuthMeDto>;
   logout: () => Promise<void>;
   clearLocalSession: () => void;
 }
@@ -162,7 +163,7 @@ export function AuthProvider({ children, onSessionCleared }: AuthProviderProps) 
   }, [clearLocalSession]);
 
   const signInDevDemo = useCallback(
-    async (userSlot: 'primary' | 'secondary' = 'primary'): Promise<AuthMeDto> => {
+    async (userSlot: DevDemoUserSlot = 'primary'): Promise<AuthMeDto> => {
       setIsMutating(true);
       setAuthError(null);
       try {

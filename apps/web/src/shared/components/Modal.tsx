@@ -139,11 +139,11 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'w-full rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-6 text-[var(--melofy-text)] shadow-2xl',
+          'flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 text-[var(--melofy-text)] shadow-2xl sm:p-6',
           SIZE_CLASSES[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex shrink-0 items-start justify-between gap-4">
           <div>
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
@@ -161,8 +161,8 @@ export function Modal({
             icon={<X className="h-4 w-4" aria-hidden="true" />}
           />
         </div>
-        <div className="mt-4">{children}</div>
-        {footer && <div className="mt-6 flex flex-wrap justify-end gap-3">{footer}</div>}
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer && <div className="mt-5 flex shrink-0 flex-wrap justify-end gap-3">{footer}</div>}
       </div>
     </div>
   );

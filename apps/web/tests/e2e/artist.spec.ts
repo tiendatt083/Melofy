@@ -19,8 +19,7 @@ test.describe('A08 Artist detail page E2E', () => {
     await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/artist/demo-artist-001');
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await expect(page.getByRole('heading', { name: 'Luna Collective' })).toBeVisible();

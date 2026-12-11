@@ -1,7 +1,7 @@
-# Track recommendations: task specs (S05, B23, A25)
+# Track recommendations: task specs (S05, B23, A26)
 
-- **Status:** `S05`, `B23` and `A25` are DONE on branch `minh_recommendations`, awaiting A review. The
-  evidence is in `docs/tasks/S05.md`, `B23.md` and `A25.md`.
+- **Status:** `S05`, `B23` and `A26` are DONE on branch `minh_recommendations`, awaiting A review. The
+  evidence is in `docs/tasks/S05.md`, `B23.md` and `A26.md`.
 - **Goal:** Add "Recommended for you" and "Similar tracks" features. They run on CPU inside the existing
   API, using plain SQL on PostgreSQL. No GPU, no external API, no new npm dependency, no schema migration.
 - **Method:** item-based collaborative filtering on implicit feedback (likes, playlist adds and
@@ -12,7 +12,7 @@
 - **Honesty rule (AGENTS.md):** the UI calls these "recommendations based on listening activity". It
   never claims "AI that understands your taste". Every item carries the real `reason` it was picked.
 
-Order: `S05` → `B23` → `A25`. `B23` and `A25` can run in parallel once `S05` is merged, because `A25`
+Order: `S05` → `B23` → `A26`. `B23` and `A26` can run in parallel once `S05` is merged, because `A26`
 builds against the frozen contract.
 
 ---
@@ -211,14 +211,14 @@ export const RecommendationsQuerySchema = z.object({
 
 ---
 
-## A25 — Recommendations UI
+## A26 — Recommendations UI
 
 - **Role:** A — Frontend engineer
-- **Prerequisites:** `S05` (A25 can build on the contract before `B23` merges, but the final browser
+- **Prerequisites:** `S05` (A26 can build on the contract before `B23` merges, but the final browser
   check needs `B23`)
 - **Scope:** `apps/web/src/features/recommendations/**` (new: `services/recommendationsApi.ts`,
   hooks, components), `apps/web/src/features/home/pages/HomePage.tsx`,
-  `apps/web/src/features/queue/pages/QueuePage.tsx`, `apps/web/tests/**`, `docs/tasks/A25.md`
+  `apps/web/src/features/queue/pages/QueuePage.tsx`, `apps/web/tests/**`, `docs/tasks/A26.md`
 
 ### Requirements
 
@@ -260,7 +260,7 @@ export const RecommendationsQuerySchema = z.object({
 ### Done when
 
 - `npm run lint`, `typecheck`, `test` and `build -w @melofy/web` pass, plus the Playwright run. The
-  actual results and screenshots go in `docs/tasks/A25.md`.
+  actual results and screenshots go in `docs/tasks/A26.md`.
 
 ---
 

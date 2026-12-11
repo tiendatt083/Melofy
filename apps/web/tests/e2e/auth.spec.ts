@@ -19,8 +19,7 @@ test.describe('A14 Login, OAuth result & AuthGuard E2E', () => {
     await installMockApiRoutes(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.goto('/library');
@@ -61,9 +60,13 @@ test.describe('A14 Login, OAuth result & AuthGuard E2E', () => {
     await page.goto('/studio');
     await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
 
-    // 4. Sign out from Topbar -> clears session and AuthGuard sends back to /login
-    await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Fstudio/);
+    // 4. Sign out from Settings -> clears session and AuthGuard sends back to /login
+    await page.goto('/settings');
+    await page
+      .getByLabel('Account security and session controls')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
 
     // 4. Open redirect guard on /login directly

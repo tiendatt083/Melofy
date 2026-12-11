@@ -3,6 +3,8 @@ dist/
 build/
 coverage/
 ex/
+graphify-out/
+.github/modernize/
 package-lock.json
 playwright-report/
 test-results/

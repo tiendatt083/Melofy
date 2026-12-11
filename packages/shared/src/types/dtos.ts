@@ -106,6 +106,7 @@ export interface AlbumDto {
   coverUrl: string | null;
   releaseDate: string | null;
   totalTracks: number | null;
+  status?: TrackStatus;
   ownerUserId?: string | null;
 }
 
@@ -114,6 +115,7 @@ export interface ArtistDto {
   name: string;
   bio?: string | null;
   coverUrl: string | null;
+  status?: TrackStatus;
   ownerUserId?: string | null;
 }
 
@@ -238,6 +240,29 @@ export interface CreatorRequestDto {
 
 export interface AdminTrackModerationDto extends TrackDto {
   ownerDisplayName: string | null;
+}
+
+export interface AdminArtistSummaryDto extends ArtistDto {
+  status: TrackStatus;
+  albumCount: number;
+  trackCount: number;
+  ownerDisplayName: string | null;
+}
+
+export interface AdminArtistDetailDto {
+  artist: AdminArtistSummaryDto;
+  albums: AlbumDto[];
+  tracks: TrackDto[];
+}
+
+export interface AdminAlbumSummaryDto extends AlbumDto {
+  status: TrackStatus;
+  ownerDisplayName: string | null;
+}
+
+export interface AdminAlbumDetailDto {
+  album: AdminAlbumSummaryDto;
+  tracks: TrackDto[];
 }
 
 export interface AdminUserDto {

@@ -18,5 +18,17 @@ export { SearchInput, type SearchInputProps } from './SearchInput.js';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader.js';
 export { AlbumCardSkeleton, Skeleton, TrackRowSkeleton, type SkeletonProps } from './Skeleton.js';
 export { MelofyToaster, notify, type MelofyToasterProps } from './Toast.js';
-export { TrackRow, type TrackRowProps } from './TrackRow.js';
+export {
+  TooltipIconButton,
+  type TooltipAlign,
+  type TooltipIconButtonProps,
+  type TooltipIconButtonSize,
+  type TooltipIconButtonVariant,
+} from './TooltipIconButton.js';
+export {
+  TrackListHeader,
+  TrackRow,
+  type TrackListHeaderProps,
+  type TrackRowProps,
+} from './TrackRow.js';
 export { Tabs, type TabOption, type TabsProps } from './Tabs.js';

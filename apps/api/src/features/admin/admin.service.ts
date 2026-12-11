@@ -1,4 +1,8 @@
 import type {
+  AdminAlbumDetailDto,
+  AdminAlbumSummaryDto,
+  AdminArtistDetailDto,
+  AdminArtistSummaryDto,
   AdminTrackModerationDto,
   AdminUserDto,
   CreatorRequestDto,
@@ -10,11 +14,20 @@ import type {
 import type { Database, DbClient } from '../../db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
-import { toTrackDto, trackInclude, type Slice } from '../../repositories/catalog.repository.js';
+import {
+  albumInclude,
+  toAlbumDto,
+  toArtistDto,
+  toTrackDto,
+  trackInclude,
+  type Slice,
+} from '../../repositories/catalog.repository.js';
 import { toCreatorRequestDto } from '../../repositories/creator-request.repository.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const albumNotFound = () => new AppError(404, 'ALBUM_NOT_FOUND', 'Album not found');
+const artistNotFound = () => new AppError(404, 'ARTIST_NOT_FOUND', 'Artist not found');
 const trackNotFound = () => new AppError(404, 'TRACK_NOT_FOUND', 'Track not found');
 const userNotFound = () => new AppError(404, 'USER_NOT_FOUND', 'User not found');
 
@@ -50,6 +63,187 @@ export async function setVisibility(
   const { count } = await db.track.updateMany({ where: { id }, data: { status } });
   if (count === 0) throw trackNotFound();
   return toTrackDto(await db.track.findUniqueOrThrow({ where: { id }, include: trackInclude }));
+}
+
+// ---------- Artists ----------
+
+const adminArtistInclude = {
+  owner: { select: { displayName: true } },
+  _count: { select: { albums: true, tracks: true } },
+} satisfies Prisma.ArtistInclude;
+
+function toAdminArtistSummary(
+  row: Prisma.ArtistGetPayload<{ include: typeof adminArtistInclude }>,
+): AdminArtistSummaryDto {
+  return {
+    ...toArtistDto(row),
+    status: row.status,
+    albumCount: row._count.albums,
+    trackCount: row._count.tracks,
+    ownerDisplayName: row.owner?.displayName ?? null,
+  };
+}
+
+export async function listArtists(
+  db: DbClient,
+  filter: { status?: TrackStatus; q?: string },
+  slice: Slice,
+): Promise<AdminArtistSummaryDto[]> {
+  const where: Prisma.ArtistWhereInput = {
+    ...(filter.status ? { status: filter.status } : {}),
+    ...(filter.q ? { name: { contains: filter.q, mode: 'insensitive' } } : {}),
+  };
+  const rows = await db.artist.findMany({
+    where,
+    include: adminArtistInclude,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    ...slice,
+  });
+  return rows.map(toAdminArtistSummary);
+}
+
+export async function getArtistDetail(db: DbClient, id: string): Promise<AdminArtistDetailDto> {
+  if (!id || id.length > 64) throw artistNotFound();
+  const row = await db.artist.findUnique({ where: { id }, include: adminArtistInclude });
+  if (!row) throw artistNotFound();
+
+  const [albumRows, trackRows] = await Promise.all([
+    db.album.findMany({
+      where: { artists: { some: { artistId: id } } },
+      include: {
+        ...albumInclude,
+        _count: { select: { tracks: true } },
+      },
+      orderBy: [
+        { releaseDate: { sort: 'desc', nulls: 'last' } },
+        { createdAt: 'desc' },
+        { id: 'asc' },
+      ],
+    }),
+    db.track.findMany({
+      where: { artists: { some: { artistId: id } } },
+      include: trackInclude,
+      orderBy: [{ albumId: 'asc' }, { trackNumber: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+    }),
+  ]);
+
+  return {
+    artist: toAdminArtistSummary(row),
+    albums: albumRows.map(toAlbumDto),
+    tracks: trackRows.map(toTrackDto),
+  };
+}
+
+/**
+ * Sets visibility on an Artist and cascades `status` to all tracks credited to that Artist so
+ * hiding an artist removes both their artist card and tracks from public discovery & charts.
+ */
+export async function setArtistVisibility(
+  db: Database,
+  id: string,
+  status: TrackStatus,
+): Promise<AdminArtistSummaryDto> {
+  if (!id || id.length > 64) throw artistNotFound();
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.artist.updateMany({ where: { id }, data: { status } });
+    if (count === 0) throw artistNotFound();
+    await tx.track.updateMany({
+      where: { artists: { some: { artistId: id } } },
+      data: { status },
+    });
+    const updated = await tx.artist.findUniqueOrThrow({
+      where: { id },
+      include: adminArtistInclude,
+    });
+    return toAdminArtistSummary(updated);
+  });
+}
+
+// ---------- Albums ----------
+
+const adminAlbumInclude = {
+  artists: {
+    orderBy: { position: 'asc' },
+    select: { artist: { select: { id: true, name: true } } },
+  },
+  owner: { select: { displayName: true } },
+  _count: { select: { tracks: true } },
+} satisfies Prisma.AlbumInclude;
+
+function toAdminAlbumSummary(
+  row: Prisma.AlbumGetPayload<{ include: typeof adminAlbumInclude }>,
+): AdminAlbumSummaryDto {
+  return {
+    ...toAlbumDto(row),
+    status: row.status,
+    ownerDisplayName: row.owner?.displayName ?? null,
+  };
+}
+
+export async function listAlbums(
+  db: DbClient,
+  filter: { status?: TrackStatus; q?: string },
+  slice: Slice,
+): Promise<AdminAlbumSummaryDto[]> {
+  const where: Prisma.AlbumWhereInput = {
+    ...(filter.status ? { status: filter.status } : {}),
+    ...(filter.q
+      ? {
+          OR: [
+            { title: { contains: filter.q, mode: 'insensitive' } },
+            {
+              artists: { some: { artist: { name: { contains: filter.q, mode: 'insensitive' } } } },
+            },
+          ],
+        }
+      : {}),
+  };
+  const rows = await db.album.findMany({
+    where,
+    include: adminAlbumInclude,
+    orderBy: [{ createdAt: 'desc' }, { title: 'asc' }, { id: 'asc' }],
+    ...slice,
+  });
+  return rows.map(toAdminAlbumSummary);
+}
+
+export async function getAlbumDetail(db: DbClient, id: string): Promise<AdminAlbumDetailDto> {
+  if (!id || id.length > 64) throw albumNotFound();
+  const row = await db.album.findUnique({ where: { id }, include: adminAlbumInclude });
+  if (!row) throw albumNotFound();
+
+  const trackRows = await db.track.findMany({
+    where: { albumId: id },
+    include: trackInclude,
+    orderBy: [{ trackNumber: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+  });
+
+  return {
+    album: toAdminAlbumSummary(row),
+    tracks: trackRows.map(toTrackDto),
+  };
+}
+
+/**
+ * Sets visibility on an Album and cascades `status` to all tracks in that Album so hiding an
+ * album removes both the album and its tracks from public discovery & charts.
+ */
+export async function setAlbumVisibility(
+  db: Database,
+  id: string,
+  status: TrackStatus,
+): Promise<AdminAlbumSummaryDto> {
+  if (!id || id.length > 64) throw albumNotFound();
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.album.updateMany({ where: { id }, data: { status } });
+    if (count === 0) throw albumNotFound();
+    await tx.track.updateMany({ where: { albumId: id }, data: { status } });
+    const updated = await tx.album.findUniqueOrThrow({
+      where: { id },
+      include: adminAlbumInclude,
+    });
+    return toAdminAlbumSummary(updated);
+  });
 }
 
 // ---------- Creator requests ----------
@@ -160,7 +354,7 @@ export async function setRole(
     throw new AppError(
       409,
       'ADMIN_SELF_DEMOTION_FORBIDDEN',
-      'Admins cannot remove their own Admin role',
+      'Admin accounts cannot have their role changed',
     );
   }
   if (!UUID.test(id)) throw userNotFound();
@@ -172,8 +366,15 @@ export async function setRole(
     }
     const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
     if (!target) throw userNotFound();
-    if (target.role === 'ADMIN' && role !== 'ADMIN' && admins.length <= 1) {
-      throw new AppError(409, 'ADMIN_SELF_DEMOTION_FORBIDDEN', 'The last Admin cannot be demoted');
+    if (target.role === 'ADMIN' && role !== 'ADMIN') {
+      throw new AppError(
+        409,
+        'ADMIN_SELF_DEMOTION_FORBIDDEN',
+        'Admin accounts cannot have their role changed',
+      );
+    }
+    if (target.role !== 'ADMIN' && role === 'ADMIN') {
+      throw new AppError(403, 'FORBIDDEN', 'Promoting users to ADMIN is disabled');
     }
     const row = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
     return toAdminUserDto(row);

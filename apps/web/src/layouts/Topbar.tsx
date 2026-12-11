@@ -1,9 +1,8 @@
-import { AudioLines, LogOut, Menu, PanelRight, User } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useOptionalAuth } from '../features/auth/index.js';
-import { ThemeToggle } from '../features/settings/index.js';
-import { Badge } from '../shared/components/Badge.js';
+import { AudioLines, Menu, PanelRight, User } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { MusicStreakModal, StreakIndicatorButton } from '../features/streak/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
 import { SearchInput } from '../shared/components/SearchInput.js';
 import { useAuthSession } from '../shared/navigation/AuthGuard.js';
@@ -15,14 +14,30 @@ export interface TopbarProps {
 }
 
 export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen }: TopbarProps) {
+  const { t } = useTranslation();
   const [searchValue, setSearchValue] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
+  const isSearchRoute = location.pathname === '/search';
   const { status, user } = useAuthSession();
-  const auth = useOptionalAuth();
+  const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [isStreakOpen, setIsStreakOpen] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
+
+  useEffect(() => {
+    if (isAdmin && isStreakOpen) {
+      setIsStreakOpen(false);
+    }
+  }, [isAdmin, isStreakOpen]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = searchValue.trim();
+    setSearchValue('');
     if (trimmed.length > 0) {
       navigate(`/search?q=${encodeURIComponent(trimmed)}`);
     } else {
@@ -58,23 +73,19 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
           </Link>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="hidden w-full max-w-md md:block">
-          <SearchInput
-            value={searchValue}
-            onChange={setSearchValue}
-            label="Quick search tracks, albums, and artists"
-            placeholder="Search tracks, albums, artists"
-          />
-        </form>
+        {!isSearchRoute && (
+          <form onSubmit={handleSearchSubmit} className="hidden w-full max-w-md md:block">
+            <SearchInput
+              value={searchValue}
+              onChange={setSearchValue}
+              label={t('topbar.quickSearchLabel')}
+              placeholder={t('topbar.quickSearchPlaceholder')}
+            />
+          </form>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <ThemeToggle />
-
-        <div className="hidden sm:block">
-          <Badge tone="demo">Demo Mode</Badge>
-        </div>
-
         <div className="hidden md:block xl:hidden">
           <IconButton
             label="Toggle Now Playing drawer"
@@ -86,29 +97,32 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
           />
         </div>
 
+        {!isAdmin && (
+          <StreakIndicatorButton isModalOpen={isStreakOpen} onClick={() => setIsStreakOpen(true)} />
+        )}
+
         <Link
           to={accountHref}
           aria-label={accountLabel}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--melofy-primary)] text-sm font-semibold text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
+          className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[var(--melofy-primary)] text-sm font-semibold text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
         >
-          {status === 'authenticated' ? (
+          {status === 'authenticated' && user?.avatarUrl && !avatarFailed ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.displayName}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : status === 'authenticated' ? (
             <span>{avatarInitial}</span>
           ) : (
             <User className="h-4 w-4" aria-hidden="true" />
           )}
         </Link>
-
-        {status === 'authenticated' && auth && (
-          <IconButton
-            label="Sign out"
-            variant="surface"
-            size="sm"
-            disabled={auth.isMutating}
-            onClick={() => void auth.logout()}
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-          />
-        )}
       </div>
+
+      {!isAdmin && <MusicStreakModal open={isStreakOpen} onClose={() => setIsStreakOpen(false)} />}
     </header>
   );
 }

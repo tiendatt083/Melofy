@@ -1,5 +1,5 @@
 import { DEMO_TRACKS } from '@melofy/shared';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   attachUnexpectedErrorListeners,
   installMockApiRoutes,
@@ -9,7 +9,12 @@ const byPlays = [...DEMO_TRACKS]
   .filter((track) => track.status === 'PUBLISHED')
   .sort((a, b) => b.playCount - a.playCount);
 
-test.describe('A25 Recommendations E2E', () => {
+async function addFirstCatalogTrack(page: Page) {
+  await page.getByRole('button', { name: 'Add track to queue' }).click();
+  await page.getByRole('menuitem').first().click();
+}
+
+test.describe('A26 Recommendations E2E', () => {
   test('Guest sees no "Recommended for you"; a signed-in user does, with reason labels', async ({
     page,
   }) => {
@@ -38,11 +43,11 @@ test.describe('A25 Recommendations E2E', () => {
     const { consoleErrors, pageErrors } = attachUnexpectedErrorListeners(page);
     await installMockApiRoutes(page);
     await page.goto('/queue');
-    await page.getByRole('button', { name: 'Load sample queue' }).click();
+    await addFirstCatalogTrack(page);
 
     const section = page.getByRole('region', { name: 'Similar tracks' });
     await expect(section).toBeVisible();
-    const target = byPlays.find((track) => !DEMO_TRACKS.slice(0, 4).includes(track))!;
+    const target = byPlays.find((track) => track.id !== DEMO_TRACKS[0]!.id)!;
     await section.getByRole('button', { name: `Play ${target.title}`, exact: true }).click();
     await expect(
       page.getByRole('region', { name: 'Now playing' }).getByText(target.title),
@@ -66,7 +71,7 @@ test.describe('A25 Recommendations E2E', () => {
       ).toBe(false);
 
       await page.goto('/queue');
-      await page.getByRole('button', { name: 'Load sample queue' }).click();
+      await addFirstCatalogTrack(page);
       await expect(page.getByRole('region', { name: 'Similar tracks' })).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
