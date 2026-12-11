@@ -67,11 +67,11 @@ test.describe('A12 Queue and shuffle E2E', () => {
     expect(mobileOverflow).toBe(false);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a12-queue-mobile.png') });
 
-    // Confirm Clear all
-    await page.getByRole('button', { name: 'Clear all' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Clear entire play queue?' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Clear all' }).click();
+    // Clear upcoming leaves Now playing; removing last item returns to empty queue
+    await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear upcoming' }).click();
+    await expect(page.getByRole('main').getByText('0 tracks')).toBeVisible();
+    await page.getByRole('button', { name: /Remove .* at position 1/i }).click();
     await expect(page.getByRole('heading', { name: 'Nothing queued yet' })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);

@@ -451,7 +451,7 @@ export async function installMockApiRoutes(
         (t) =>
           t.title.toLowerCase().includes(term) ||
           t.artistNames.some((n) => n.toLowerCase().includes(term)) ||
-          t.albumTitle.toLowerCase().includes(term),
+          (t.albumTitle ?? '').toLowerCase().includes(term),
       );
       const matchedArtists = DEMO_ARTISTS.filter((a) => a.name.toLowerCase().includes(term));
       const matchedAlbums = DEMO_ALBUMS.filter(
@@ -1509,20 +1509,23 @@ export async function installMockApiRoutes(
             });
             return;
           }
-          const album = creatorAlbums.find((a) => a.id === fields.albumId);
+          const requestedAlbumId = fields.albumId?.trim() || '';
+          const album = requestedAlbumId
+            ? creatorAlbums.find((a) => a.id === requestedAlbumId)
+            : null;
           creatorUploadCalls.push({
             title: fields.title || 'Untitled Track',
-            albumId: fields.albumId || '',
+            albumId: requestedAlbumId,
             audioFilename: audioMeta.filename,
             csrfHeader,
           });
           const created: TrackDto = {
             id: `creator-track-${String(creatorIdCounter++).padStart(4, '0')}`,
             title: fields.title || 'Untitled Track',
-            artistIds: album ? [...album.artistIds] : [],
+            artistIds: album ? [...album.artistIds] : ['creator-artist-solo'],
             artistNames: album ? [...album.artistNames] : ['Melofy Creator'],
-            albumId: album?.id ?? fields.albumId ?? '',
-            albumTitle: album?.title ?? 'Creator Album',
+            albumId: album ? album.id : null,
+            albumTitle: album ? album.title : null,
             trackNumber: fields.trackNumber ? Number(fields.trackNumber) : 1,
             durationMs: fields.durationMs ? Number(fields.durationMs) : 20_000,
             audioUrl: '/api/v1/media/seed/creator-upload.wav',
@@ -1907,7 +1910,7 @@ export async function installMockApiRoutes(
             !q
               ? true
               : t.title.toLowerCase().includes(q) ||
-                t.albumTitle.toLowerCase().includes(q) ||
+                (t.albumTitle ?? '').toLowerCase().includes(q) ||
                 t.artistNames.some((n) => n.toLowerCase().includes(q)),
           )
           .map((t) => ({

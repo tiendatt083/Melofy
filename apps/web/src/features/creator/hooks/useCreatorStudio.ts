@@ -106,7 +106,7 @@ export function useCreatorStudio(): UseCreatorStudioResult {
       );
       if (removedAlbumIds.size > 0) {
         setTracks((prevTracks) =>
-          prevTracks.filter((track) => !removedAlbumIds.has(track.albumId)),
+          prevTracks.filter((track) => !(track.albumId && removedAlbumIds.has(track.albumId))),
         );
       }
       return prev.filter((album) => !album.artistIds.includes(artistId));

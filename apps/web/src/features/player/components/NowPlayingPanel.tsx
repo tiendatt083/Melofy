@@ -48,13 +48,19 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
             </div>
 
             <div className="space-y-1">
-              <Link
-                to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
-                onClick={onNavigate}
-                className="block truncate text-base font-bold text-[var(--melofy-text)] hover:underline"
-              >
-                {activeTrack.title}
-              </Link>
+              {activeTrack.albumId ? (
+                <Link
+                  to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
+                  onClick={onNavigate}
+                  className="block truncate text-base font-bold text-[var(--melofy-text)] hover:underline"
+                >
+                  {activeTrack.title}
+                </Link>
+              ) : (
+                <p className="truncate text-base font-bold text-[var(--melofy-text)]">
+                  {activeTrack.title}
+                </p>
+              )}
               <p className="truncate text-xs text-[var(--melofy-muted)]">
                 {activeTrack.artistNames.map((artistName, index) => {
                   const artistId = activeTrack.artistIds[index];
@@ -77,7 +83,9 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
                 })}
               </p>
               <p className="truncate text-[11px] text-[var(--melofy-muted)]">
-                {activeTrack.albumTitle} · {formatPlayCount(activeTrack.playCount)}
+                {activeTrack.albumTitle
+                  ? `${activeTrack.albumTitle} · ${formatPlayCount(activeTrack.playCount)}`
+                  : formatPlayCount(activeTrack.playCount)}
               </p>
             </div>
           </div>

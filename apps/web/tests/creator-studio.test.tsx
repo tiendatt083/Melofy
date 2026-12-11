@@ -92,13 +92,13 @@ describe('A22 Creator Studio UI (/studio)', () => {
 
   it('validates cover size/type and creates Artist profile and Album for CREATOR', async () => {
     const user = userEvent.setup({ applyAccept: false });
-    const creator = setMockAuthenticatedUser({
+    setMockAuthenticatedUser({
       id: '770e8400-e29b-41d4-a716-446655440002',
       displayName: 'Creator Owner',
+      avatarUrl: 'https://cdn.example.com/creator-avatar.jpg',
       role: 'CREATOR',
       csrfToken: 'csrf_creator_studio_token',
-    })!;
-    seedCreatorWorkspace(creator.id);
+    });
 
     const postSpy = vi.spyOn(api, 'post');
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:melofy-preview');
@@ -106,14 +106,27 @@ describe('A22 Creator Studio UI (/studio)', () => {
 
     renderStudioApp('/studio');
 
-    await user.click(await screen.findByRole('button', { name: 'New artist' }, { timeout: 4000 }));
+    expect(
+      await screen.findByRole('heading', { name: 'Creator Studio' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New artist' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete artist' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Artists')).not.toBeInTheDocument();
+
+    // Displays user's account avatar initially inside Artist Profile circular frame
+    expect(await screen.findByAltText('Creator Owner')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/creator-avatar.jpg',
+    );
 
     const oversizedCover = new File(
       [new Uint8Array(MELOFY_LIMITS.MAX_COVER_SIZE_BYTES + 10)],
       'huge-cover.png',
       { type: 'image/png' },
     );
-    const artistCoverInput = screen.getByLabelText(/upload cover/i) as HTMLInputElement;
+    const artistCoverInput = (await screen.findByLabelText(
+      /choose artist avatar/i,
+    )) as HTMLInputElement;
     await user.upload(artistCoverInput, oversizedCover);
     expect(await screen.findByText(/exceeds the 2 MB limit/i)).toBeInTheDocument();
 
@@ -128,10 +141,10 @@ describe('A22 Creator Studio UI (/studio)', () => {
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/creator/artists', expect.any(FormData));
     });
-    expect(screen.getByRole('button', { name: 'Luna Studio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save artist profile' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Albums' }));
-    await user.click(screen.getByRole('button', { name: 'Create album' }));
+    await user.click(screen.getAllByRole('button', { name: 'Create album' })[0]!);
     await user.selectOptions(screen.getByLabelText('Artist'), getMockState().artists[0]!.id);
     await user.type(screen.getByLabelText('Album title'), 'Starlight EP');
     await user.type(screen.getByLabelText(/release date/i), '2026-12-08');
@@ -142,15 +155,14 @@ describe('A22 Creator Studio UI (/studio)', () => {
     expect(await screen.findByText('Starlight EP')).toBeInTheDocument();
   });
 
-  it('validates audio file format/size client-side and uploads .mp3 multipart FormData with X-CSRF-Token', async () => {
+  it('validates audio file format/size client-side and uploads standalone .mp3 multipart FormData without an album', async () => {
     const user = userEvent.setup({ applyAccept: false });
-    const creator = setMockAuthenticatedUser({
+    setMockAuthenticatedUser({
       id: '770e8400-e29b-41d4-a716-446655440002',
       displayName: 'Creator Owner',
       role: 'CREATOR',
       csrfToken: 'csrf_creator_upload_token',
-    })!;
-    seedCreatorWorkspace(creator.id);
+    });
 
     const postSpy = vi.spyOn(api, 'post');
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:melofy-audio-preview');
@@ -159,7 +171,7 @@ describe('A22 Creator Studio UI (/studio)', () => {
     renderStudioApp('/studio');
 
     await user.click(await screen.findByRole('tab', { name: 'Upload Track' }));
-    const audioInput = screen.getByLabelText(/audio file/i) as HTMLInputElement;
+    const audioInput = (await screen.findByLabelText(/audio file/i)) as HTMLInputElement;
 
     const badAudio = new File(['not audio'], 'notes.txt', { type: 'text/plain' });
     await user.upload(audioInput, badAudio);
@@ -188,13 +200,18 @@ describe('A22 Creator Studio UI (/studio)', () => {
     await waitFor(() => {
       expect(screen.getByText('Track published live immediately')).toBeInTheDocument();
     });
+    expect(screen.getByText(/as a standalone single/i)).toBeInTheDocument();
 
     const uploadCall = postSpy.mock.calls.find(([url]) => url === '/creator/tracks');
     expect(uploadCall).toBeTruthy();
     expect(uploadCall?.[1]).toBeInstanceOf(FormData);
     const submittedFormData = uploadCall?.[1] as FormData;
     expect(submittedFormData.get('title')).toBe('Velvet Signal');
+    expect(submittedFormData.get('albumId')).toBeNull();
     expect(submittedFormData.get('audio')).toBeInstanceOf(File);
+
+    await user.click(screen.getByRole('tab', { name: 'My Tracks' }));
+    expect(await screen.findByText('Velvet Signal')).toBeInTheDocument();
   }, 10_000);
 
   it('displays My Tracks playCount, HIDDEN by Admin badge, Edit modal, and ConfirmDialog delete', async () => {

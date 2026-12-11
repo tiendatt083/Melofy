@@ -85,8 +85,8 @@ export interface TrackDto {
   title: string;
   artistIds: string[];
   artistNames: string[];
-  albumId: string;
-  albumTitle: string;
+  albumId: string | null;
+  albumTitle: string | null;
   trackNumber: number;
   durationMs: number;
   audioUrl: string | null;

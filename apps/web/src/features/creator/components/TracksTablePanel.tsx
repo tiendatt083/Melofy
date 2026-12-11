@@ -199,7 +199,7 @@ export function TracksTablePanel({
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                      {track.albumTitle} ·{' '}
+                      {track.albumTitle ? `${track.albumTitle} · ` : ''}
                       {isVi ? `Bài #${track.trackNumber}` : `Track #${track.trackNumber}`} ·{' '}
                       {formatDuration(track.durationMs)} ·{' '}
                       <span data-testid={`creator-track-plays-${track.id}`}>

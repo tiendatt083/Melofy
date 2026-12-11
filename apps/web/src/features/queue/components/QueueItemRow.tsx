@@ -91,14 +91,14 @@ export function QueueItemRow({
       </div>
 
       <p className="hidden min-w-0 flex-1 truncate text-xs text-[var(--melofy-muted)] md:block">
-        {track.albumTitle}
+        {track.albumTitle ?? '—'}
       </p>
 
-      <span className="shrink-0 tabular-nums text-xs text-[var(--melofy-muted)]">
+      <span className="w-20 shrink-0 text-right tabular-nums text-xs text-[var(--melofy-muted)]">
         {formatDuration(track.durationMs)}
       </span>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex w-28 shrink-0 items-center justify-end gap-1">
         {!isActive && onMoveUp && (
           <IconButton
             label={`Move ${track.title} up from position ${displayPosition}`}

@@ -31,7 +31,7 @@ export async function findPlaylistSummaries(
       name: row.name,
       description: row.description,
       trackCount: row._count.items,
-      coverUrl: first ? (first.coverUrl ?? first.album.coverUrl) : null,
+      coverUrl: first ? (first.coverUrl ?? first.album?.coverUrl ?? null) : null,
       version: row.version,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

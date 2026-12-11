@@ -38,11 +38,11 @@ export function toTrackDto(row: TrackRow): TrackDto {
     artistIds: row.artists.map((credit) => credit.artist.id),
     artistNames: row.artists.map((credit) => credit.artist.name),
     albumId: row.albumId,
-    albumTitle: row.album.title,
+    albumTitle: row.album?.title ?? null,
     trackNumber: row.trackNumber,
     durationMs: row.durationMs,
     audioUrl: row.audioUrl,
-    coverUrl: row.coverUrl ?? row.album.coverUrl,
+    coverUrl: row.coverUrl ?? row.album?.coverUrl ?? null,
     playCount: row.playCount,
     status: row.status,
     ownerUserId: row.ownerUserId,
@@ -168,7 +168,7 @@ export async function mostPlayedAlbumId(db: DbClient): Promise<string | null> {
   const rows = await db.$queryRaw<{ album_id: string }[]>`
     SELECT t.album_id FROM tracks t
     JOIN albums al ON al.id = t.album_id AND al.status = 'PUBLISHED'
-    WHERE t.status = 'PUBLISHED'
+    WHERE t.status = 'PUBLISHED' AND t.album_id IS NOT NULL
     GROUP BY t.album_id
     ORDER BY SUM(t.play_count) DESC, t.album_id ASC
     LIMIT 1`;

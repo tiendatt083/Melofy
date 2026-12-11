@@ -1,12 +1,9 @@
 import type { TrackDto } from '@melofy/shared';
-import { ListMusic, Pause, Play, Plus, Repeat, Repeat1, Shuffle } from 'lucide-react';
+import { ListMusic, ListX, Plus, Repeat, Repeat1, Shuffle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge,
-  Button,
-  ConfirmDialog,
   Dropdown,
   EmptyState,
   SectionHeader,
@@ -25,7 +22,6 @@ export function QueuePage() {
   const { queue, activeIndex, activeQueueId, isPlaying, shuffleEnabled, repeatMode } =
     usePlayerState();
   const actions = usePlayerActions();
-  const [isClearAllOpen, setIsClearAllOpen] = useState(false);
   const [catalogTracks, setCatalogTracks] = useState<TrackDto[]>([]);
 
   useEffect(() => {
@@ -138,29 +134,7 @@ export function QueuePage() {
         <>
           {activeItem && (
             <section aria-labelledby="queue-now-playing-heading" className="space-y-3">
-              <SectionHeader
-                headingId="queue-now-playing-heading"
-                title={t('queue.nowPlaying')}
-                action={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => actions.togglePlay()}
-                      leftIcon={
-                        isPlaying ? (
-                          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                        )
-                      }
-                    >
-                      {isPlaying ? (isVi ? 'Tạm dừng' : 'Pause') : isVi ? 'Phát' : 'Play'}
-                    </Button>
-                    <Badge tone="accent">{t('queue.audioQueue')}</Badge>
-                  </div>
-                }
-              />
+              <SectionHeader headingId="queue-now-playing-heading" title={t('queue.nowPlaying')} />
 
               <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
                 <QueueItemRow
@@ -186,23 +160,22 @@ export function QueuePage() {
               headingId="queue-up-next-heading"
               title={t('queue.upNext')}
               action={
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="text-xs font-medium text-[var(--melofy-muted)]">
                     {isVi
                       ? `${upcomingItems.length} bài hát`
                       : `${upcomingItems.length} ${upcomingItems.length === 1 ? 'track' : 'tracks'}`}
                   </span>
-                  <Button
+                  <TooltipIconButton
+                    label={t('queue.clearUpcoming')}
+                    tooltip={t('queue.clearUpcoming')}
+                    tooltipAlign="right"
                     variant="secondary"
                     size="sm"
                     disabled={upcomingItems.length === 0}
                     onClick={() => actions.clearUpcoming()}
-                  >
-                    {t('queue.clearUpcoming')}
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => setIsClearAllOpen(true)}>
-                    {t('queue.clearAll')}
-                  </Button>
+                    icon={<ListX className="h-4 w-4" aria-hidden="true" />}
+                  />
                 </div>
               }
             />
@@ -216,10 +189,14 @@ export function QueuePage() {
                 <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
                   <span className="w-8 shrink-0 text-center">#</span>
                   <span className="w-10 shrink-0" />
-                  <span className="flex-1">{t('common.track')}</span>
-                  <span className="flex-1">{t('common.album')}</span>
-                  <span className="w-12 text-right">{t('common.time')}</span>
-                  <span className="w-28 text-right">{t('common.order')}</span>
+                  <span className="min-w-0 flex-1">{t('common.track')}</span>
+                  <span className="min-w-0 flex-1">{t('common.album')}</span>
+                  <span className="w-20 shrink-0 whitespace-nowrap text-right">
+                    {t('common.time')}
+                  </span>
+                  <span className="w-28 shrink-0 whitespace-nowrap text-center">
+                    {t('common.order')}
+                  </span>
                 </div>
 
                 <div className="divide-y divide-[var(--melofy-border)]/40">
@@ -250,23 +227,6 @@ export function QueuePage() {
           </section>
         </>
       )}
-
-      <ConfirmDialog
-        open={isClearAllOpen}
-        onClose={() => setIsClearAllOpen(false)}
-        onConfirm={() => {
-          actions.clearQueue();
-          setIsClearAllOpen(false);
-        }}
-        title={isVi ? 'Xóa toàn bộ hàng đợi phát?' : 'Clear entire play queue?'}
-        description={
-          isVi
-            ? 'Thao tác này sẽ xóa bài hát đang phát và toàn bộ danh sách bài hát tiếp theo khỏi hàng đợi.'
-            : 'This removes the active track and all upcoming tracks from your play queue.'
-        }
-        confirmLabel={t('queue.clearAll')}
-        tone="danger"
-      />
     </div>
   );
 }

@@ -87,7 +87,7 @@ test.describe('A22 Creator Studio UI (/studio) E2E', () => {
     await page.getByLabel(/Artist name/i).fill('Nova Echo');
     await page.getByLabel(/Artist bio/i).fill('Original ambient & lo-fi beats.');
     await page.getByRole('button', { name: 'Create artist profile' }).click();
-    await expect(page.getByRole('button', { name: 'Nova Echo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save artist profile' })).toBeVisible();
 
     // 2. Create Album
     await page.getByRole('tab', { name: 'Albums' }).click();

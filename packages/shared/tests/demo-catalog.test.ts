@@ -55,7 +55,8 @@ describe('Canonical seed catalog fixtures integrity', () => {
       expect(track.createdAt).toBeTruthy();
       expect(coverSet.has(track.coverUrl ?? '')).toBe(true);
 
-      const album = albumMap.get(track.albumId);
+      expect(track.albumId).toBeTruthy();
+      const album = albumMap.get(track.albumId ?? '');
       expect(album).toBeDefined();
       expect(album?.title).toBe(track.albumTitle);
 
