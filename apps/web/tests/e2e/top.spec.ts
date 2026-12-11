@@ -21,8 +21,7 @@ test.describe('A20 Top Tracks & Top Artists E2E', () => {
     // 1. Public Guest access to /top (no auth redirect)
     await page.goto('/top');
     await expect(page).toHaveURL(/\/top$/);
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await expect(page.getByRole('heading', { name: 'Top Music' })).toBeVisible();

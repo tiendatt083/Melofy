@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
+  AdminAlbumVisibilitySchema,
+  AdminArtistVisibilitySchema,
   AdminTrackVisibilitySchema,
   AdminUserRolePatchSchema,
   CreatorRequestCreateSchema,
@@ -15,6 +17,10 @@ import {
   PlaylistCreateSchema,
   PlaylistPatchSchema,
   PlaylistReorderSchema,
+  type AdminAlbumDetailDto,
+  type AdminAlbumSummaryDto,
+  type AdminArtistDetailDto,
+  type AdminArtistSummaryDto,
   type AdminTrackModerationDto,
   type AdminUserDto,
   type AlbumDto,
@@ -180,6 +186,11 @@ export async function installMockApiRoutes(
   ];
   const creatorArtists: ArtistDto[] = (options.initialCreatorArtists ?? []).map((a) => ({ ...a }));
   const creatorAlbums: AlbumDto[] = (options.initialCreatorAlbums ?? []).map((a) => ({ ...a }));
+  const adminArtists: ArtistDto[] = DEMO_ARTISTS.map((a) => ({
+    ...a,
+    status: a.status ?? 'PUBLISHED',
+  }));
+  const adminAlbums: AlbumDto[] = DEMO_ALBUMS.map((a) => ({ ...a }));
   const adminCreatorRequests: CreatorRequestDto[] = (
     options.initialAdminCreatorRequests ?? [
       {
@@ -1206,6 +1217,35 @@ export async function installMockApiRoutes(
       return;
     }
 
+    if (method === 'PATCH' && path === '/users/me/avatar') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      const { files } = parseMultipartForm(
+        request.headers()['content-type'],
+        request.postDataBuffer(),
+      );
+      if (!files.avatar) {
+        await json(400, {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Avatar image file is required' },
+          requestId: 'req_e2e_400',
+        });
+        return;
+      }
+      authenticatedUser = {
+        ...authenticatedUser,
+        avatarUrl: `/api/v1/media/uploads/covers/${encodeURIComponent(files.avatar.filename)}`,
+      };
+      await json(200, { success: true, data: authenticatedUser });
+      return;
+    }
+
     if (method === 'DELETE' && path === '/users/me') {
       if (!authenticatedUser) {
         await json(401, {
@@ -1285,6 +1325,14 @@ export async function installMockApiRoutes(
           return;
         }
         if (method === 'POST') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
@@ -1304,8 +1352,9 @@ export async function installMockApiRoutes(
 
       if (path.startsWith('/creator/artists/')) {
         const artistId = decodeURIComponent(path.slice('/creator/artists/'.length));
-        const idx = creatorArtists.findIndex((a) => a.id === artistId);
-        if (idx < 0) {
+        const inCreator = creatorArtists.findIndex((a) => a.id === artistId);
+        const inAdmin = adminArtists.findIndex((a) => a.id === artistId);
+        if (inCreator < 0 && inAdmin < 0) {
           await json(404, {
             success: false,
             error: { code: 'ARTIST_NOT_FOUND', message: 'Artist not found' },
@@ -1313,12 +1362,12 @@ export async function installMockApiRoutes(
           });
           return;
         }
+        const current = (inCreator >= 0 ? creatorArtists[inCreator] : adminArtists[inAdmin])!;
         if (method === 'PATCH') {
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
           );
-          const current = creatorArtists[idx]!;
           const updated: ArtistDto = {
             ...current,
             name: fields.name || current.name,
@@ -1327,12 +1376,14 @@ export async function installMockApiRoutes(
               ? `/api/v1/media/covers/${files.cover.filename}`
               : current.coverUrl,
           };
-          creatorArtists[idx] = updated;
+          if (inCreator >= 0) creatorArtists[inCreator] = updated;
+          if (inAdmin >= 0) adminArtists[inAdmin] = updated;
           await json(200, { success: true, data: updated });
           return;
         }
         if (method === 'DELETE') {
-          creatorArtists.splice(idx, 1);
+          if (inCreator >= 0) creatorArtists.splice(inCreator, 1);
+          if (inAdmin >= 0) adminArtists.splice(inAdmin, 1);
           await route.fulfill({ status: 204 });
           return;
         }
@@ -1349,6 +1400,14 @@ export async function installMockApiRoutes(
           return;
         }
         if (method === 'POST') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
@@ -1372,8 +1431,9 @@ export async function installMockApiRoutes(
 
       if (path.startsWith('/creator/albums/')) {
         const albumId = decodeURIComponent(path.slice('/creator/albums/'.length));
-        const idx = creatorAlbums.findIndex((a) => a.id === albumId);
-        if (idx < 0) {
+        const inCreator = creatorAlbums.findIndex((a) => a.id === albumId);
+        const inAdmin = adminAlbums.findIndex((a) => a.id === albumId);
+        if (inCreator < 0 && inAdmin < 0) {
           await json(404, {
             success: false,
             error: { code: 'ALBUM_NOT_FOUND', message: 'Album not found' },
@@ -1381,12 +1441,12 @@ export async function installMockApiRoutes(
           });
           return;
         }
+        const current = (inCreator >= 0 ? creatorAlbums[inCreator] : adminAlbums[inAdmin])!;
         if (method === 'PATCH') {
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
           );
-          const current = creatorAlbums[idx]!;
           const updated: AlbumDto = {
             ...current,
             title: fields.title || current.title,
@@ -1396,18 +1456,28 @@ export async function installMockApiRoutes(
               ? `/api/v1/media/covers/${files.cover.filename}`
               : current.coverUrl,
           };
-          creatorAlbums[idx] = updated;
+          if (inCreator >= 0) creatorAlbums[inCreator] = updated;
+          if (inAdmin >= 0) adminAlbums[inAdmin] = updated;
           await json(200, { success: true, data: updated });
           return;
         }
         if (method === 'DELETE') {
-          creatorAlbums.splice(idx, 1);
+          if (inCreator >= 0) creatorAlbums.splice(inCreator, 1);
+          if (inAdmin >= 0) adminAlbums.splice(inAdmin, 1);
           await route.fulfill({ status: 204 });
           return;
         }
       }
 
       if (path === '/creator/tracks') {
+        if (authenticatedUser!.role !== 'CREATOR') {
+          await json(403, {
+            success: false,
+            error: { code: 'FORBIDDEN', message: 'Creator role required' },
+            requestId: 'req_e2e_403',
+          });
+          return;
+        }
         if (method === 'GET') {
           const owned = tracks.filter((t) => isOwned(t.ownerUserId));
           await json(200, {
@@ -1418,6 +1488,14 @@ export async function installMockApiRoutes(
           return;
         }
         if (method === 'POST') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
@@ -1530,6 +1608,291 @@ export async function installMockApiRoutes(
           error: { code: 'CSRF_INVALID', message: 'Missing X-CSRF-Token' },
           requestId: 'req_e2e_403',
         });
+        return;
+      }
+
+      if (method === 'GET' && path === '/admin/artists') {
+        const statusParam = params.get('status');
+        const q = (params.get('q') ?? '').trim().toLowerCase();
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const mergedArtists = [
+          ...creatorArtists,
+          ...adminArtists.filter((a) => !creatorArtists.some((ca) => ca.id === a.id)),
+        ];
+        const mergedAlbums = [
+          ...creatorAlbums,
+          ...adminAlbums.filter((a) => !creatorAlbums.some((ca) => ca.id === a.id)),
+        ];
+        const summaries: AdminArtistSummaryDto[] = mergedArtists
+          .map((artist) => ({
+            ...artist,
+            status: artist.status ?? 'PUBLISHED',
+            albumCount: mergedAlbums.filter((album) => album.artistIds.includes(artist.id)).length,
+            trackCount: tracks.filter((track) => track.artistIds.includes(artist.id)).length,
+            ownerDisplayName:
+              adminUsers.find((u) => u.id === artist.ownerUserId)?.displayName ?? null,
+          }))
+          .filter((artist) => (!statusParam ? true : artist.status === statusParam))
+          .filter((artist) => (!q ? true : artist.name.toLowerCase().includes(q)));
+        const pageData = paginate(summaries, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (
+        method === 'PATCH' &&
+        path.startsWith('/admin/artists/') &&
+        path.endsWith('/visibility')
+      ) {
+        const artistId = decodeURIComponent(
+          path.slice('/admin/artists/'.length, -'/visibility'.length),
+        );
+        const parsed = AdminArtistVisibilitySchema.safeParse(request.postDataJSON());
+        if (!parsed.success) {
+          await json(400, {
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid status' },
+            requestId: 'req_e2e_400',
+          });
+          return;
+        }
+        const inCreator = creatorArtists.findIndex((a) => a.id === artistId);
+        const inAdmin = adminArtists.findIndex((a) => a.id === artistId);
+        if (inCreator < 0 && inAdmin < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ARTIST_NOT_FOUND', message: 'Artist not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (inCreator >= 0) {
+          creatorArtists[inCreator] = { ...creatorArtists[inCreator]!, status: parsed.data.status };
+        }
+        if (inAdmin >= 0) {
+          adminArtists[inAdmin] = { ...adminArtists[inAdmin]!, status: parsed.data.status };
+        }
+        for (let i = 0; i < tracks.length; i += 1) {
+          if (tracks[i]!.artistIds.includes(artistId)) {
+            tracks[i] = { ...tracks[i]!, status: parsed.data.status };
+          }
+        }
+        const updatedArtist = (inCreator >= 0 ? creatorArtists[inCreator] : adminArtists[inAdmin])!;
+        const mergedAlbums = [
+          ...creatorAlbums,
+          ...adminAlbums.filter((a) => !creatorAlbums.some((ca) => ca.id === a.id)),
+        ];
+        const summary: AdminArtistSummaryDto = {
+          ...updatedArtist,
+          status: updatedArtist.status ?? 'PUBLISHED',
+          albumCount: mergedAlbums.filter((album) => album.artistIds.includes(artistId)).length,
+          trackCount: tracks.filter((track) => track.artistIds.includes(artistId)).length,
+          ownerDisplayName:
+            adminUsers.find((u) => u.id === updatedArtist.ownerUserId)?.displayName ?? null,
+        };
+        await json(200, { success: true, data: summary });
+        return;
+      }
+
+      if (method === 'GET' && path.startsWith('/admin/artists/')) {
+        const artistId = decodeURIComponent(path.slice('/admin/artists/'.length));
+        const artist =
+          creatorArtists.find((a) => a.id === artistId) ??
+          adminArtists.find((a) => a.id === artistId);
+        if (!artist) {
+          await json(404, {
+            success: false,
+            error: { code: 'ARTIST_NOT_FOUND', message: 'Artist not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const mergedAlbums = [
+          ...creatorAlbums,
+          ...adminAlbums.filter((a) => !creatorAlbums.some((ca) => ca.id === a.id)),
+        ];
+        const albums = mergedAlbums.filter((album) => album.artistIds.includes(artistId));
+        const artistTracks = tracks.filter((track) => track.artistIds.includes(artistId));
+        const detail: AdminArtistDetailDto = {
+          artist: {
+            ...artist,
+            status: artist.status ?? 'PUBLISHED',
+            albumCount: albums.length,
+            trackCount: artistTracks.length,
+            ownerDisplayName:
+              adminUsers.find((u) => u.id === artist.ownerUserId)?.displayName ?? null,
+          },
+          albums,
+          tracks: artistTracks,
+        };
+        await json(200, { success: true, data: detail });
+        return;
+      }
+
+      if (method === 'DELETE' && path.startsWith('/admin/artists/')) {
+        const artistId = decodeURIComponent(path.slice('/admin/artists/'.length));
+        const inCreator = creatorArtists.findIndex((a) => a.id === artistId);
+        const inAdmin = adminArtists.findIndex((a) => a.id === artistId);
+        if (inCreator < 0 && inAdmin < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ARTIST_NOT_FOUND', message: 'Artist not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (inCreator >= 0) creatorArtists.splice(inCreator, 1);
+        if (inAdmin >= 0) adminArtists.splice(inAdmin, 1);
+        for (let i = creatorAlbums.length - 1; i >= 0; i -= 1) {
+          if (creatorAlbums[i]!.artistIds.includes(artistId)) creatorAlbums.splice(i, 1);
+        }
+        for (let i = adminAlbums.length - 1; i >= 0; i -= 1) {
+          if (adminAlbums[i]!.artistIds.includes(artistId)) adminAlbums.splice(i, 1);
+        }
+        for (let i = tracks.length - 1; i >= 0; i -= 1) {
+          if (tracks[i]!.artistIds.includes(artistId)) tracks.splice(i, 1);
+        }
+        await route.fulfill({ status: 204 });
+        return;
+      }
+
+      if (method === 'GET' && path === '/admin/albums') {
+        const statusParam = params.get('status');
+        const q = (params.get('q') ?? '').trim().toLowerCase();
+        const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+        const offset = Number(params.get('offset') ?? 0);
+        const mergedAlbums = [
+          ...creatorAlbums,
+          ...adminAlbums.filter((a) => !creatorAlbums.some((ca) => ca.id === a.id)),
+        ];
+        const summaries: AdminAlbumSummaryDto[] = mergedAlbums
+          .map((album) => ({
+            ...album,
+            status: album.status ?? 'PUBLISHED',
+            totalTracks: tracks.filter((t) => t.albumId === album.id).length,
+            ownerDisplayName:
+              adminUsers.find((u) => u.id === album.ownerUserId)?.displayName ?? null,
+          }))
+          .filter((album) => (!statusParam ? true : album.status === statusParam))
+          .filter((album) =>
+            !q
+              ? true
+              : album.title.toLowerCase().includes(q) ||
+                album.artistNames.some((n) => n.toLowerCase().includes(q)),
+          );
+        const pageData = paginate(summaries, limit, offset);
+        await json(200, {
+          success: true,
+          data: pageData.items,
+          pagination: {
+            limit: pageData.limit,
+            offset: pageData.offset,
+            hasMore: pageData.hasMore,
+          },
+        });
+        return;
+      }
+
+      if (method === 'PATCH' && path.startsWith('/admin/albums/') && path.endsWith('/visibility')) {
+        const albumId = decodeURIComponent(
+          path.slice('/admin/albums/'.length, -'/visibility'.length),
+        );
+        const parsed = AdminAlbumVisibilitySchema.safeParse(request.postDataJSON());
+        if (!parsed.success) {
+          await json(400, {
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid status' },
+            requestId: 'req_e2e_400',
+          });
+          return;
+        }
+        const inCreator = creatorAlbums.findIndex((a) => a.id === albumId);
+        const inAdmin = adminAlbums.findIndex((a) => a.id === albumId);
+        if (inCreator < 0 && inAdmin < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ALBUM_NOT_FOUND', message: 'Album not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (inCreator >= 0) {
+          creatorAlbums[inCreator] = { ...creatorAlbums[inCreator]!, status: parsed.data.status };
+        }
+        if (inAdmin >= 0) {
+          adminAlbums[inAdmin] = { ...adminAlbums[inAdmin]!, status: parsed.data.status };
+        }
+        for (let i = 0; i < tracks.length; i += 1) {
+          if (tracks[i]!.albumId === albumId) {
+            tracks[i] = { ...tracks[i]!, status: parsed.data.status };
+          }
+        }
+        const updatedAlbum = (inCreator >= 0 ? creatorAlbums[inCreator] : adminAlbums[inAdmin])!;
+        const summary: AdminAlbumSummaryDto = {
+          ...updatedAlbum,
+          status: updatedAlbum.status ?? 'PUBLISHED',
+          totalTracks: tracks.filter((t) => t.albumId === albumId).length,
+          ownerDisplayName:
+            adminUsers.find((u) => u.id === updatedAlbum.ownerUserId)?.displayName ?? null,
+        };
+        await json(200, { success: true, data: summary });
+        return;
+      }
+
+      if (method === 'GET' && path.startsWith('/admin/albums/')) {
+        const albumId = decodeURIComponent(path.slice('/admin/albums/'.length));
+        const album =
+          creatorAlbums.find((a) => a.id === albumId) ?? adminAlbums.find((a) => a.id === albumId);
+        if (!album) {
+          await json(404, {
+            success: false,
+            error: { code: 'ALBUM_NOT_FOUND', message: 'Album not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const albumTracks = tracks.filter((t) => t.albumId === albumId);
+        const detail: AdminAlbumDetailDto = {
+          album: {
+            ...album,
+            status: album.status ?? 'PUBLISHED',
+            totalTracks: albumTracks.length,
+            ownerDisplayName:
+              adminUsers.find((u) => u.id === album.ownerUserId)?.displayName ?? null,
+          },
+          tracks: albumTracks,
+        };
+        await json(200, { success: true, data: detail });
+        return;
+      }
+
+      if (method === 'DELETE' && path.startsWith('/admin/albums/')) {
+        const albumId = decodeURIComponent(path.slice('/admin/albums/'.length));
+        const inCreator = creatorAlbums.findIndex((a) => a.id === albumId);
+        const inAdmin = adminAlbums.findIndex((a) => a.id === albumId);
+        if (inCreator < 0 && inAdmin < 0) {
+          await json(404, {
+            success: false,
+            error: { code: 'ALBUM_NOT_FOUND', message: 'Album not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        if (inCreator >= 0) creatorAlbums.splice(inCreator, 1);
+        if (inAdmin >= 0) adminAlbums.splice(inAdmin, 1);
+        for (let i = tracks.length - 1; i >= 0; i -= 1) {
+          if (tracks[i]!.albumId === albumId) tracks.splice(i, 1);
+        }
+        await route.fulfill({ status: 204 });
         return;
       }
 

@@ -1,6 +1,7 @@
 import { MELOFY_LIMITS } from '@melofy/shared';
 import { AlertCircle } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '../../../shared/components/index.js';
 import type { ApiClientError } from '../../../shared/services/index.js';
 import { cn } from '../../../shared/utils/cn.js';
@@ -88,6 +89,8 @@ export function PlaylistMetadataFields({
   onNameChange,
   onDescriptionChange,
 }: PlaylistMetadataFieldsProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const descriptionId = useId();
   const descriptionHintId = `${descriptionId}-hint`;
   const descriptionErrorId = `${descriptionId}-error`;
@@ -109,21 +112,21 @@ export function PlaylistMetadataFields({
       )}
 
       <Input
-        label="Playlist name"
+        label={isVi ? 'Tên danh sách phát' : 'Playlist name'}
         name="name"
         value={name}
         onChange={(event) => onNameChange(event.target.value)}
-        placeholder="e.g. Late Night Focus"
+        placeholder={isVi ? 'VD: Tập trung ban đêm' : 'e.g. Late Night Focus'}
         maxLength={MELOFY_LIMITS.PLAYLIST_NAME_MAX}
         required
         disabled={disabled}
         error={fieldErrors.name}
-        hint={`Required · ${name.trim().length}/${MELOFY_LIMITS.PLAYLIST_NAME_MAX} characters`}
+        hint={`${isVi ? 'Bắt buộc' : 'Required'} · ${name.trim().length}/${MELOFY_LIMITS.PLAYLIST_NAME_MAX} ${isVi ? 'ký tự' : 'characters'}`}
       />
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={descriptionId} className="text-sm font-medium text-[var(--melofy-text)]">
-          Description
+          {isVi ? 'Mô tả' : 'Description'}
         </label>
         <textarea
           id={descriptionId}
@@ -132,7 +135,11 @@ export function PlaylistMetadataFields({
           value={description}
           onChange={(event) => onDescriptionChange(event.target.value)}
           disabled={disabled}
-          placeholder="Optional notes on mood, tempo, or occasion"
+          placeholder={
+            isVi
+              ? 'Ghi chú tùy chọn về tâm trạng, nhịp độ hoặc dịp nghe'
+              : 'Optional notes on mood, tempo, or occasion'
+          }
           aria-invalid={fieldErrors.description ? true : undefined}
           aria-describedby={
             [fieldErrors.description ? descriptionErrorId : undefined, descriptionHintId]
@@ -160,8 +167,8 @@ export function PlaylistMetadataFields({
         )}
         {!fieldErrors.description && (
           <p id={descriptionHintId} className="text-xs text-[var(--melofy-muted)]">
-            Optional · {trimmedDescriptionLength}/{MELOFY_LIMITS.PLAYLIST_DESCRIPTION_MAX}{' '}
-            characters
+            {isVi ? 'Tùy chọn' : 'Optional'} · {trimmedDescriptionLength}/
+            {MELOFY_LIMITS.PLAYLIST_DESCRIPTION_MAX} {isVi ? 'ký tự' : 'characters'}
           </p>
         )}
       </div>

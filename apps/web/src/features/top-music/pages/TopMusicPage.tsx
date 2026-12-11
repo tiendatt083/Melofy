@@ -1,5 +1,6 @@
 import type { TopItemType, TopTimeRange, TrackDto } from '@melofy/shared';
 import { BarChart3, ListPlus, Play, User } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlbumCardSkeleton,
@@ -9,10 +10,10 @@ import {
   ErrorState,
   SectionHeader,
   Tabs,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
   type DropdownItem,
-  type TabOption,
 } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
 import { TopArtistCard } from '../components/TopArtistCard.js';
@@ -30,17 +31,6 @@ export interface TopMusicPageProps {
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;
 }
-
-const CHART_TYPE_TABS: readonly TabOption<TopItemType>[] = [
-  { value: 'tracks', label: 'Top Tracks' },
-  { value: 'artists', label: 'Top Artists' },
-];
-
-const TIME_RANGE_TABS: readonly TabOption<TopTimeRange>[] = [
-  { value: 'short_term', label: '7 days' },
-  { value: 'medium_term', label: '30 days' },
-  { value: 'long_term', label: 'All time' },
-];
 
 function parseChartType(raw: string | null): TopItemType {
   return raw === 'artists' ? 'artists' : 'tracks';
@@ -94,6 +84,8 @@ export function TopMusicPage({
   activeTrackId = null,
   isPlayerPlaying = false,
 }: TopMusicPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -141,9 +133,9 @@ export function TopMusicPage({
     <div className="space-y-8">
       <SectionHeader
         as="h1"
-        eyebrow="Charts"
-        title="Top Music"
-        subtitle="Real listener rankings powered by Melofy track play counts."
+        eyebrow={t('top.eyebrow')}
+        title={t('top.title')}
+        subtitle={t('top.subtitle')}
         action={
           chartType === 'tracks' && trackDtos.length > 0 && onPlayAll ? (
             <Button
@@ -151,7 +143,7 @@ export function TopMusicPage({
               onClick={() => onPlayAll(trackDtos)}
               leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
             >
-              Play top tracks
+              {t('top.playTopTracks')}
             </Button>
           ) : undefined
         }
@@ -159,14 +151,21 @@ export function TopMusicPage({
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Tabs
-          items={CHART_TYPE_TABS}
+          items={[
+            { value: 'tracks', label: t('top.topTracks') },
+            { value: 'artists', label: t('top.topArtists') },
+          ]}
           value={chartType}
           onChange={updateChartType}
           ariaLabel="Chart category"
         />
 
         <Tabs
-          items={TIME_RANGE_TABS}
+          items={[
+            { value: 'short_term', label: t('top.range7d') },
+            { value: 'medium_term', label: t('top.range30d') },
+            { value: 'long_term', label: t('top.rangeAll') },
+          ]}
           value={timeRange}
           onChange={updateTimeRange}
           ariaLabel="Chart time range"
@@ -177,7 +176,7 @@ export function TopMusicPage({
 
       {!isLoading && error && (
         <ErrorState
-          title="Unable to load Top charts"
+          title={isVi ? 'Không thể tải bảng xếp hạng' : 'Unable to load Top charts'}
           message={error.message}
           code={error.code}
           onRetry={reload}
@@ -186,8 +185,12 @@ export function TopMusicPage({
 
       {!isLoading && !error && isEmpty && (
         <EmptyState
-          title="No chart rankings yet"
-          description="Play tracks across Melofy to populate Top Tracks and Top Artists rankings for this time window."
+          title={isVi ? 'Chưa có dữ liệu xếp hạng' : 'No chart rankings yet'}
+          description={
+            isVi
+              ? 'Phát nhạc trên Melofy để tạo bảng xếp hạng Top Bài hát và Top Nghệ sĩ cho khoảng thời gian này.'
+              : 'Play tracks across Melofy to populate Top Tracks and Top Artists rankings for this time window.'
+          }
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
         />
       )}
@@ -195,14 +198,7 @@ export function TopMusicPage({
       {!isLoading && !error && chartType === 'tracks' && tracks.length > 0 && (
         <section aria-label="Top tracks chart" className="space-y-4">
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-              <span className="w-8 text-center">#</span>
-              <span className="w-10 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">Track</span>
-              <span className="min-w-0 flex-1">Album</span>
-              <span className="shrink-0">Plays</span>
-              <span className="shrink-0">Time</span>
-            </div>
+            <TrackListHeader hasActions actionsWidthClassName="w-[136px]" />
 
             <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
               {tracks.map((item) => {
@@ -213,7 +209,7 @@ export function TopMusicPage({
                 if (onAddToQueue) {
                   extraActions.push({
                     id: 'add-to-queue',
-                    label: 'Add to queue',
+                    label: t('common.addToQueue'),
                     icon: <ListPlus className="h-4 w-4" aria-hidden="true" />,
                     onSelect: () => onAddToQueue(item.track),
                   });
@@ -222,7 +218,7 @@ export function TopMusicPage({
                 if (firstArtistId) {
                   extraActions.push({
                     id: 'view-artist',
-                    label: 'View artist',
+                    label: t('common.viewArtist'),
                     icon: <User className="h-4 w-4" aria-hidden="true" />,
                     onSelect: () => navigate(`/artist/${encodeURIComponent(firstArtistId)}`),
                   });
@@ -234,6 +230,8 @@ export function TopMusicPage({
                     track={item.track}
                     index={item.rank - 1}
                     showAlbum
+                    reserveActionSpace
+                    actionsWidthClassName="w-[136px]"
                     isActive={isCurrent}
                     isPlaying={isCurrent && isPlayerPlaying}
                     isLiked={likedTrackIds?.has(item.track.id) ?? false}
@@ -244,14 +242,15 @@ export function TopMusicPage({
                     onAddToPlaylist={onAddTrackToPlaylist}
                     actions={extraActions.length > 0 ? extraActions : undefined}
                     trailingSlot={
-                      <div className="flex items-center gap-2">
-                        {item.periodPlayCount !== item.track.playCount && (
-                          <span className="hidden text-xs tabular-nums text-[var(--melofy-muted)] lg:inline">
-                            {formatPlayCount(item.periodPlayCount)} in window
-                          </span>
-                        )}
+                      <span
+                        title={
+                          item.periodPlayCount !== item.track.playCount
+                            ? formatPlayCount(item.periodPlayCount)
+                            : undefined
+                        }
+                      >
                         <Badge tone={item.rank <= 3 ? 'accent' : 'neutral'}>#{item.rank}</Badge>
-                      </div>
+                      </span>
                     }
                   />
                 );
@@ -272,9 +271,9 @@ export function TopMusicPage({
                   size="sm"
                   onClick={() => void loadMore()}
                   isLoading={isLoadingMore}
-                  loadingText="Loading rankings..."
+                  loadingText={isVi ? 'Đang tải bảng xếp hạng...' : 'Loading rankings...'}
                 >
-                  Load more
+                  {t('common.loadMore')}
                 </Button>
               )}
             </div>
@@ -303,9 +302,9 @@ export function TopMusicPage({
                   size="sm"
                   onClick={() => void loadMore()}
                   isLoading={isLoadingMore}
-                  loadingText="Loading rankings..."
+                  loadingText={isVi ? 'Đang tải bảng xếp hạng...' : 'Loading rankings...'}
                 >
-                  Load more
+                  {t('common.loadMore')}
                 </Button>
               )}
             </div>

@@ -5,6 +5,7 @@ import {
 } from '@melofy/shared';
 import { Check, ExternalLink, UserCheck, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
@@ -34,12 +35,6 @@ export interface CreatorRequestsSectionProps {
   ) => Promise<CreatorRequestDto>;
 }
 
-const REQUEST_STATUS_TABS: readonly TabOption<CreatorRequestStatus>[] = [
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'REJECTED', label: 'Rejected' },
-];
-
 const STATUS_BADGE_TONE: Record<CreatorRequestStatus, BadgeTone> = {
   PENDING: 'demo',
   APPROVED: 'accent',
@@ -56,6 +51,13 @@ export function CreatorRequestsSection({
   onRetry,
   onReview,
 }: CreatorRequestsSectionProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
+  const requestStatusTabs: readonly TabOption<CreatorRequestStatus>[] = [
+    { value: 'PENDING', label: isVi ? 'Chờ duyệt' : 'Pending' },
+    { value: 'APPROVED', label: isVi ? 'Đã duyệt' : 'Approved' },
+    { value: 'REJECTED', label: isVi ? 'Từ chối' : 'Rejected' },
+  ];
   const [rejectTarget, setRejectTarget] = useState<CreatorRequestDto | null>(null);
   const [rejectNote, setRejectNote] = useState('');
   const [rejectError, setRejectError] = useState<string | null>(null);
@@ -119,16 +121,22 @@ export function CreatorRequestsSection({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 id="admin-creator-requests-heading" className="text-lg font-semibold">
-            Creator Applications
+            {isVi ? 'Đơn đăng ký Creator' : 'Creator Applications'}
           </h2>
           <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            Review listener applications to promote qualified accounts to Creator.
+            {isVi
+              ? 'Xét duyệt yêu cầu nâng cấp tài khoản thính giả lên Creator.'
+              : 'Review listener applications to promote qualified accounts to Creator.'}
           </p>
         </div>
 
         <Tabs
-          ariaLabel="Filter Creator applications by status"
-          items={REQUEST_STATUS_TABS}
+          ariaLabel={
+            isVi
+              ? 'Lọc đơn đăng ký Creator theo trạng thái'
+              : 'Filter Creator applications by status'
+          }
+          items={requestStatusTabs}
           value={statusFilter}
           onChange={onStatusFilterChange}
         />
@@ -141,15 +149,31 @@ export function CreatorRequestsSection({
         </div>
       ) : error ? (
         <ErrorState
-          title="Unable to load Creator applications"
+          title={
+            isVi ? 'Không thể tải danh sách đơn Creator' : 'Unable to load Creator applications'
+          }
           message={error.message}
           onRetry={onRetry}
         />
       ) : requests.length === 0 ? (
         <EmptyState
           icon={<UserCheck className="h-8 w-8" />}
-          title={`No ${statusFilter.toLowerCase()} applications`}
-          description="Creator applications matching the selected filter will appear here."
+          title={
+            isVi
+              ? `Không có đơn nào ở trạng thái ${
+                  statusFilter === 'PENDING'
+                    ? 'chờ duyệt'
+                    : statusFilter === 'APPROVED'
+                      ? 'đã duyệt'
+                      : 'từ chối'
+                }`
+              : `No ${statusFilter.toLowerCase()} applications`
+          }
+          description={
+            isVi
+              ? 'Các đơn đăng ký Creator phù hợp bộ lọc sẽ hiển thị tại đây.'
+              : 'Creator applications matching the selected filter will appear here.'
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -197,7 +221,7 @@ export function CreatorRequestsSection({
                         isLoading={isPendingAction}
                         aria-label={`Approve ${req.stageName}`}
                       >
-                        Approve to Creator
+                        {isVi ? 'Duyệt lên Creator' : 'Approve to Creator'}
                       </Button>
                       <Button
                         variant="secondary"
@@ -207,7 +231,7 @@ export function CreatorRequestsSection({
                         disabled={isPendingAction}
                         aria-label={`Reject ${req.stageName}`}
                       >
-                        Reject
+                        {isVi ? 'Từ chối' : 'Reject'}
                       </Button>
                     </div>
                   ) : null}
@@ -221,8 +245,12 @@ export function CreatorRequestsSection({
       <Modal
         open={Boolean(rejectTarget)}
         onClose={() => (isRejecting ? undefined : setRejectTarget(null))}
-        title="Reject Creator application"
-        description={`Provide an optional review note explaining why "${rejectTarget?.stageName ?? ''}" was not approved.`}
+        title={isVi ? 'Từ chối đơn đăng ký Creator' : 'Reject Creator application'}
+        description={
+          isVi
+            ? `Nhập ghi chú tùy chọn giải thích lý do "${rejectTarget?.stageName ?? ''}" chưa được duyệt.`
+            : `Provide an optional review note explaining why "${rejectTarget?.stageName ?? ''}" was not approved.`
+        }
         size="sm"
         footer={
           <>
@@ -231,7 +259,7 @@ export function CreatorRequestsSection({
               onClick={() => setRejectTarget(null)}
               disabled={isRejecting}
             >
-              Cancel
+              {isVi ? 'Hủy' : 'Cancel'}
             </Button>
             <Button
               type="submit"
@@ -239,7 +267,7 @@ export function CreatorRequestsSection({
               variant="danger"
               isLoading={isRejecting}
             >
-              Confirm rejection
+              {isVi ? 'Xác nhận từ chối' : 'Confirm rejection'}
             </Button>
           </>
         }
@@ -260,8 +288,10 @@ export function CreatorRequestsSection({
 
           <div>
             <label htmlFor="reject-review-note" className="block text-sm font-medium">
-              Review note{' '}
-              <span className="text-xs font-normal text-[var(--melofy-muted)]">(optional)</span>
+              {isVi ? 'Ghi chú đánh giá' : 'Review note'}{' '}
+              <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                {isVi ? '(tùy chọn)' : '(optional)'}
+              </span>
             </label>
             <textarea
               id="reject-review-note"
@@ -269,7 +299,11 @@ export function CreatorRequestsSection({
               maxLength={300}
               value={rejectNote}
               onChange={(e) => setRejectNote(e.target.value)}
-              placeholder="e.g. Please attach a link to original audio samples."
+              placeholder={
+                isVi
+                  ? 'VD: Vui lòng đính kèm liên kết tới bản thu âm gốc của bạn.'
+                  : 'e.g. Please attach a link to original audio samples.'
+              }
               disabled={isRejecting}
               className="mt-1.5 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 py-2 text-sm text-[var(--melofy-text)] placeholder:text-[var(--melofy-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             />

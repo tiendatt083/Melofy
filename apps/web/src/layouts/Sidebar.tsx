@@ -1,4 +1,5 @@
 import { AudioLines } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge } from '../shared/components/Badge.js';
 import { useAuthSession } from '../shared/navigation/AuthGuard.js';
@@ -12,13 +13,15 @@ import {
 import { cn } from '../shared/utils/cn.js';
 
 function SidebarLink({ item }: { item: NavItem }) {
+  const { t } = useTranslation();
   const Icon = item.icon;
+  const label = t(item.labelKey);
   return (
     <NavLink
       to={item.to}
       end={item.to === '/'}
-      title={item.label}
-      aria-label={item.label}
+      title={label}
+      aria-label={label}
       className={({ isActive }) =>
         cn(
           'flex min-h-11 items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 text-sm transition-colors duration-150',
@@ -30,12 +33,13 @@ function SidebarLink({ item }: { item: NavItem }) {
       }
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="truncate md:hidden xl:inline">{item.label}</span>
+      <span className="truncate md:hidden xl:inline">{label}</span>
     </NavLink>
   );
 }
 
 export function Sidebar() {
+  const { t } = useTranslation();
   const { status, user } = useAuthSession();
   const visibleRoleItems = ROLE_NAV_ITEMS.filter(
     (item) =>
@@ -43,7 +47,8 @@ export function Sidebar() {
       user &&
       (!item.allowedRoles || item.allowedRoles.includes(user.role)),
   );
-  const roleLabel = status === 'authenticated' && user ? user.role : 'Guest';
+  const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
+  const roleLabel = status === 'authenticated' && user ? user.role : t('nav.guest');
 
   return (
     <aside
@@ -66,7 +71,7 @@ export function Sidebar() {
       <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
         <div>
           <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
-            Workspace
+            {t('nav.workspace')}
           </p>
           <ul className="space-y-1">
             {WORKSPACE_NAV_ITEMS.map((item) => (
@@ -77,23 +82,25 @@ export function Sidebar() {
           </ul>
         </div>
 
-        <div>
-          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
-            Your library
-          </p>
-          <ul className="space-y-1">
-            {LIBRARY_NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <SidebarLink item={item} />
-              </li>
-            ))}
-          </ul>
-        </div>
+        {!isAdmin && (
+          <div>
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
+              {t('nav.yourLibrary')}
+            </p>
+            <ul className="space-y-1">
+              {LIBRARY_NAV_ITEMS.map((item) => (
+                <li key={item.to}>
+                  <SidebarLink item={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {visibleRoleItems.length > 0 && (
           <div>
             <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:hidden xl:block">
-              Studio & Admin
+              {t('nav.studioAndAdmin')}
             </p>
             <ul className="space-y-1">
               {visibleRoleItems.map((item) => (
@@ -114,7 +121,7 @@ export function Sidebar() {
             className="w-full justify-start px-3 py-1.5"
           >
             <span className="h-2 w-2 rounded-full bg-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>Role: {roleLabel}</span>
+            <span>{roleLabel}</span>
           </Badge>
         </div>
       </div>

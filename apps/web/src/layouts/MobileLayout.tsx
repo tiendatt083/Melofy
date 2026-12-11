@@ -1,12 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
 import { MobileMiniPlayer } from '../features/player/index.js';
 import { Badge } from '../shared/components/Badge.js';
 import { Modal } from '../shared/components/Modal.js';
 import { useAuthSession } from '../shared/navigation/AuthGuard.js';
 import {
+  ADMIN_MOBILE_BOTTOM_NAV_ITEMS,
   LIBRARY_NAV_ITEMS,
   MOBILE_BOTTOM_NAV_ITEMS,
   ROLE_NAV_ITEMS,
+  SEARCH_NAV_ITEM,
   SETTINGS_NAV_ITEM,
   WORKSPACE_NAV_ITEMS,
 } from '../shared/navigation/navConfig.js';
@@ -18,7 +21,9 @@ export interface MobileNavDrawerProps {
 }
 
 export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
+  const { t } = useTranslation();
   const { status, user } = useAuthSession();
+  const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
   const visibleRoleItems = ROLE_NAV_ITEMS.filter(
     (item) =>
       status === 'authenticated' &&
@@ -27,7 +32,8 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
   );
   const allItems = [
     ...WORKSPACE_NAV_ITEMS,
-    ...LIBRARY_NAV_ITEMS,
+    SEARCH_NAV_ITEM,
+    ...(isAdmin ? [] : LIBRARY_NAV_ITEMS),
     ...visibleRoleItems,
     SETTINGS_NAV_ITEM,
   ];
@@ -36,8 +42,8 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Navigation"
-      description="Explore Melofy catalog and workspace routes."
+      title={t('nav.navigationTitle')}
+      description={t('nav.navigationDesc')}
       size="sm"
     >
       <nav aria-label="Mobile menu navigation">
@@ -60,7 +66,7 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
                   }
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span>{t(item.labelKey)}</span>
                 </NavLink>
               </li>
             );
@@ -72,12 +78,16 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
 }
 
 export function MobileBottomChrome() {
+  const { t } = useTranslation();
+  const { status, user } = useAuthSession();
+  const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
+  const bottomItems = isAdmin ? ADMIN_MOBILE_BOTTOM_NAV_ITEMS : MOBILE_BOTTOM_NAV_ITEMS;
   return (
     <div className="shrink-0 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] pb-[env(safe-area-inset-bottom)] md:hidden">
       <MobileMiniPlayer />
 
       <nav aria-label="Mobile bottom navigation" className="grid grid-cols-5">
-        {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
+        {bottomItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -94,7 +104,7 @@ export function MobileBottomChrome() {
               }
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{item.shortLabel ?? item.label}</span>
+              <span className="truncate">{t(item.shortLabelKey ?? item.labelKey)}</span>
             </NavLink>
           );
         })}

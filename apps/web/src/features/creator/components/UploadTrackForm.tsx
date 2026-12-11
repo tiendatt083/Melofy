@@ -1,6 +1,7 @@
 import { MELOFY_LIMITS, type AlbumDto, type TrackDto } from '@melofy/shared';
 import { CheckCircle2, FileAudio, ImagePlus, Upload } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, notify } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { formatDuration } from '../../../shared/utils/format.js';
@@ -20,6 +21,8 @@ export interface UploadTrackFormProps {
 }
 
 export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrackFormProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [title, setTitle] = useState('');
   const [albumId, setAlbumId] = useState(albums[0]?.id ?? '');
   const [trackNumberInput, setTrackNumberInput] = useState('');
@@ -188,16 +191,20 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
         className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
       >
         <h2 id="studio-upload-heading" className="text-lg font-semibold">
-          Upload Track
+          {isVi ? 'Tải lên bài hát' : 'Upload Track'}
         </h2>
         <div className="mt-5">
           <EmptyState
             icon={<FileAudio className="h-8 w-8" />}
-            title="Create an album first"
-            description="Every uploaded audio track belongs to one of your albums."
+            title={isVi ? 'Hãy tạo một album trước' : 'Create an album first'}
+            description={
+              isVi
+                ? 'Mỗi bài hát tải lên đều phải thuộc về một album của bạn.'
+                : 'Every uploaded audio track belongs to one of your albums.'
+            }
             action={
               <Button size="sm" onClick={onGoToAlbums}>
-                Go to Albums
+                {isVi ? 'Đi tới Album' : 'Go to Albums'}
               </Button>
             }
           />
@@ -213,12 +220,22 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
     >
       <div>
         <h2 id="studio-upload-heading" className="text-lg font-semibold">
-          Upload Track
+          {isVi ? 'Tải lên bài hát' : 'Upload Track'}
         </h2>
         <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-          Upload royalty-free or original `.mp3`, `.ogg`, or `.wav` audio (max{' '}
-          {Math.round(MELOFY_LIMITS.MAX_AUDIO_SIZE_BYTES / (1024 * 1024))} MB). Published tracks go
-          live immediately.
+          {isVi ? (
+            <>
+              Tải lên tệp âm thanh gốc hoặc miễn phí bản quyền `.mp3`, `.ogg`, `.wav` (tối đa{' '}
+              {Math.round(MELOFY_LIMITS.MAX_AUDIO_SIZE_BYTES / (1024 * 1024))} MB). Bài hát đã tải
+              sẽ phát hành công khai ngay lập tức.
+            </>
+          ) : (
+            <>
+              Upload royalty-free or original `.mp3`, `.ogg`, or `.wav` audio (max{' '}
+              {Math.round(MELOFY_LIMITS.MAX_AUDIO_SIZE_BYTES / (1024 * 1024))} MB). Published tracks
+              go live immediately.
+            </>
+          )}
         </p>
       </div>
 
@@ -229,10 +246,21 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Track published live immediately</p>
+            <p className="font-semibold">
+              {isVi ? 'Bài hát đã được phát hành ngay lập tức' : 'Track published live immediately'}
+            </p>
             <p className="mt-0.5 text-xs opacity-90">
-              &ldquo;{publishedTrack.title}&rdquo; is now {publishedTrack.status} in{' '}
-              {publishedTrack.albumTitle}.
+              {isVi ? (
+                <>
+                  &ldquo;{publishedTrack.title}&rdquo; hiện ở trạng thái {publishedTrack.status}{' '}
+                  trong album {publishedTrack.albumTitle}.
+                </>
+              ) : (
+                <>
+                  &ldquo;{publishedTrack.title}&rdquo; is now {publishedTrack.status} in{' '}
+                  {publishedTrack.albumTitle}.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -252,14 +280,18 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <label htmlFor="track-audio-input" className="block text-sm font-medium">
-                Audio file (.mp3, .ogg, .wav)
+                {isVi ? 'Tệp âm thanh (.mp3, .ogg, .wav)' : 'Audio file (.mp3, .ogg, .wav)'}
               </label>
               <p className="text-xs text-[var(--melofy-muted)]">
                 {audioFile
                   ? `${audioFile.name} (${(audioFile.size / (1024 * 1024)).toFixed(2)} MB)${
-                      detectedDurationMs ? ` · Duration ${formatDuration(detectedDurationMs)}` : ''
+                      detectedDurationMs
+                        ? ` · ${isVi ? 'Thời lượng' : 'Duration'} ${formatDuration(detectedDurationMs)}`
+                        : ''
                     }`
-                  : 'Up to 15 MB · Duration is detected automatically from audio metadata.'}
+                  : isVi
+                    ? 'Tối đa 15 MB · Thời lượng được nhận diện tự động từ tệp âm thanh.'
+                    : 'Up to 15 MB · Duration is detected automatically from audio metadata.'}
               </p>
             </div>
 
@@ -268,7 +300,15 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 py-2 text-xs font-medium hover:border-[var(--melofy-accent)]"
             >
               <FileAudio className="h-4 w-4" aria-hidden="true" />
-              <span>{audioFile ? 'Replace audio' : 'Select audio file'}</span>
+              <span>
+                {audioFile
+                  ? isVi
+                    ? 'Đổi tệp âm thanh'
+                    : 'Replace audio'
+                  : isVi
+                    ? 'Chọn tệp âm thanh'
+                    : 'Select audio file'}
+              </span>
             </label>
             <input
               id="track-audio-input"
@@ -302,7 +342,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="track-title-input" className="block text-sm font-medium">
-              Track title
+              {isVi ? 'Tên bài hát' : 'Track title'}
             </label>
             <input
               id="track-title-input"
@@ -310,7 +350,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={120}
-              placeholder="e.g. Velvet Midnight"
+              placeholder={isVi ? 'VD: Velvet Midnight' : 'e.g. Velvet Midnight'}
               disabled={isUploading}
               className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] placeholder:text-[var(--melofy-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             />
@@ -318,7 +358,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
 
           <div>
             <label htmlFor="track-album-select" className="block text-sm font-medium">
-              Target album
+              {isVi ? 'Album đích' : 'Target album'}
             </label>
             <select
               id="track-album-select"
@@ -339,8 +379,10 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="track-number-input" className="block text-sm font-medium">
-              Track number{' '}
-              <span className="text-xs font-normal text-[var(--melofy-muted)]">(optional)</span>
+              {isVi ? 'Số thứ tự bài hát' : 'Track number'}{' '}
+              <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                {isVi ? '(tùy chọn)' : '(optional)'}
+              </span>
             </label>
             <input
               id="track-number-input"
@@ -349,7 +391,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
               step={1}
               value={trackNumberInput}
               onChange={(e) => setTrackNumberInput(e.target.value)}
-              placeholder="Auto (next available)"
+              placeholder={isVi ? 'Tự động (số tiếp theo)' : 'Auto (next available)'}
               disabled={isUploading}
               className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] placeholder:text-[var(--melofy-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             />
@@ -357,9 +399,9 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
 
           <div>
             <span className="block text-sm font-medium">
-              Track cover{' '}
+              {isVi ? 'Ảnh bìa bài hát' : 'Track cover'}{' '}
               <span className="text-xs font-normal text-[var(--melofy-muted)]">
-                (optional, max 2 MB)
+                {isVi ? '(tùy chọn, tối đa 2 MB)' : '(optional, max 2 MB)'}
               </span>
             </span>
             <div className="mt-1.5 flex items-center gap-3">
@@ -375,7 +417,9 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
                 className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-xs font-medium hover:border-[var(--melofy-accent)]"
               >
                 <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{coverFile ? coverFile.name : 'Choose cover image'}</span>
+                <span>
+                  {coverFile ? coverFile.name : isVi ? 'Chọn ảnh bìa' : 'Choose cover image'}
+                </span>
               </label>
               <input
                 id="track-cover-input"
@@ -397,7 +441,11 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
         {isUploading ? (
           <div className="space-y-1.5" role="status" aria-live="polite">
             <div className="flex items-center justify-between text-xs text-[var(--melofy-muted)]">
-              <span>Uploading and publishing track...</span>
+              <span>
+                {isVi
+                  ? 'Đang tải lên và phát hành bài hát...'
+                  : 'Uploading and publishing track...'}
+              </span>
               <span>{uploadPercent}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--melofy-bg-elevated)]">
@@ -415,7 +463,7 @@ export function UploadTrackForm({ albums, onUploaded, onGoToAlbums }: UploadTrac
             leftIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
             isLoading={isUploading}
           >
-            Upload &amp; Publish Track
+            {isVi ? 'Tải lên & Phát hành bài hát' : 'Upload & Publish Track'}
           </Button>
         </div>
       </form>

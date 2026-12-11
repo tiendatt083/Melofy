@@ -1,6 +1,7 @@
 import type { TrackDto } from '@melofy/shared';
 import { Heart, Play, Shuffle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   Badge,
@@ -9,6 +10,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
   notify,
@@ -62,6 +64,8 @@ export function LikedSongsPage({
   activeTrackId = null,
   isPlayerPlaying = false,
 }: LikedSongsPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const likedContext = useOptionalLikedSongs();
   const [unlikingTrackId, setUnlikingTrackId] = useState<string | null>(null);
   const initialRevisionRef = useRef<number | null>(null);
@@ -128,16 +132,16 @@ export function LikedSongsPage({
     <div className="space-y-8">
       <SectionHeader
         as="h1"
-        eyebrow="Your Library"
-        title="Liked Songs"
-        subtitle="All your saved tracks, in one place."
+        eyebrow={t('liked.eyebrow')}
+        title={t('liked.title')}
+        subtitle={t('liked.subtitle')}
       />
 
       {isLoading && <LikedSongsSkeleton />}
 
       {!isLoading && error && (
         <ErrorState
-          title="Unable to load Liked Songs"
+          title={isVi ? 'Không thể tải Bài hát đã thích' : 'Unable to load Liked Songs'}
           message={error.message}
           code={error.code}
           onRetry={reload}
@@ -146,15 +150,15 @@ export function LikedSongsPage({
 
       {!isLoading && !error && entries.length === 0 && (
         <EmptyState
-          title="No liked songs yet"
-          description="Tap the heart icon on any track across Melofy to save your favorites here."
+          title={t('liked.emptyTitle')}
+          description={t('liked.emptyDesc')}
           icon={<Heart className="h-6 w-6" aria-hidden="true" />}
           action={
             <Link
               to="/search"
               className="inline-flex min-h-11 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
             >
-              Explore catalog
+              {t('common.exploreCatalog')}
             </Link>
           }
         />
@@ -173,9 +177,9 @@ export function LikedSongsPage({
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-                  Personal Collection
+                  {t('liked.collectionLabel')}
                 </span>
-                <Badge tone="neutral">Private</Badge>
+                <Badge tone="neutral">{t('liked.privateBadge')}</Badge>
               </div>
 
               <div className="space-y-1">
@@ -183,12 +187,16 @@ export function LikedSongsPage({
                   id="liked-collection-heading"
                   className="text-2xl font-bold tracking-tight text-[var(--melofy-text)] sm:text-3xl"
                 >
-                  Favorites
+                  {t('liked.favoritesHeading')}
                 </h2>
                 <p className="text-sm text-[var(--melofy-muted)]">
                   {entries.length}
                   {pagination?.hasMore ? '+' : ''}{' '}
-                  {entries.length === 1 && !pagination?.hasMore ? 'saved track' : 'saved tracks'}
+                  {isVi
+                    ? 'bài hát đã lưu'
+                    : entries.length === 1 && !pagination?.hasMore
+                      ? 'saved track'
+                      : 'saved tracks'}
                   {formattedDuration ? ` · ${formattedDuration}` : ''}
                 </p>
               </div>
@@ -200,7 +208,7 @@ export function LikedSongsPage({
                   onClick={() => onPlayAll?.(tracks)}
                   leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
                 >
-                  Play all
+                  {t('liked.playAll')}
                 </Button>
                 {onShufflePlay && (
                   <Button
@@ -209,7 +217,7 @@ export function LikedSongsPage({
                     onClick={() => onShufflePlay(tracks)}
                     leftIcon={<Shuffle className="h-4 w-4" aria-hidden="true" />}
                   >
-                    Shuffle
+                    {t('liked.shufflePlay')}
                   </Button>
                 )}
               </div>
@@ -218,14 +226,7 @@ export function LikedSongsPage({
 
           <section aria-label="Liked tracks list" className="space-y-4">
             <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-              <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-                <span className="w-8 text-center">#</span>
-                <span className="w-10 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Track</span>
-                <span className="min-w-0 flex-1">Album</span>
-                <span className="shrink-0">Plays</span>
-                <span className="shrink-0">Time</span>
-              </div>
+              <TrackListHeader hasActions />
 
               <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
                 {entries.map((entry, index) => {
@@ -239,6 +240,7 @@ export function LikedSongsPage({
                       track={entry.track}
                       index={index}
                       showAlbum
+                      reserveActionSpace
                       isActive={isCurrent}
                       isPlaying={isCurrent && isPlayerPlaying}
                       isLiked
@@ -265,9 +267,9 @@ export function LikedSongsPage({
                     size="sm"
                     onClick={() => void loadMore()}
                     isLoading={isLoadingMore}
-                    loadingText="Loading liked songs..."
+                    loadingText={isVi ? 'Đang tải bài hát đã thích...' : 'Loading liked songs...'}
                   >
-                    Load more
+                    {t('common.loadMore')}
                   </Button>
                 )}
               </div>

@@ -2,6 +2,7 @@ import {
   CreatorRequestCreateSchema,
   DeleteAccountSchema,
   PreferencesPatchSchema,
+  type AuthMeDto,
   type CreatorRequestDto,
   type PreferencesDto,
   type ThemeMode,
@@ -41,6 +42,12 @@ export function submitCreatorRequest(input: CreatorRequestCreateInput): Promise<
   };
   const payload = CreatorRequestCreateSchema.parse(normalizedInput);
   return api.post<CreatorRequestDto>('/creator-requests', payload);
+}
+
+export function uploadMyAvatar(file: File): Promise<AuthMeDto> {
+  const formData = new FormData();
+  formData.append('avatar', file);
+  return api.patch<AuthMeDto>('/users/me/avatar', formData);
 }
 
 export async function deleteOwnAccount(confirmText: string): Promise<void> {

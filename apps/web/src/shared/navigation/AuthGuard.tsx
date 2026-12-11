@@ -2,6 +2,7 @@ import type { AuthMeDto, UserRole } from '@melofy/shared';
 import { sanitizeReturnTo } from '@melofy/shared';
 import { ShieldAlert } from 'lucide-react';
 import { createContext, useContext, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Skeleton } from '../components/Skeleton.js';
 
@@ -63,6 +64,7 @@ export interface RoleGuardProps {
 }
 
 export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
+  const { t, i18n } = useTranslation();
   const { status, user } = useAuthSession();
   const location = useLocation();
 
@@ -98,18 +100,22 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
         </div>
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
-            403 Forbidden
+            {t('auth.forbiddenCode')}
           </p>
-          <h1 className="text-xl font-bold text-[var(--melofy-text)]">Access denied</h1>
+          <h1 className="text-xl font-bold text-[var(--melofy-text)]">
+            {t('auth.accessDeniedTitle')}
+          </h1>
           <p className="text-sm text-[var(--melofy-muted)]">
-            Your account role ({user.role}) does not have permission to view this page.
+            {i18n.resolvedLanguage === 'vi'
+              ? `Vai trò tài khoản (${user.role}) ${t('auth.accessDeniedDesc')}`
+              : `Your account role (${user.role}) ${t('auth.accessDeniedDesc')}`}
           </p>
         </div>
         <Link
           to="/"
           className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
         >
-          Back home
+          {t('common.backHome')}
         </Link>
       </section>
     );

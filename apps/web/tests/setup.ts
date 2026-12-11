@@ -1,8 +1,13 @@
 import { cleanup, configure } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach } from 'vitest';
+import i18n from '../src/shared/i18n/i18n.js';
 
 configure({ asyncUtilTimeout: 3000 });
+
+beforeEach(() => {
+  void i18n.changeLanguage('en');
+});
 import { apiClient } from '../src/shared/services/index.js';
 import {
   clearMockFaultRules,

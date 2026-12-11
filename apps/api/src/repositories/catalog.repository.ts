@@ -4,8 +4,13 @@ import type { Prisma } from '../generated/prisma/client.js';
 
 /** Every public catalog read goes through these filters: HIDDEN tracks never leave the DB. */
 export const PUBLISHED: Prisma.TrackWhereInput = { status: 'PUBLISHED' };
-/** Public albums: at least one PUBLISHED track. */
-export const PUBLIC_ALBUM: Prisma.AlbumWhereInput = { tracks: { some: PUBLISHED } };
+/** Public artists: HIDDEN artists stay out of public discovery and search. */
+export const PUBLISHED_ARTIST: Prisma.ArtistWhereInput = { status: 'PUBLISHED' };
+/** Public albums: published album row with at least one PUBLISHED track. */
+export const PUBLIC_ALBUM: Prisma.AlbumWhereInput = {
+  status: 'PUBLISHED',
+  tracks: { some: PUBLISHED },
+};
 
 const creditSelect = {
   orderBy: { position: 'asc' },
@@ -54,6 +59,7 @@ export function toAlbumDto(row: AlbumRow): AlbumDto {
     coverUrl: row.coverUrl,
     releaseDate: row.releaseDate ? row.releaseDate.toISOString().slice(0, 10) : null,
     totalTracks: row._count.tracks,
+    status: row.status,
     ownerUserId: row.ownerUserId,
   };
 }
@@ -64,6 +70,7 @@ export function toArtistDto(row: ArtistRow): ArtistDto {
     name: row.name,
     bio: row.bio,
     coverUrl: row.coverUrl,
+    status: row.status,
     ownerUserId: row.ownerUserId,
   };
 }
@@ -149,7 +156,7 @@ export async function topArtistIdsAllTime(
     SELECT ta.artist_id, SUM(t.play_count)::bigint AS plays
     FROM track_artists ta
     JOIN tracks t ON t.id = ta.track_id AND t.status = 'PUBLISHED'
-    JOIN artists a ON a.id = ta.artist_id
+    JOIN artists a ON a.id = ta.artist_id AND a.status = 'PUBLISHED'
     GROUP BY ta.artist_id, a.name
     ORDER BY plays DESC, a.name ASC, ta.artist_id ASC
     LIMIT ${slice.take} OFFSET ${slice.skip}`;
@@ -160,6 +167,7 @@ export async function topArtistIdsAllTime(
 export async function mostPlayedAlbumId(db: DbClient): Promise<string | null> {
   const rows = await db.$queryRaw<{ album_id: string }[]>`
     SELECT t.album_id FROM tracks t
+    JOIN albums al ON al.id = t.album_id AND al.status = 'PUBLISHED'
     WHERE t.status = 'PUBLISHED'
     GROUP BY t.album_id
     ORDER BY SUM(t.play_count) DESC, t.album_id ASC

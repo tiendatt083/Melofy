@@ -1,6 +1,7 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
 import { Play, Plus, User } from 'lucide-react';
 import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge, Button } from '../../../shared/components/index.js';
 import {
@@ -34,16 +35,22 @@ export function AlbumHeader({
   onPlayAlbum,
   onAddAlbumToPlaylist,
 }: AlbumHeaderProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const releaseYear = formatReleaseYear(album.releaseDate);
   const firstArtistId = album.artistIds[0];
 
   const trackCountText = (() => {
     if (album.totalTracks !== null) {
-      return `${album.totalTracks} ${album.totalTracks === 1 ? 'track' : 'tracks'}`;
+      return isVi
+        ? `${album.totalTracks} bài hát`
+        : `${album.totalTracks} ${album.totalTracks === 1 ? 'track' : 'tracks'}`;
     }
     if (tracks.length > 0) {
       const suffix = hasMoreTracks ? '+' : '';
-      return `${tracks.length}${suffix} ${tracks.length === 1 && !hasMoreTracks ? 'track' : 'tracks'}`;
+      return isVi
+        ? `${tracks.length}${suffix} bài hát`
+        : `${tracks.length}${suffix} ${tracks.length === 1 && !hasMoreTracks ? 'track' : 'tracks'}`;
     }
     return null;
   })();
@@ -71,10 +78,10 @@ export function AlbumHeader({
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
-            Album
+            {t('album.typeEyebrow')}
             {releaseYear ? ` · ${releaseYear}` : ''}
           </span>
-          <Badge tone="demo">Audio Album</Badge>
+          <Badge tone="demo">{t('album.badge')}</Badge>
         </div>
 
         <div>
@@ -137,7 +144,7 @@ export function AlbumHeader({
               onClick={() => onPlayAlbum(tracks, album)}
               leftIcon={<Play className="h-4 w-4 fill-current" aria-hidden="true" />}
             >
-              Play album
+              {t('album.playAlbum')}
             </Button>
           )}
 
@@ -147,7 +154,7 @@ export function AlbumHeader({
               onClick={() => onAddAlbumToPlaylist(album, tracks)}
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
             >
-              Add to playlist
+              {t('common.addToPlaylist')}
             </Button>
           )}
 
@@ -157,7 +164,7 @@ export function AlbumHeader({
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span>View artist</span>
+              <span>{isVi ? 'Xem nghệ sĩ' : 'View artist'}</span>
             </Link>
           )}
         </div>

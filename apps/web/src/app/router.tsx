@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Route, Routes } from 'react-router-dom';
 import { HomePage } from '../features/home/index.js';
 import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
@@ -9,7 +10,7 @@ import {
 } from '../features/player/index.js';
 import { useAddToPlaylist } from '../features/playlist/context/AddToPlaylistContext.js';
 import { AuthLayout, MainLayout } from '../layouts/index.js';
-import { AuthGuard, RoleGuard } from '../shared/navigation/AuthGuard.js';
+import { AuthGuard, RoleGuard, useAuthSession } from '../shared/navigation/AuthGuard.js';
 
 const SearchPage = lazy(() =>
   import('../features/search/pages/SearchPage.js').then((m) => ({ default: m.SearchPage })),
@@ -49,6 +50,11 @@ const RecentlyPlayedPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('../features/settings/pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })),
 );
+const AdminArtistDetailPage = lazy(() =>
+  import('../features/creator/pages/AdminArtistDetailPage.js').then((m) => ({
+    default: m.AdminArtistDetailPage,
+  })),
+);
 const CreatorStudioPage = lazy(() =>
   import('../features/creator/pages/CreatorStudioPage.js').then((m) => ({
     default: m.CreatorStudioPage,
@@ -69,23 +75,33 @@ const OAuthResultPage = lazy(() =>
 );
 
 function NotFoundPage() {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--melofy-bg)] px-6 text-center text-[var(--melofy-text)]">
-      <h1 className="text-3xl font-bold">Page not found</h1>
+      <h1 className="text-3xl font-bold">{isVi ? 'Không tìm thấy trang' : 'Page not found'}</h1>
       <p className="mt-2 text-sm text-[var(--melofy-muted)]">
-        The requested route does not exist in Melofy.
+        {isVi
+          ? 'Đường dẫn bạn yêu cầu không tồn tại trong Melofy.'
+          : 'The requested route does not exist in Melofy.'}
       </p>
       <Link
         to="/"
         className="mt-6 inline-flex min-h-11 items-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
       >
-        Back home
+        {t('common.backHome')}
       </Link>
     </main>
   );
 }
 
+function useIsAdminRole(): boolean {
+  const { status, user } = useAuthSession();
+  return status === 'authenticated' && user?.role === 'ADMIN';
+}
+
 function ConnectedHomePage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
   const { likedTrackIds, toggleLike } = useLikedSongs();
@@ -93,14 +109,15 @@ function ConnectedHomePage() {
     <HomePage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
-      onAddTrackToPlaylist={openAddToPlaylist}
-      likedTrackIds={likedTrackIds}
-      onToggleLikeTrack={(track) => void toggleLike(track)}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
     />
   );
 }
 
 function ConnectedSearchPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
   const { likedTrackIds, toggleLike } = useLikedSongs();
@@ -108,14 +125,15 @@ function ConnectedSearchPage() {
     <SearchPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
-      onAddTrackToPlaylist={openAddToPlaylist}
-      likedTrackIds={likedTrackIds}
-      onToggleLikeTrack={(track) => void toggleLike(track)}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
     />
   );
 }
 
 function ConnectedArtistPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbum } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
   const { likedTrackIds, toggleLike } = useLikedSongs();
@@ -123,14 +141,15 @@ function ConnectedArtistPage() {
     <ArtistPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbum}
-      onAddTrackToPlaylist={openAddToPlaylist}
-      likedTrackIds={likedTrackIds}
-      onToggleLikeTrack={(track) => void toggleLike(track)}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
     />
   );
 }
 
 function ConnectedAlbumPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
   const { openAddToPlaylist } = useAddToPlaylist();
   const { likedTrackIds, toggleLike } = useLikedSongs();
@@ -138,9 +157,9 @@ function ConnectedAlbumPage() {
     <AlbumPage
       onPlayTrack={playTrack}
       onPlayAlbum={playAlbumTracks}
-      onAddTrackToPlaylist={openAddToPlaylist}
-      likedTrackIds={likedTrackIds}
-      onToggleLikeTrack={(track) => void toggleLike(track)}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
     />
   );
 }
@@ -200,6 +219,7 @@ function ConnectedRecentlyPlayedPage() {
 }
 
 function ConnectedTopMusicPage() {
+  const isAdmin = useIsAdminRole();
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
   const playerActions = usePlayerActions();
   const { activeTrack, isPlaying } = usePlayerState();
@@ -212,9 +232,9 @@ function ConnectedTopMusicPage() {
       onAddToQueue={(track) => {
         playerActions.addToQueue(track, 'end');
       }}
-      onAddTrackToPlaylist={openAddToPlaylist}
-      likedTrackIds={likedTrackIds}
-      onToggleLikeTrack={(track) => void toggleLike(track)}
+      onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
+      likedTrackIds={isAdmin ? undefined : likedTrackIds}
+      onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
     />
@@ -226,6 +246,18 @@ function ConnectedCreatorStudioPage() {
   const { activeTrack, isPlaying } = usePlayerState();
   return (
     <CreatorStudioPage
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedAdminArtistDetailPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <AdminArtistDetailPage
       onPlayTrack={playTrack}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
@@ -257,17 +289,21 @@ export function AppRoutes() {
         <Route path="/top" element={<ConnectedTopMusicPage />} />
 
         <Route element={<AuthGuard />}>
-          <Route path="/library" element={<LibraryPage />} />
-          <Route path="/liked" element={<ConnectedLikedSongsPage />} />
-          <Route path="/playlist/:id" element={<ConnectedPlaylistPage />} />
-          <Route path="/recently-played" element={<ConnectedRecentlyPlayedPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+
+          <Route element={<RoleGuard allowedRoles={['USER', 'CREATOR']} />}>
+            <Route path="/library" element={<LibraryPage />} />
+            <Route path="/liked" element={<ConnectedLikedSongsPage />} />
+            <Route path="/playlist/:id" element={<ConnectedPlaylistPage />} />
+            <Route path="/recently-played" element={<ConnectedRecentlyPlayedPage />} />
+          </Route>
 
           <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
             <Route path="/studio" element={<ConnectedCreatorStudioPage />} />
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
+            <Route path="/studio/artists/:id" element={<ConnectedAdminArtistDetailPage />} />
             <Route path="/admin" element={<ConnectedAdminConsolePage />} />
           </Route>
         </Route>

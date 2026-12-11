@@ -6,6 +6,7 @@ import {
 } from '@melofy/shared';
 import { AlertCircle, ListMusic, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Button,
@@ -38,6 +39,8 @@ export interface AddToPlaylistModalProps {
 }
 
 export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlaylistModalProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const { status: authStatus } = useAuthSession();
   const location = useLocation();
 
@@ -191,24 +194,26 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
         open={open && Boolean(track) && !isCreateOpen}
         onClose={handleClose}
         closeOnBackdrop={!addingPlaylistId}
-        title="Add to playlist"
+        title={t('common.addToPlaylist')}
         description={
           track
-            ? `Choose a playlist for "${track.title}" by ${track.artistNames.join(', ')}.`
+            ? isVi
+              ? `Chọn danh sách phát cho "${track.title}" của ${track.artistNames.join(', ')}.`
+              : `Choose a playlist for "${track.title}" by ${track.artistNames.join(', ')}.`
             : undefined
         }
         footer={
           isGuest ? (
             <>
               <Button variant="secondary" onClick={handleClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Link
                 to={`/login?returnTo=${returnTo}`}
                 onClick={handleClose}
                 className="inline-flex min-h-11 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
               >
-                Sign in
+                {t('topbar.signIn')}
               </Link>
             </>
           ) : (
@@ -220,14 +225,14 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
                 onClick={() => setIsCreateOpen(true)}
                 disabled={Boolean(addingPlaylistId)}
               >
-                New playlist
+                {t('library.newPlaylist')}
               </Button>
               <Button
                 variant="secondary"
                 onClick={handleClose}
                 disabled={Boolean(addingPlaylistId)}
               >
-                Close
+                {isVi ? 'Đóng' : 'Close'}
               </Button>
             </div>
           )
@@ -236,11 +241,14 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
         {isGuest ? (
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] p-4 text-sm text-[var(--melofy-muted)]">
             <p className="font-medium text-[var(--melofy-text)]">
-              Sign in required to save tracks to playlists
+              {isVi
+                ? 'Cần đăng nhập để lưu bài hát vào danh sách phát'
+                : 'Sign in required to save tracks to playlists'}
             </p>
             <p className="mt-1">
-              Guest listening is open for all public tracks. Sign in with your Melofy account to
-              create and organize personal playlists.
+              {isVi
+                ? 'Khách có thể nghe mọi bài hát công khai. Hãy đăng nhập tài khoản Melofy để tạo và sắp xếp danh sách phát cá nhân.'
+                : 'Guest listening is open for all public tracks. Sign in with your Melofy account to create and organize personal playlists.'}
             </p>
           </div>
         ) : (
@@ -266,7 +274,7 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
                     }}
                     leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                   >
-                    Refresh playlists
+                    {isVi ? 'Làm mới danh sách phát' : 'Refresh playlists'}
                   </Button>
                 )}
               </div>
@@ -287,7 +295,7 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
 
             {!isLoading && loadError && (
               <ErrorState
-                title="Unable to load playlists"
+                title={isVi ? 'Không thể tải danh sách phát' : 'Unable to load playlists'}
                 message={loadError.message}
                 code={loadError.code}
                 onRetry={() => void loadPlaylists()}
@@ -296,8 +304,12 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
 
             {!isLoading && !loadError && playlists.length === 0 && (
               <EmptyState
-                title="No playlists yet"
-                description="Create a playlist first to start saving tracks."
+                title={t('library.emptyTitle')}
+                description={
+                  isVi
+                    ? 'Hãy tạo một danh sách phát trước để bắt đầu lưu bài hát.'
+                    : 'Create a playlist first to start saving tracks.'
+                }
                 icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
                 action={
                   <Button
@@ -306,7 +318,7 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
                     leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => setIsCreateOpen(true)}
                   >
-                    Create playlist
+                    {t('library.createPlaylist')}
                   </Button>
                 }
               />
@@ -337,7 +349,9 @@ export function AddToPlaylistModal({ open, track, onClose, onAdded }: AddToPlayl
                             {pl.name}
                           </p>
                           <p className="text-xs text-[var(--melofy-muted)]">
-                            {pl.trackCount} {pl.trackCount === 1 ? 'track' : 'tracks'}
+                            {isVi
+                              ? `${pl.trackCount} bài hát`
+                              : `${pl.trackCount} ${pl.trackCount === 1 ? 'track' : 'tracks'}`}
                           </p>
                         </div>
                         {isAddingThis && (

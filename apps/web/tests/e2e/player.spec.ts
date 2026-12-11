@@ -21,8 +21,7 @@ test.describe('A14B Real <audio> PlayerBar, Now Playing & MiniPlayer E2E', () =>
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/album/demo-album-001');
 
-    await page.getByRole('button', { name: /Theme preference:/ }).click();
-    await page.getByRole('menuitem', { name: /Dark/ }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     const playerBar = page.getByRole('contentinfo', { name: 'Player bar' });

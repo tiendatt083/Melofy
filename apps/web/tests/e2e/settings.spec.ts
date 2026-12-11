@@ -37,15 +37,28 @@ test.describe('A21 Settings, profile & Become a Creator E2E', () => {
       animations: 'disabled',
     });
 
-    // 2. Theme sync PATCH /preferences
+    // 2. Theme sync PATCH /preferences + Profile avatar upload
+    await page.getByLabel(/Choose avatar image|Chọn ảnh đại diện/i).setInputFiles({
+      name: 'avatar-e2e.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+    await expect(page.getByRole('img', { name: 'Melofy User' }).first()).toHaveAttribute(
+      'src',
+      '/api/v1/media/uploads/covers/avatar-e2e.png',
+    );
+
     await page.getByRole('tab', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    expect(controller.getTheme()).toBe('LIGHT');
+    await expect.poll(() => controller.getTheme()).toBe('LIGHT');
 
     // Switch back to Dark for dark mobile capture
     await page.getByRole('tab', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    expect(controller.getTheme()).toBe('DARK');
+    await expect.poll(() => controller.getTheme()).toBe('DARK');
 
     // 3. Submit Become a Creator application
     await page.getByLabel(/Stage name/i).fill('Solar Echoes');
@@ -66,44 +79,14 @@ test.describe('A21 Settings, profile & Become a Creator E2E', () => {
       fullPage: true,
     });
 
-    // 4. Delete account modal -> requires DELETE -> 204 redirects to /login
-    await page.getByRole('button', { name: 'Delete account' }).click();
-    const confirmDeleteBtn = page.getByRole('button', { name: 'Permanently delete account' });
-    await expect(confirmDeleteBtn).toBeDisabled();
-
-    await page.getByLabel(/Type DELETE to confirm/i).fill('DELETE');
-    await expect(confirmDeleteBtn).toBeEnabled();
-    await confirmDeleteBtn.click();
+    // 4. Delete account option is omitted; Sign out stays at the bottom of Settings
+    await expect(page.getByRole('button', { name: /Delete account/i })).toHaveCount(0);
+    await page
+      .getByLabel('Account security and session controls')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
 
     await expect(page).toHaveURL(/\/login$/);
-    expect(controller.getDeleteUserCalls()).toEqual([{ confirmText: 'DELETE' }]);
-
-    expect(consoleErrors).toEqual([]);
-    expect(pageErrors).toEqual([]);
-  });
-
-  test('shows 403 REAUTH_REQUIRED prompt and /login link during account deletion', async ({
-    page,
-  }) => {
-    const { consoleErrors, pageErrors } = attachUnexpectedErrorListeners(page, [401, 403]);
-    await installMockApiRoutes(page, {
-      reauthRequiredForDelete: true,
-    });
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/settings');
-    await page.getByRole('button', { name: /Continue demo account/i }).click();
-    await expect(page).toHaveURL(/\/settings$/);
-
-    await page.getByRole('button', { name: 'Delete account' }).click();
-    await page.getByLabel(/Type DELETE to confirm/i).fill('DELETE');
-    await page.getByRole('button', { name: 'Permanently delete account' }).click();
-
-    await expect(page.getByText('Please sign in again to confirm account deletion')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
-      'href',
-      '/login?returnTo=%2Fsettings',
-    );
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

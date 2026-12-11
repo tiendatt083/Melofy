@@ -71,7 +71,16 @@ export async function findOrCreateGoogleUser(
   profile: { sub: string; displayName: string; avatarUrl: string | null },
 ): Promise<string> {
   const existing = await findGoogleAccountUserId(db, profile.sub);
-  if (existing) return existing;
+  if (existing) {
+    if (profile.avatarUrl) {
+      // Backfill Google photo only when the user still has no avatar; never overwrite custom uploads.
+      await db.user.updateMany({
+        where: { id: existing, avatarUrl: null },
+        data: { avatarUrl: profile.avatarUrl },
+      });
+    }
+    return existing;
+  }
   try {
     return await db.$transaction(async (tx) => {
       const user = await tx.user.create({

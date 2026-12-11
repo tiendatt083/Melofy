@@ -18,9 +18,9 @@ export function getAuthMe(signal?: AbortSignal): Promise<AuthMeDto> {
   });
 }
 
-export function loginWithDevDemo(
-  userSlot: 'primary' | 'secondary' = 'primary',
-): Promise<AuthMeDto> {
+export type DevDemoUserSlot = 'primary' | 'secondary' | 'creator' | 'admin';
+
+export function loginWithDevDemo(userSlot: DevDemoUserSlot = 'primary'): Promise<AuthMeDto> {
   return api.post<AuthMeDto>('/auth/dev-demo', { userSlot }, { skipAuthRedirect: true });
 }
 

@@ -37,6 +37,14 @@ describe('B20 admin', () => {
     const creator = await signIn(db, 'CREATOR');
     const id = randomUUID();
     const routes: ['get' | 'patch' | 'delete' | 'post', string][] = [
+      ['get', '/artists'],
+      ['get', `/artists/${id}`],
+      ['patch', `/artists/${id}/visibility`],
+      ['delete', `/artists/${id}`],
+      ['get', '/albums'],
+      ['get', `/albums/${id}`],
+      ['patch', `/albums/${id}/visibility`],
+      ['delete', `/albums/${id}`],
       ['get', '/tracks'],
       ['patch', `/tracks/${id}/visibility`],
       ['delete', `/tracks/${id}`],
@@ -191,8 +199,9 @@ describe('B20 admin', () => {
     expect(rejected.body.data).toHaveLength(1);
   });
 
-  it('manages roles, lists users with trackCount, and blocks self-demotion', async () => {
+  it('manages USER/CREATOR roles with trackCount, locks ADMIN accounts, and blocks promoting to ADMIN', async () => {
     const user = await signIn(db, 'USER', 'Una');
+    const otherAdmin = await signIn(db, 'ADMIN', 'Bea');
     await createCatalog(db, 2, { ownerUserId: user.userId });
 
     const list = await as(app, admin, 'get', `${A}/users`);
@@ -201,9 +210,23 @@ describe('B20 admin', () => {
       trackCount: 2,
     });
     const promoted = await as(app, admin, 'patch', `${A}/users/${user.userId}/role`).send({
-      role: 'ADMIN',
+      role: 'CREATOR',
     });
-    expect(promoted.body.data.role).toBe('ADMIN');
+    expect(promoted.body.data.role).toBe('CREATOR');
+
+    const blockedPromoteAdmin = await as(
+      app,
+      admin,
+      'patch',
+      `${A}/users/${user.userId}/role`,
+    ).send({ role: 'ADMIN' });
+    expect(blockedPromoteAdmin.status).toBe(403);
+
+    const lockedAdmin = await as(app, admin, 'patch', `${A}/users/${otherAdmin.userId}/role`).send({
+      role: 'USER',
+    });
+    expect(lockedAdmin.status).toBe(409);
+    expect(lockedAdmin.body.error.code).toBe('ADMIN_SELF_DEMOTION_FORBIDDEN');
 
     const self = await as(app, admin, 'patch', `${A}/users/${admin.userId}/role`).send({
       role: 'USER',
@@ -220,13 +243,107 @@ describe('B20 admin', () => {
     ).toBe(400);
   });
 
-  it('two Admins demoting each other at once never leave zero Admins', async () => {
-    const other = await signIn(db, 'ADMIN', 'Bea');
-    const results = await Promise.all([
-      as(app, admin, 'patch', `${A}/users/${other.userId}/role`).send({ role: 'USER' }),
-      as(app, other, 'patch', `${A}/users/${admin.userId}/role`).send({ role: 'USER' }),
-    ]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 403]);
-    expect(await db.user.count({ where: { role: 'ADMIN' } })).toBe(1);
+  it('lists artists, fetches artist detail, hides/restores artist, and deletes artist', async () => {
+    const creator = await signIn(db, 'CREATOR', 'Milo');
+    const { artist, album, tracks } = await createCatalog(db, 2, {
+      ownerUserId: creator.userId,
+    });
+
+    const listed = await as(app, admin, 'get', `${A}/artists?q=${encodeURIComponent(artist.name)}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toHaveLength(1);
+    expect(listed.body.data[0]).toMatchObject({
+      id: artist.id,
+      name: artist.name,
+      status: 'PUBLISHED',
+      albumCount: 1,
+      trackCount: 2,
+      ownerDisplayName: 'Milo',
+    });
+
+    const detail = await as(app, admin, 'get', `${A}/artists/${artist.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.artist.id).toBe(artist.id);
+    expect(detail.body.data.albums).toHaveLength(1);
+    expect(detail.body.data.albums[0].id).toBe(album.id);
+    expect(detail.body.data.tracks).toHaveLength(2);
+
+    const hidden = await as(app, admin, 'patch', `${A}/artists/${artist.id}/visibility`).send({
+      status: 'HIDDEN',
+    });
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.data.status).toBe('HIDDEN');
+
+    // Public endpoints hide the artist and its tracks while admin still sees them
+    expect((await as(app, null, 'get', `/api/v1/music/artists/${artist.id}`)).status).toBe(404);
+    expect((await as(app, null, 'get', `/api/v1/music/tracks/${tracks[0]!.id}`)).status).toBe(404);
+    expect((await as(app, admin, 'get', `${A}/artists?status=HIDDEN`)).body.data).toHaveLength(1);
+
+    const restored = await as(app, admin, 'patch', `${A}/artists/${artist.id}/visibility`).send({
+      status: 'PUBLISHED',
+    });
+    expect(restored.status).toBe(200);
+    expect(restored.body.data.status).toBe('PUBLISHED');
+    expect((await as(app, null, 'get', `/api/v1/music/artists/${artist.id}`)).status).toBe(200);
+
+    const deletedUrl = 'https://cdn.test/audio/0b1c2d3e-0000-4000-8000-000000000011.mp3';
+    await db.track.update({ where: { id: tracks[0]!.id }, data: { audioUrl: deletedUrl } });
+
+    const removed = await as(app, admin, 'delete', `${A}/artists/${artist.id}`);
+    expect(removed.status).toBe(204);
+    expect(await db.artist.findUnique({ where: { id: artist.id } })).toBeNull();
+    expect(await db.album.findUnique({ where: { id: album.id } })).toBeNull();
+    expect(await db.track.findUnique({ where: { id: tracks[0]!.id } })).toBeNull();
+    expect(storage.deletes).toContain(deletedUrl);
+  });
+
+  it('lists albums, fetches album detail, hides/restores album, and deletes album', async () => {
+    const creator = await signIn(db, 'CREATOR', 'Nora');
+    const { artist, album, tracks } = await createCatalog(db, 2, {
+      ownerUserId: creator.userId,
+    });
+
+    const listed = await as(app, admin, 'get', `${A}/albums?q=${encodeURIComponent(album.title)}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toHaveLength(1);
+    expect(listed.body.data[0]).toMatchObject({
+      id: album.id,
+      title: album.title,
+      status: 'PUBLISHED',
+      totalTracks: 2,
+      artistIds: [artist.id],
+      ownerDisplayName: 'Nora',
+    });
+
+    const detail = await as(app, admin, 'get', `${A}/albums/${album.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.album.id).toBe(album.id);
+    expect(detail.body.data.tracks).toHaveLength(2);
+
+    const hidden = await as(app, admin, 'patch', `${A}/albums/${album.id}/visibility`).send({
+      status: 'HIDDEN',
+    });
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.data.status).toBe('HIDDEN');
+
+    expect((await as(app, null, 'get', `/api/v1/music/albums/${album.id}`)).status).toBe(404);
+    expect((await as(app, null, 'get', `/api/v1/music/tracks/${tracks[0]!.id}`)).status).toBe(404);
+    expect((await as(app, admin, 'get', `${A}/albums?status=HIDDEN`)).body.data).toHaveLength(1);
+
+    const restored = await as(app, admin, 'patch', `${A}/albums/${album.id}/visibility`).send({
+      status: 'PUBLISHED',
+    });
+    expect(restored.status).toBe(200);
+    expect(restored.body.data.status).toBe('PUBLISHED');
+    expect((await as(app, null, 'get', `/api/v1/music/albums/${album.id}`)).status).toBe(200);
+
+    const deletedUrl = 'https://cdn.test/audio/0b1c2d3e-0000-4000-8000-000000000022.mp3';
+    await db.track.update({ where: { id: tracks[0]!.id }, data: { audioUrl: deletedUrl } });
+
+    const removed = await as(app, admin, 'delete', `${A}/albums/${album.id}`);
+    expect(removed.status).toBe(204);
+    expect(await db.album.findUnique({ where: { id: album.id } })).toBeNull();
+    expect(await db.track.findUnique({ where: { id: tracks[0]!.id } })).toBeNull();
+    expect(storage.deletes).toContain(deletedUrl);
   });
 });

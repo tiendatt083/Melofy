@@ -1,6 +1,7 @@
 import type { AdminUserDto, UserRole } from '@melofy/shared';
 import { Shield, Users } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Badge,
   EmptyState,
@@ -21,7 +22,7 @@ export interface UsersRolesSectionProps {
   onChangeRole: (userId: string, role: UserRole) => Promise<AdminUserDto>;
 }
 
-const ROLE_OPTIONS: readonly UserRole[] = ['USER', 'CREATOR', 'ADMIN'];
+const ROLE_OPTIONS: readonly UserRole[] = ['USER', 'CREATOR'];
 
 const ROLE_BADGE_TONE: Record<UserRole, BadgeTone> = {
   USER: 'neutral',
@@ -38,6 +39,8 @@ export function UsersRolesSection({
   onRetry,
   onChangeRole,
 }: UsersRolesSectionProps) {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [roleError, setRoleError] = useState<string | null>(null);
 
   const handleRoleSelect = async (user: AdminUserDto, nextRole: UserRole) => {
@@ -62,11 +65,12 @@ export function UsersRolesSection({
     >
       <div>
         <h2 id="admin-users-heading" className="text-lg font-semibold">
-          Users &amp; Roles
+          {isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
         </h2>
         <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-          Manage RBAC permissions across USER, CREATOR, and ADMIN accounts. Self-demotion is
-          protected by the server.
+          {isVi
+            ? 'Phân quyền giữa USER và CREATOR. Tài khoản ADMIN được khóa cố định và không thể thay đổi.'
+            : 'Manage permissions between USER and CREATOR accounts. ADMIN roles are locked and cannot be changed.'}
         </p>
       </div>
 
@@ -85,12 +89,20 @@ export function UsersRolesSection({
           <Skeleton className="h-16 w-full" label="Loading user row" />
         </div>
       ) : error ? (
-        <ErrorState title="Unable to load users" message={error.message} onRetry={onRetry} />
+        <ErrorState
+          title={isVi ? 'Không thể tải danh sách người dùng' : 'Unable to load users'}
+          message={error.message}
+          onRetry={onRetry}
+        />
       ) : users.length === 0 ? (
         <EmptyState
           icon={<Users className="h-8 w-8" />}
-          title="No users found"
-          description="Registered accounts will appear here."
+          title={isVi ? 'Không tìm thấy người dùng' : 'No users found'}
+          description={
+            isVi
+              ? 'Các tài khoản đã đăng ký sẽ hiển thị tại đây.'
+              : 'Registered accounts will appear here.'
+          }
         />
       ) : (
         <div className="space-y-2.5">
@@ -110,7 +122,9 @@ export function UsersRolesSection({
                       {user.displayName}
                     </p>
                     {isSelf ? (
-                      <span className="text-xs font-medium text-[var(--melofy-accent)]">(You)</span>
+                      <span className="text-xs font-medium text-[var(--melofy-accent)]">
+                        {isVi ? '(Bạn)' : '(You)'}
+                      </span>
                     ) : null}
                     <Badge tone={ROLE_BADGE_TONE[user.role]}>
                       <Shield className="h-3 w-3" aria-hidden="true" />
@@ -118,29 +132,46 @@ export function UsersRolesSection({
                     </Badge>
                   </div>
                   <p className="text-xs text-[var(--melofy-muted)]">
-                    {user.trackCount} uploaded track{user.trackCount === 1 ? '' : 's'}
-                    {isSelf ? ' · Self-demotion guarded' : ''}
+                    {isVi
+                      ? `${user.trackCount} bài hát đã tải lên`
+                      : `${user.trackCount} uploaded track${user.trackCount === 1 ? '' : 's'}`}
+                    {user.role === 'ADMIN'
+                      ? isVi
+                        ? ' · Quyền quản trị cố định'
+                        : ' · Locked Admin role'
+                      : ''}
                   </p>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <label htmlFor={`role-select-${user.id}`} className="sr-only">
-                    Role for {user.displayName}
-                  </label>
-                  <select
-                    id={`role-select-${user.id}`}
-                    aria-label={`Role for ${user.displayName}`}
-                    value={user.role}
-                    disabled={isPending}
-                    onChange={(e) => void handleRoleSelect(user, e.target.value as UserRole)}
-                    className="h-9 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 text-xs font-medium text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
-                  >
-                    {ROLE_OPTIONS.map((roleOption) => (
-                      <option key={roleOption} value={roleOption}>
-                        {roleOption}
-                      </option>
-                    ))}
-                  </select>
+                  {user.role === 'ADMIN' ? (
+                    <span
+                      aria-label={`Locked ADMIN role for ${user.displayName}`}
+                      className="inline-flex h-9 items-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 text-xs font-medium text-[var(--melofy-muted)]"
+                    >
+                      {isVi ? 'ADMIN (Cố định)' : 'ADMIN (Locked)'}
+                    </span>
+                  ) : (
+                    <>
+                      <label htmlFor={`role-select-${user.id}`} className="sr-only">
+                        Role for {user.displayName}
+                      </label>
+                      <select
+                        id={`role-select-${user.id}`}
+                        aria-label={`Role for ${user.displayName}`}
+                        value={user.role}
+                        disabled={isPending}
+                        onChange={(e) => void handleRoleSelect(user, e.target.value as UserRole)}
+                        className="h-9 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 text-xs font-medium text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
+                      >
+                        {ROLE_OPTIONS.map((roleOption) => (
+                          <option key={roleOption} value={roleOption}>
+                            {roleOption}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                 </div>
               </div>
             );

@@ -1,6 +1,7 @@
 import { DeleteAccountSchema } from '@melofy/shared';
 import { AlertTriangle, LogIn } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button, Modal } from '../../../shared/components/index.js';
 import { normalizeAxiosError, type ApiClientError } from '../../../shared/services/index.js';
@@ -13,6 +14,7 @@ export interface DeleteAccountModalProps {
 }
 
 export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountModalProps) {
+  const { t } = useTranslation();
   const [confirmText, setConfirmText] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiClientError | null>(null);
@@ -58,12 +60,12 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountMo
       closeOnBackdrop={!isDeleting}
       role="alertdialog"
       size="sm"
-      title="Delete account"
-      description="This permanently removes your Melofy account, personal playlists, liked songs, and listening history. Uploaded tracks remain subject to platform moderation policy."
+      title={t('settings.deleteModalTitle')}
+      description={t('settings.deleteModalDesc')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isDeleting}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -72,7 +74,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountMo
             disabled={!parsedValid || isDeleting}
             isLoading={isDeleting}
           >
-            Permanently delete account
+            {t('settings.deleteConfirmButton')}
           </Button>
         </>
       }
@@ -87,7 +89,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountMo
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
                 {apiError.code === 'REAUTH_REQUIRED'
-                  ? 'Please sign in again to confirm account deletion'
+                  ? t('settings.deleteReauthPrompt')
                   : apiError.message}
               </p>
             </div>
@@ -98,7 +100,7 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountMo
                 className="inline-flex h-8 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-accent)] px-3 text-xs font-medium text-[var(--melofy-accent-fg)] transition-opacity hover:opacity-90"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sign in again</span>
+                <span>{t('settings.deleteSignInAgain')}</span>
               </Link>
             ) : null}
           </div>
@@ -106,7 +108,8 @@ export function DeleteAccountModal({ open, onClose, onDeleted }: DeleteAccountMo
 
         <div>
           <label htmlFor="delete-confirm-input" className="block text-sm font-medium">
-            Type <span className="font-mono font-semibold">DELETE</span> to confirm
+            {t('settings.deleteTypePrefix')} <span className="font-mono font-semibold">DELETE</span>{' '}
+            {t('settings.deleteTypeSuffix')}
           </label>
           <input
             id="delete-confirm-input"

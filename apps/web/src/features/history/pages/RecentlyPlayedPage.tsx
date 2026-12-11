@@ -1,6 +1,7 @@
 import type { TrackDto } from '@melofy/shared';
 import { History, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   Badge,
@@ -10,6 +11,7 @@ import {
   ErrorState,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
@@ -53,6 +55,8 @@ export function RecentlyPlayedPage({
   activeTrackId = null,
   isPlayerPlaying = false,
 }: RecentlyPlayedPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
 
   const {
@@ -96,7 +100,7 @@ export function RecentlyPlayedPage({
               }
               className="text-[var(--melofy-danger)] hover:border-[var(--melofy-danger)]"
             >
-              Clear history
+              {t('recent.clearHistory')}
             </Button>
           ) : undefined
         }
@@ -106,7 +110,7 @@ export function RecentlyPlayedPage({
 
       {!isLoading && error && (
         <ErrorState
-          title="Unable to load playback history"
+          title={isVi ? 'Không thể tải lịch sử nghe' : 'Unable to load playback history'}
           message={error.message}
           code={error.code}
           onRetry={reload}
@@ -115,15 +119,15 @@ export function RecentlyPlayedPage({
 
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
-          title="No listening history yet"
-          description="Play any track for at least 10 seconds and your listening sessions will appear here."
+          title={t('recent.emptyTitle')}
+          description={t('recent.emptyDesc')}
           icon={<History className="h-6 w-6" aria-hidden="true" />}
           action={
             <Link
               to="/"
               className="inline-flex min-h-11 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
             >
-              Browse Home
+              {t('recent.browseHome')}
             </Link>
           }
         />
@@ -140,20 +144,17 @@ export function RecentlyPlayedPage({
                   title={group.label}
                   action={
                     <Badge tone="neutral">
-                      {group.items.length} {group.items.length === 1 ? 'play' : 'plays'}
+                      {isVi
+                        ? `${group.items.length} lượt nghe`
+                        : `${group.items.length} ${group.items.length === 1 ? 'play' : 'plays'}`}
                     </Badge>
                   }
                 />
 
                 <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-                  <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-                    <span className="w-8 text-center">#</span>
-                    <span className="w-10 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">Track</span>
-                    <span className="min-w-0 flex-1">Album</span>
-                    <span className="shrink-0">Plays</span>
-                    <span className="shrink-0">Time</span>
-                  </div>
+                  <TrackListHeader
+                    hasActions={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)}
+                  />
 
                   <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
                     {group.items.map((entry, index) => {
@@ -164,6 +165,7 @@ export function RecentlyPlayedPage({
                           track={entry.track}
                           index={index}
                           showAlbum
+                          reserveActionSpace={Boolean(onToggleLikeTrack || onAddTrackToPlaylist)}
                           isActive={isCurrent}
                           isPlaying={isCurrent && isPlayerPlaying}
                           isLiked={likedTrackIds?.has(entry.track.id) ?? false}
@@ -194,9 +196,9 @@ export function RecentlyPlayedPage({
                   size="sm"
                   onClick={() => void loadMore()}
                   isLoading={isLoadingMore}
-                  loadingText="Loading history..."
+                  loadingText={isVi ? 'Đang tải lịch sử...' : 'Loading history...'}
                 >
-                  Load more
+                  {t('common.loadMore')}
                 </Button>
               )}
             </div>
@@ -210,9 +212,9 @@ export function RecentlyPlayedPage({
           if (!isClearing) setIsClearDialogOpen(false);
         }}
         onConfirm={() => void handleConfirmClear()}
-        title="Clear listening history"
-        description="Are you sure you want to clear your Recently Played log? Track play counts across the catalog will remain unchanged."
-        confirmLabel="Clear history"
+        title={t('recent.clearTitle')}
+        description={t('recent.clearDesc')}
+        confirmLabel={t('recent.clearHistory')}
         tone="danger"
         isConfirming={isClearing}
       />

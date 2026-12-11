@@ -1,6 +1,7 @@
 import { sanitizeReturnTo } from '@melofy/shared';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge } from '../../../shared/components/index.js';
 import { useOptionalAuth } from '../context/AuthContext.js';
@@ -16,6 +17,8 @@ type ResultStage = 'verifying' | 'verified' | 'error';
  * - Refreshes server session cookie via `GET /auth/me` before navigating onward
  */
 export function OAuthResultPage() {
+  const { i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -91,10 +94,14 @@ export function OAuthResultPage() {
             className="h-5 w-5 animate-spin text-[var(--melofy-accent)]"
             aria-hidden="true"
           />
-          <h2 className="text-xl font-bold">Completing sign-in…</h2>
+          <h2 className="text-xl font-bold">
+            {isVi ? 'Đang hoàn tất đăng nhập…' : 'Completing sign-in…'}
+          </h2>
         </div>
         <p className="text-sm text-[var(--melofy-muted)]">
-          Confirming your session securely with the Melofy server.
+          {isVi
+            ? 'Đang xác minh phiên đăng nhập an toàn với máy chủ Melofy.'
+            : 'Confirming your session securely with the Melofy server.'}
         </p>
       </section>
     );
@@ -102,7 +109,7 @@ export function OAuthResultPage() {
 
   if (stage === 'verified') {
     const providerLabel = 'Google';
-    const actionLabel = 'Signed in';
+    const actionLabel = isVi ? 'Đã đăng nhập' : 'Signed in';
 
     return (
       <section className="space-y-5 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-6">
@@ -115,14 +122,16 @@ export function OAuthResultPage() {
         </div>
 
         <p className="text-sm text-[var(--melofy-muted)]">
-          Your session is active. Redirecting you to your destination.
+          {isVi
+            ? 'Phiên đăng nhập của bạn đã kích hoạt. Đang chuyển hướng bạn tới trang đích.'
+            : 'Your session is active. Redirecting you to your destination.'}
         </p>
 
         <Link
           to={safeReturnTo}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
         >
-          <span>Continue</span>
+          <span>{isVi ? 'Tiếp tục' : 'Continue'}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </section>
@@ -145,7 +154,7 @@ export function OAuthResultPage() {
           <h2 className="text-xl font-bold">{sanitizedError.title}</h2>
           <p className="text-sm text-[var(--melofy-muted)]">{sanitizedError.description}</p>
           <p className="pt-1 font-mono text-xs text-[var(--melofy-muted)]">
-            Code: {sanitizedError.code}
+            {isVi ? 'Mã' : 'Code'}: {sanitizedError.code}
           </p>
         </div>
       </div>
@@ -155,13 +164,13 @@ export function OAuthResultPage() {
           to={`/login?returnTo=${encodeURIComponent(safeReturnTo)}`}
           className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
         >
-          Back to sign in
+          {isVi ? 'Quay lại đăng nhập' : 'Back to sign in'}
         </Link>
         <Link
           to="/"
           className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] px-4 text-sm font-medium text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]"
         >
-          Continue in Demo Mode
+          {isVi ? 'Tiếp tục ở Chế độ Demo' : 'Continue in Demo Mode'}
         </Link>
       </div>
     </section>

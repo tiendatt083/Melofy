@@ -1,6 +1,7 @@
 import type { PlaylistTrackItemDto, TrackDto } from '@melofy/shared';
 import { AlertCircle, ArrowDown, ArrowUp, ListMusic, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Badge,
@@ -11,6 +12,7 @@ import {
   IconButton,
   SectionHeader,
   Skeleton,
+  TrackListHeader,
   TrackRow,
   TrackRowSkeleton,
   notify,
@@ -67,6 +69,8 @@ export function PlaylistPage({
   activeTrackId = null,
   isPlayerPlaying = false,
 }: PlaylistPageProps) {
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.resolvedLanguage === 'vi';
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -118,15 +122,19 @@ export function PlaylistPage({
     if (isNotFound) {
       return (
         <EmptyState
-          title="Playlist not found"
-          description="We could not find this playlist. It may have been deleted or belong to another session."
+          title={isVi ? 'Không tìm thấy danh sách phát' : 'Playlist not found'}
+          description={
+            isVi
+              ? 'Không thể tìm thấy danh sách phát này. Có thể nó đã bị xóa hoặc thuộc phiên khác.'
+              : 'We could not find this playlist. It may have been deleted or belong to another session.'
+          }
           icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
           action={
             <Link
               to="/library"
               className="inline-flex min-h-11 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
             >
-              Back to library
+              {t('playlist.backToLibrary')}
             </Link>
           }
         />
@@ -135,7 +143,7 @@ export function PlaylistPage({
 
     return (
       <ErrorState
-        title="Unable to load playlist"
+        title={isVi ? 'Không thể tải danh sách phát' : 'Unable to load playlist'}
         message={error.message}
         code={error.code}
         onRetry={reload}
@@ -363,10 +371,12 @@ export function PlaylistPage({
       <section aria-labelledby="playlist-tracks-heading" className="space-y-4">
         <SectionHeader
           headingId="playlist-tracks-heading"
-          title="Playlist tracks"
+          title={isVi ? 'Bài hát trong danh sách phát' : 'Playlist tracks'}
           action={
             <Badge tone="neutral">
-              {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}
+              {isVi
+                ? `${tracks.length} bài hát`
+                : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`}
             </Badge>
           }
         />
@@ -383,22 +393,26 @@ export function PlaylistPage({
               onClick={() => setTrackMutationNotice(null)}
               className="shrink-0 text-xs font-medium text-[var(--melofy-accent)] hover:underline"
             >
-              Dismiss
+              {isVi ? 'Đóng' : 'Dismiss'}
             </button>
           </div>
         )}
 
         {tracks.length === 0 ? (
           <EmptyState
-            title="No tracks in this playlist yet"
-            description="Browse the Melofy catalog and start collecting your favorite tracks."
+            title={isVi ? 'Chưa có bài hát nào' : 'No tracks in this playlist yet'}
+            description={
+              isVi
+                ? 'Khám phá danh mục Melofy và thêm các bài hát bạn yêu thích.'
+                : 'Browse the Melofy catalog and start collecting your favorite tracks.'
+            }
             icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
             action={
               <Link
                 to="/search"
                 className="inline-flex min-h-11 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
               >
-                Explore catalog
+                {t('common.exploreCatalog')}
               </Link>
             }
           />
@@ -407,15 +421,11 @@ export function PlaylistPage({
             aria-busy={isMutatingTracks || undefined}
             className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2"
           >
-            <div className="hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex">
-              <span className="w-8 text-center">#</span>
-              <span className="w-10 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">Track</span>
-              <span className="min-w-0 flex-1">Album</span>
-              <span className="shrink-0">Plays</span>
-              <span className="shrink-0">Time</span>
-              <span className="w-28 shrink-0 text-right">Actions</span>
-            </div>
+            <TrackListHeader
+              hasActions
+              actionsLabel={t('common.actions')}
+              actionsWidthClassName="w-[160px]"
+            />
 
             <div className="mt-1 space-y-1">
               {playlist.tracks.map((item, index) => {
@@ -428,6 +438,8 @@ export function PlaylistPage({
                     track={item.track}
                     index={index}
                     showAlbum
+                    reserveActionSpace
+                    actionsWidthClassName="w-[160px]"
                     isActive={isCurrent}
                     isPlaying={isCurrent && isPlayerPlaying}
                     isLiked={likedTrackIds?.has(item.track.id) ?? false}
@@ -482,9 +494,13 @@ export function PlaylistPage({
         open={isDeleteOpen}
         onClose={handleCloseDelete}
         onConfirm={() => void handleConfirmDelete()}
-        title="Delete playlist"
-        description={`Are you sure you want to delete "${playlist.name}"? This action cannot be undone.`}
-        confirmLabel="Delete playlist"
+        title={t('playlist.deletePlaylist')}
+        description={
+          isVi
+            ? `Bạn có chắc muốn xóa "${playlist.name}" không? Hành động này không thể hoàn tác.`
+            : `Are you sure you want to delete "${playlist.name}"? This action cannot be undone.`
+        }
+        confirmLabel={t('playlist.deletePlaylist')}
         tone="danger"
         isConfirming={isDeleting}
       >
@@ -504,10 +520,10 @@ export function PlaylistPage({
                 size="sm"
                 onClick={() => void handleRefreshForDelete()}
                 isLoading={isRefreshingDelete}
-                loadingText="Refreshing..."
+                loadingText={isVi ? 'Đang làm mới...' : 'Refreshing...'}
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                Refresh playlist
+                {isVi ? 'Làm mới danh sách phát' : 'Refresh playlist'}
               </Button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import type { TopArtistItemDto } from '@melofy/shared';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../shared/components/index.js';
 import { cn } from '../../../shared/utils/cn.js';
@@ -12,6 +13,7 @@ export interface TopArtistCardProps {
 }
 
 export function TopArtistCard({ item, className }: TopArtistCardProps) {
+  useTranslation();
   const { artist, rank, totalPlayCount } = item;
   const href = `/artist/${encodeURIComponent(artist.id)}`;
 

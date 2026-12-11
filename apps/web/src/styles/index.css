@@ -84,3 +84,17 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes melofy-flame-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scale(1.07);
+  }
+}
+
+.melofy-flame-animate {
+  animation: melofy-flame-breathe 2.2s ease-in-out infinite;
+}
