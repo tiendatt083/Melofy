@@ -13,6 +13,11 @@ import {
 } from '../../../shared/components/index.js';
 import { fetchHomeCatalog } from '../../home/services/homeApi.js';
 import { usePlayerActions, usePlayerState } from '../../player/index.js';
+import {
+  fetchSimilarTracks,
+  RecommendationSection,
+  useRecommendations,
+} from '../../recommendations/index.js';
 import { QueueItemRow } from '../components/QueueItemRow.js';
 
 export function QueuePage() {
@@ -38,6 +43,7 @@ export function QueuePage() {
 
   const activeItem = activeIndex >= 0 ? (queue[activeIndex] ?? null) : null;
   const upcomingItems = activeIndex >= 0 ? queue.slice(activeIndex + 1) : queue;
+  const similar = useRecommendations(activeItem?.track.id ?? null, fetchSimilarTracks);
 
   const addTrackItems: DropdownItem[] =
     catalogTracks.length > 0
@@ -225,6 +231,19 @@ export function QueuePage() {
               {t('queue.reorderHint')}
             </p>
           </section>
+          {activeItem && (
+            <RecommendationSection
+              headingId="queue-similar-heading"
+              title="Similar tracks"
+              subtitle="Related to the track playing now, from what listeners play together."
+              state={similar}
+              onPlay={(track, tracks) => actions.playTrack(track, tracks)}
+              onAddToQueue={(track) => {
+                actions.addToQueue(track, 'end');
+                notify.success(`Added "${track.title}" to queue`);
+              }}
+            />
+          )}
         </>
       )}
     </div>

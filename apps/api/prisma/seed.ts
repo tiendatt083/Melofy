@@ -17,6 +17,40 @@ const STARTER_PLAYLIST_ID = 'a0000000-0000-4000-8000-000000000101';
 const CREATOR_ARTIST_ID = 'creator-artist-001';
 const CREATOR_ALBUM_ID = 'creator-album-001';
 
+/**
+ * Dev-only demo listeners (this whole seed refuses NODE_ENV=production). Their overlapping likes
+ * give `co_listened` recommendations (B23) something to find locally: every listed pair is shared
+ * by at least two listeners. They have no OAuth account and cannot sign in.
+ */
+const DEMO_LISTENERS: readonly { id: string; displayName: string; likedTrackIndexes: number[] }[] =
+  [
+    {
+      id: 'a0000000-0000-4000-8000-000000000201',
+      displayName: 'Demo Listener 1',
+      likedTrackIndexes: [0, 1, 2, 5, 8],
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000202',
+      displayName: 'Demo Listener 2',
+      likedTrackIndexes: [0, 1, 3, 5, 8],
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000203',
+      displayName: 'Demo Listener 3',
+      likedTrackIndexes: [1, 2, 6, 7, 9],
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000204',
+      displayName: 'Demo Listener 4',
+      likedTrackIndexes: [6, 7, 9, 10, 11],
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000205',
+      displayName: 'Demo Listener 5',
+      likedTrackIndexes: [3, 4, 10, 11, 12],
+    },
+  ];
+
 /** Real duration of a seed file, so the DB never advertises a length the audio does not have. */
 async function seedDurationMs(audioUrl: string): Promise<number> {
   if (!audioUrl.startsWith(SEED_URL_PREFIX)) throw new Error(`Not a seed URL: ${audioUrl}`);
@@ -184,13 +218,35 @@ async function main(): Promise<void> {
           })),
           skipDuplicates: true,
         });
+
+        for (const listener of DEMO_LISTENERS) {
+          await tx.user.upsert({
+            where: { id: listener.id },
+            update: { displayName: listener.displayName, role: 'USER' },
+            create: { id: listener.id, displayName: listener.displayName, role: 'USER' },
+          });
+          await tx.userPreferences.upsert({
+            where: { userId: listener.id },
+            update: {},
+            create: { userId: listener.id },
+          });
+          await tx.likedTrack.createMany({
+            data: listener.likedTrackIndexes.map((index) => {
+              const track = DEMO_TRACKS[index];
+              if (!track) throw new Error(`No demo track at index ${index}`);
+              return { userId: listener.id, trackId: track.id };
+            }),
+            skipDuplicates: true,
+          });
+        }
       },
       { timeout: 30_000 },
     );
 
     process.stdout.write(
       `Seeded ${DEMO_ARTISTS.length + 1} artists, ${DEMO_ALBUMS.length + 1} albums, ` +
-        `${DEMO_TRACKS.length + 2} tracks, 4 dev users (USER, USER, CREATOR, ADMIN)\n`,
+        `${DEMO_TRACKS.length + 2} tracks, 4 dev users (USER, USER, CREATOR, ADMIN), ` +
+        `${DEMO_LISTENERS.length} demo listeners\n`,
     );
   } finally {
     await prisma.$disconnect();

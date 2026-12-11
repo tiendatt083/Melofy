@@ -24,6 +24,9 @@ import {
   PlaylistPatchSchema,
   PlaylistReorderSchema,
   PreferencesPatchSchema,
+  RECOMMENDATION_REASONS,
+  RecommendationsQuerySchema,
+  RecommendedTrackItemDtoSchema,
   TRACK_STATUSES,
   TrackDtoSchema,
   USER_ROLES,
@@ -185,6 +188,36 @@ describe('Shared contract schemas & boundaries (v2.0.0)', () => {
 
     expect(AdminUserRolePatchSchema.safeParse({ role: 'CREATOR' }).success).toBe(true);
     expect(AdminUserRolePatchSchema.safeParse({ role: 'SUPERADMIN' }).success).toBe(false);
+  });
+
+  it('validates recommendation query limits and recommended track items', () => {
+    expect(RECOMMENDATION_REASONS).toEqual(['co_listened', 'same_album', 'same_artist', 'popular']);
+    expect(MELOFY_LIMITS.RECOMMENDATIONS_DEFAULT_LIMIT).toBe(10);
+    expect(MELOFY_LIMITS.RECOMMENDATIONS_MAX_LIMIT).toBe(20);
+
+    expect(RecommendationsQuerySchema.parse({})).toEqual({ limit: 10 });
+    expect(RecommendationsQuerySchema.parse({ limit: '20' })).toEqual({ limit: 20 });
+    expect(RecommendationsQuerySchema.safeParse({ limit: '0' }).success).toBe(false);
+    expect(RecommendationsQuerySchema.safeParse({ limit: '21' }).success).toBe(false);
+    expect(RecommendationsQuerySchema.safeParse({ limit: '2.5' }).success).toBe(false);
+
+    const track = DEMO_TRACKS[0];
+    expect(
+      RecommendedTrackItemDtoSchema.safeParse({ track, reason: 'co_listened', score: 0.42 })
+        .success,
+    ).toBe(true);
+    expect(
+      RecommendedTrackItemDtoSchema.safeParse({ track, reason: 'popular', score: 0 }).success,
+    ).toBe(true);
+    expect(
+      RecommendedTrackItemDtoSchema.safeParse({ track, reason: 'ai_magic', score: 0 }).success,
+    ).toBe(false);
+    expect(
+      RecommendedTrackItemDtoSchema.safeParse({ track, reason: 'popular', score: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      RecommendedTrackItemDtoSchema.safeParse({ track, reason: 'popular', score: -0.1 }).success,
+    ).toBe(false);
   });
 
   it('computes history threshold and sanitizes returnTo safely', () => {

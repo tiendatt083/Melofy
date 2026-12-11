@@ -22,6 +22,15 @@ export type TopItemType = (typeof TOP_ITEM_TYPES)[number];
 export const TOP_TIME_RANGES = ['short_term', 'medium_term', 'long_term'] as const;
 export type TopTimeRange = (typeof TOP_TIME_RANGES)[number];
 
+/** Why a track was recommended. Shown to the user as-is (no inflated "AI" claims). */
+export const RECOMMENDATION_REASONS = [
+  'co_listened',
+  'same_album',
+  'same_artist',
+  'popular',
+] as const;
+export type RecommendationReason = (typeof RECOMMENDATION_REASONS)[number];
+
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'MALFORMED_JSON',

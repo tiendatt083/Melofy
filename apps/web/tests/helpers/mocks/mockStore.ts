@@ -8,6 +8,7 @@ import type {
   LikedTrackEntryDto,
   PlaybackHistoryItemDto,
   PlaylistDetailDto,
+  RecommendedTrackItemDto,
   ThemeMode,
   TrackDto,
 } from '@melofy/shared';
@@ -40,6 +41,8 @@ export interface MockApiState {
   theme: ThemeMode;
   faultRules: MockFaultRule[];
   simulatedDelayMs: number;
+  /** Fixed recommendation items; `null` derives them from the catalog (first co_listened, rest popular). */
+  recommendations: RecommendedTrackItemDto[] | null;
 }
 
 function cloneTracks(): TrackDto[] {
@@ -142,6 +145,7 @@ function createInitialState(): MockApiState {
     theme: 'SYSTEM',
     faultRules: [],
     simulatedDelayMs: 0,
+    recommendations: null,
   };
 }
 

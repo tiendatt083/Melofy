@@ -1,6 +1,7 @@
 import {
   GuestPlayEventSchema,
   MELOFY_LIMITS,
+  RecommendationsQuerySchema,
   SearchTypeSchema,
   TopItemTypeSchema,
   TopTimeRangeSchema,
@@ -11,12 +12,14 @@ import type { Database } from '../../db/prisma.js';
 import { ok, paginationSchema } from '../../lib/http.js';
 import { rateLimit } from '../../lib/rate-limit.js';
 import { databaseUnavailable, optionalSession } from '../../middleware/auth.js';
+import { similarTracks } from '../recommendations/recommendations.service.js';
 import * as music from './music.service.js';
 import { getTop } from './top.service.js';
 
 const MINUTE = 60_000;
 export const PLAY_RATE_LIMIT_PER_MINUTE = 60;
 export const SEARCH_RATE_LIMIT_PER_MINUTE = 120;
+export const RECOMMENDATION_RATE_LIMIT_PER_MINUTE = 120;
 const SEARCH_DEFAULT_LIMIT = 10;
 
 const pageQuery = paginationSchema();
@@ -65,6 +68,10 @@ export function createMusicRouter(db: Database | null): Router {
     );
     res.status(result.counted ? 201 : 200).json(ok(result));
   };
+  const similar: RequestHandler = async (req, res) => {
+    const { limit } = RecommendationsQuerySchema.parse(req.query);
+    res.json(ok(await similarTracks(requireDb(), id(req.params.id), limit)));
+  };
   const searchCatalog: RequestHandler = async (req, res) => {
     res.json(ok(await music.search(requireDb(), searchQuery.parse(req.query))));
   };
@@ -103,6 +110,11 @@ export function createMusicRouter(db: Database | null): Router {
     searchCatalog,
   );
   router.get('/tracks/:id', optionalSession(db), track);
+  router.get(
+    '/tracks/:id/similar',
+    rateLimit({ windowMs: MINUTE, max: RECOMMENDATION_RATE_LIMIT_PER_MINUTE }),
+    similar,
+  );
   router.post(
     '/tracks/:id/play',
     rateLimit({ windowMs: MINUTE, max: PLAY_RATE_LIMIT_PER_MINUTE }),
