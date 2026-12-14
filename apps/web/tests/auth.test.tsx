@@ -271,10 +271,13 @@ describe('A14 Auth, OAuth result & session guards', () => {
     // 4. ADMIN: /studio and /admin both allowed, Sidebar hides listener Library section, /library is 403
     setMockAuthenticatedUser({ role: 'ADMIN', displayName: 'Admin User' });
     const adminConsole = renderConnectedApp('/admin');
-    expect(await screen.findByRole('heading', { name: 'Admin Console' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Track Moderation' })).toBeInTheDocument();
     const adminSidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
     expect(adminSidebar.getByRole('link', { name: 'Creator Studio' })).toBeInTheDocument();
-    expect(adminSidebar.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Track Moderation' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Album Moderation' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Creator Requests' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Users' })).toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Liked Songs' })).not.toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Recently Played' })).not.toBeInTheDocument();

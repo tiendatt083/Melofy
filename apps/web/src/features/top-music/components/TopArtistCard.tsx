@@ -29,6 +29,7 @@ export function TopArtistCard({ item, className }: TopArtistCardProps) {
           <img
             src={artist.coverUrl ?? PLACEHOLDER_COVER}
             alt={artist.name}
+            referrerPolicy="no-referrer"
             onError={(event) => {
               event.currentTarget.src = PLACEHOLDER_COVER;
             }}

@@ -227,6 +227,53 @@ async function requireAlbum(db: DbClient, id: string): Promise<AlbumDto> {
 export const getArtist = requireArtist;
 export const getAlbum = requireAlbum;
 
+export async function listPublicAlbums(
+  db: DbClient,
+  page: Page,
+  q?: string,
+): Promise<ApiPaginated<AlbumDto>> {
+  const trimmed = q?.trim() ?? '';
+  const where: Prisma.AlbumWhereInput =
+    trimmed.length > 0
+      ? {
+          AND: [
+            PUBLIC_ALBUM,
+            {
+              OR: [
+                { title: { contains: escapeLike(trimmed), mode: 'insensitive' } },
+                {
+                  artists: {
+                    some: {
+                      artist: { name: { contains: escapeLike(trimmed), mode: 'insensitive' } },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        }
+      : PUBLIC_ALBUM;
+  const rows = await findAlbums(db, where, ALBUM_ORDER, slice(page));
+  return toPage(rows, page);
+}
+
+export async function listPublicArtists(
+  db: DbClient,
+  page: Page,
+  q?: string,
+): Promise<ApiPaginated<ArtistDto>> {
+  const trimmed = q?.trim() ?? '';
+  const where: Prisma.ArtistWhereInput =
+    trimmed.length > 0
+      ? {
+          ...PUBLISHED_ARTIST,
+          name: { contains: escapeLike(trimmed), mode: 'insensitive' },
+        }
+      : PUBLISHED_ARTIST;
+  const rows = await findArtists(db, where, [{ name: 'asc' }, { id: 'asc' }], slice(page));
+  return toPage(rows, page);
+}
+
 export async function listArtistAlbums(
   db: DbClient,
   artistId: string,

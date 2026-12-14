@@ -119,5 +119,25 @@ describe('QuickSearchBar history & live suggestions', () => {
       expect(screen.getByTestId('quick-search-location')).toHaveTextContent('/search?q=Mid');
     });
     expect(window.localStorage.getItem('melofy_search_history_guest')).toContain('"Mid"');
+
+    // Selecting an artist suggestion saves a rich history item with artwork/label
+    await user.click(input);
+    await user.type(input, 'Lu');
+    const artistItem = await within(
+      await screen.findByRole('region', { name: 'Search history and suggestions' }),
+    ).findByText('Luna Collective');
+    await user.click(artistItem);
+    await waitFor(() => {
+      expect(screen.getByTestId('quick-search-location')).toHaveTextContent(
+        '/artist/demo-artist-001',
+      );
+    });
+
+    await user.click(input);
+    const panelRich = await screen.findByRole('region', {
+      name: 'Search history and suggestions',
+    });
+    expect(within(panelRich).getByRole('button', { name: 'Luna Collective' })).toBeInTheDocument();
+    expect(within(panelRich).getByText('Artist')).toBeInTheDocument();
   });
 });

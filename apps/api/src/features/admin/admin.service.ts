@@ -68,7 +68,7 @@ export async function setVisibility(
 // ---------- Artists ----------
 
 const adminArtistInclude = {
-  owner: { select: { displayName: true } },
+  owner: { select: { displayName: true, avatarUrl: true } },
   _count: { select: { albums: true, tracks: true } },
 } satisfies Prisma.ArtistInclude;
 
@@ -300,8 +300,17 @@ export async function reviewCreatorRequest(
       });
       const hasArtist = await tx.artist.count({ where: { ownerUserId: request.userId } });
       if (hasArtist === 0) {
+        const applicant = await tx.user.findUnique({
+          where: { id: request.userId },
+          select: { avatarUrl: true },
+        });
         await tx.artist.create({
-          data: { name: request.stageName, bio: request.bio, ownerUserId: request.userId },
+          data: {
+            name: request.stageName,
+            bio: request.bio,
+            coverUrl: applicant?.avatarUrl ?? null,
+            ownerUserId: request.userId,
+          },
         });
       }
     }

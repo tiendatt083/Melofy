@@ -215,7 +215,38 @@ describe('A06 Home page', () => {
     expect(onPlayAlbum).toHaveBeenCalledTimes(1);
 
     const chart = screen.getByRole('region', { name: 'Trending Top Chart' });
-    await user.click(within(chart).getByRole('button', { name: /Play chart #1 /i }));
+    const playAllChartBtn = within(chart).getByRole('button', { name: 'Play all' });
+    expect(playAllChartBtn.querySelector('span[aria-hidden="true"]')).toHaveTextContent('Play all');
+    await user.click(playAllChartBtn);
     expect(onPlayTrack).toHaveBeenCalledTimes(1);
+
+    await user.click(within(chart).getByRole('button', { name: /Play chart #1 /i }));
+    expect(onPlayTrack).toHaveBeenCalledTimes(2);
+
+    expect(screen.getByRole('link', { name: 'Top Charts' })).toHaveAttribute('href', '/top');
+    const albumsRegion = screen.getByRole('region', { name: 'Discover albums' });
+    expect(within(albumsRegion).getByRole('link', { name: /View all/i })).toHaveAttribute(
+      'href',
+      '/albums',
+    );
+    const artistsRegion = screen.getByRole('region', { name: 'Featured artists' });
+    expect(within(artistsRegion).getByRole('link', { name: /View all/i })).toHaveAttribute(
+      'href',
+      '/top?type=artists',
+    );
+    expect(screen.queryByRole('link', { name: 'Lofi & Chill' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Piano & Acoustic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Electronic' })).not.toBeInTheDocument();
+
+    const albumsScrollSpy = vi.fn();
+    const artistsScrollSpy = vi.fn();
+    document.getElementById('home-discover-albums')!.scrollIntoView = albumsScrollSpy;
+    document.getElementById('home-featured-artists')!.scrollIntoView = artistsScrollSpy;
+
+    await user.click(screen.getByRole('button', { name: 'New Albums' }));
+    expect(albumsScrollSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Hot Artists' }));
+    expect(artistsScrollSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -37,7 +37,7 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
     status === 'authenticated' && user ? user.displayName.slice(0, 1).toUpperCase() : 'M';
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 sm:px-6">
+    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/80 px-3 backdrop-blur-md sm:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <div className="flex items-center gap-2 md:hidden">
           <IconButton

@@ -89,7 +89,10 @@ export function HomeHero({ hero, albums = [], onPlayAlbum }: HomeHeroProps) {
 
         {activeAlbum && (
           <div className="flex flex-col gap-3 lg:col-span-5">
-            <div className="flex items-center gap-4 rounded-[var(--melofy-radius-md)] border border-white/20 bg-black/25 p-3 backdrop-blur-sm">
+            <div
+              key={activeAlbum.id}
+              className="melofy-page-enter flex items-center gap-4 rounded-[var(--melofy-radius-md)] border border-white/20 bg-black/25 p-3 backdrop-blur-md transition-all duration-300"
+            >
               <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] bg-white/10 shadow-md sm:h-28 sm:w-28">
                 {activeAlbum.coverUrl ? (
                   <img

@@ -581,6 +581,49 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     return buildSuccessResponse(config, 200, { success: true, data: artist });
   }
 
+  if (method === 'GET' && path === '/music/albums') {
+    const paging = parseLimitOffset(params);
+    if (!paging) {
+      throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
+    }
+    const q = (params.get('q') ?? '').trim().toLowerCase();
+    const visible = state.albums.filter((album) => {
+      if (album.status === 'HIDDEN') return false;
+      const hasTrack = state.tracks.some((t) => t.albumId === album.id && t.status === 'PUBLISHED');
+      if (!hasTrack) return false;
+      if (!q) return true;
+      return (
+        album.title.toLowerCase().includes(q) ||
+        album.artistNames.some((name) => name.toLowerCase().includes(q))
+      );
+    });
+    const page = paginate(visible, paging.limit, paging.offset);
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: page.items,
+      pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
+    });
+  }
+
+  if (method === 'GET' && path === '/music/artists') {
+    const paging = parseLimitOffset(params);
+    if (!paging) {
+      throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
+    }
+    const q = (params.get('q') ?? '').trim().toLowerCase();
+    const visible = state.artists.filter((artist) => {
+      if (artist.status === 'HIDDEN') return false;
+      if (!q) return true;
+      return artist.name.toLowerCase().includes(q);
+    });
+    const page = paginate(visible, paging.limit, paging.offset);
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: page.items,
+      pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
+    });
+  }
+
   if (method === 'GET' && path.startsWith('/music/albums/')) {
     const rest = path.slice('/music/albums/'.length);
     if (rest.endsWith('/tracks')) {
@@ -1068,10 +1111,14 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Avatar image file is required');
     }
     const nextAvatarUrl = `/api/v1/media/uploads/covers/${encodeURIComponent(avatar.name)}`;
+    const userId = state.authenticatedUser!.id;
     state.authenticatedUser = {
       ...state.authenticatedUser!,
       avatarUrl: nextAvatarUrl,
     };
+    state.artists = state.artists.map((artist) =>
+      artist.ownerUserId === userId ? { ...artist, coverUrl: nextAvatarUrl } : artist,
+    );
     return buildSuccessResponse(config, 200, {
       success: true,
       data: state.authenticatedUser,
@@ -1125,11 +1172,20 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           );
         }
         const cover = fields.cover instanceof File ? fields.cover : null;
+        const nextCoverUrl = cover
+          ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+          : (state.authenticatedUser?.avatarUrl ?? null);
+        if (cover && state.authenticatedUser) {
+          state.authenticatedUser = {
+            ...state.authenticatedUser,
+            avatarUrl: nextCoverUrl,
+          };
+        }
         const created: ArtistDto = {
           id: `creator-artist-${nextMockUuid()}`,
           name: parsed.data.name,
           bio: parsed.data.bio ?? null,
-          coverUrl: cover ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}` : null,
+          coverUrl: nextCoverUrl,
           ownerUserId: state.authenticatedUser!.id,
         };
         state.artists.unshift(created);
@@ -1144,6 +1200,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
       }
       if (method === 'PATCH') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
         const fields = readFormFields(parsedBody);
         const target = state.artists[idx]!;
         const nextName =
@@ -1157,13 +1216,20 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
               : null
             : target.bio;
         const cover = fields.cover instanceof File ? fields.cover : null;
+        const nextCoverUrl = cover
+          ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+          : target.coverUrl;
+        if (cover && state.authenticatedUser && target.ownerUserId === state.authenticatedUser.id) {
+          state.authenticatedUser = {
+            ...state.authenticatedUser,
+            avatarUrl: nextCoverUrl,
+          };
+        }
         const updated: ArtistDto = {
           ...target,
           name: nextName,
           bio: nextBio,
-          coverUrl: cover
-            ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
-            : target.coverUrl,
+          coverUrl: nextCoverUrl,
         };
         state.artists[idx] = updated;
         return buildSuccessResponse(config, 200, { success: true, data: updated });
@@ -1260,6 +1326,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
       }
       if (method === 'PATCH') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
         const fields = readFormFields(parsedBody);
         const target = state.albums[idx]!;
         const cover = fields.cover instanceof File ? fields.cover : null;
@@ -1414,6 +1483,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         throw buildErrorResponse(config, 404, 'TRACK_NOT_FOUND', 'Track not found');
       }
       if (method === 'PATCH') {
+        if (role !== 'CREATOR') {
+          throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
+        }
         const parsed = CreatorTrackPatchSchema.safeParse(parsedBody);
         if (!parsed.success) {
           throw buildErrorResponse(

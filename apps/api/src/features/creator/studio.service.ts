@@ -5,6 +5,7 @@ import { AppError } from '../../lib/app-error.js';
 import type { Logger } from '../../lib/logger.js';
 import {
   albumInclude,
+  artistInclude,
   toAlbumDto,
   toArtistDto,
   toTrackDto,
@@ -75,6 +76,7 @@ async function withMedia<T>(
 export async function listArtists(db: DbClient, actor: Actor, slice: Slice): Promise<ArtistDto[]> {
   const rows = await db.artist.findMany({
     where: scope(actor),
+    include: artistInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     ...slice,
   });
@@ -93,17 +95,32 @@ export async function createArtist(
   input: Required<Pick<ArtistInput, 'name'>> & ArtistInput,
   cover?: MediaUpload,
 ): Promise<ArtistDto> {
-  return withMedia(media, [cover], async ([coverUrl]) => {
-    const row = await db.artist.create({
-      data: {
-        name: input.name,
-        bio: input.bio ?? null,
-        coverUrl: coverUrl ?? null,
-        ownerUserId: actor.userId,
-      },
-    });
-    return { result: toArtistDto(row) };
-  });
+  return withMedia(media, [cover], ([coverUrl]) =>
+    db.$transaction(async (tx) => {
+      const owner = await tx.user.findUnique({
+        where: { id: actor.userId },
+        select: { avatarUrl: true },
+      });
+      const resolvedCoverUrl = coverUrl ?? owner?.avatarUrl ?? null;
+      const row = await tx.artist.create({
+        data: {
+          name: input.name,
+          bio: input.bio ?? null,
+          coverUrl: resolvedCoverUrl,
+          ownerUserId: actor.userId,
+        },
+        include: artistInclude,
+      });
+      if (coverUrl) {
+        await tx.user.update({ where: { id: actor.userId }, data: { avatarUrl: coverUrl } });
+      }
+      const replaced =
+        coverUrl && owner?.avatarUrl && owner.avatarUrl !== coverUrl
+          ? await collectDeletableMedia(tx, [], [owner.avatarUrl])
+          : [];
+      return { result: toArtistDto(row), replaced };
+    }),
+  );
 }
 
 export async function updateArtist(
@@ -118,11 +135,31 @@ export async function updateArtist(
     db.$transaction(async (tx) => {
       const current = await tx.artist.findFirst({ where: { id, ...scope(actor) } });
       if (!current) throw notFound.artist();
+      const nextCoverUrl = urls[0];
+      const previousOwnerAvatar =
+        nextCoverUrl && current.ownerUserId
+          ? ((
+              await tx.user.findUnique({
+                where: { id: current.ownerUserId },
+                select: { avatarUrl: true },
+              })
+            )?.avatarUrl ?? null)
+          : null;
       const row = await tx.artist.update({
         where: { id },
-        data: { ...input, ...(urls[0] ? { coverUrl: urls[0] } : {}) },
+        data: { ...input, ...(nextCoverUrl ? { coverUrl: nextCoverUrl } : {}) },
+        include: artistInclude,
       });
-      return { result: toArtistDto(row), replaced: urls[0] ? [current.coverUrl] : [] };
+      if (nextCoverUrl && current.ownerUserId) {
+        await tx.user.update({
+          where: { id: current.ownerUserId },
+          data: { avatarUrl: nextCoverUrl },
+        });
+      }
+      const replaced = nextCoverUrl
+        ? await collectDeletableMedia(tx, [], [current.coverUrl, previousOwnerAvatar])
+        : [];
+      return { result: toArtistDto(row), replaced };
     }),
   );
 }

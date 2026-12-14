@@ -19,8 +19,18 @@ const SearchPage = lazy(() =>
 const ArtistPage = lazy(() =>
   import('../features/artist/pages/ArtistPage.js').then((m) => ({ default: m.ArtistPage })),
 );
+const ArtistsDirectoryPage = lazy(() =>
+  import('../features/artist/pages/ArtistsDirectoryPage.js').then((m) => ({
+    default: m.ArtistsDirectoryPage,
+  })),
+);
 const AlbumPage = lazy(() =>
   import('../features/album/pages/AlbumPage.js').then((m) => ({ default: m.AlbumPage })),
+);
+const AlbumsDirectoryPage = lazy(() =>
+  import('../features/album/pages/AlbumsDirectoryPage.js').then((m) => ({
+    default: m.AlbumsDirectoryPage,
+  })),
 );
 const QueuePage = lazy(() =>
   import('../features/queue/pages/QueuePage.js').then((m) => ({ default: m.QueuePage })),
@@ -165,6 +175,11 @@ function ConnectedAlbumPage() {
   );
 }
 
+function ConnectedAlbumsDirectoryPage() {
+  const { playAlbum } = useDiscoveryPlayback();
+  return <AlbumsDirectoryPage onPlayAlbum={playAlbum} />;
+}
+
 function ConnectedPlaylistPage() {
   const { playTrack, playAlbumTracks } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
@@ -285,14 +300,15 @@ export function AppRoutes() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<ConnectedHomePage />} />
         <Route path="/search" element={<ConnectedSearchPage />} />
+        <Route path="/albums" element={<ConnectedAlbumsDirectoryPage />} />
+        <Route path="/artists" element={<ArtistsDirectoryPage />} />
         <Route path="/artist/:id" element={<ConnectedArtistPage />} />
         <Route path="/album/:id" element={<ConnectedAlbumPage />} />
         <Route path="/queue" element={<QueuePage />} />
         <Route path="/top" element={<ConnectedTopMusicPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
 
         <Route element={<AuthGuard />}>
-          <Route path="/settings" element={<SettingsPage />} />
-
           <Route element={<RoleGuard allowedRoles={['USER', 'CREATOR']} />}>
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/liked" element={<ConnectedLikedSongsPage />} />

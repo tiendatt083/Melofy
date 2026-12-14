@@ -174,6 +174,7 @@ export function AdminArtistsDirectory() {
                       src={artist.coverUrl ?? PLACEHOLDER_COVER}
                       alt={artist.name}
                       loading="lazy"
+                      referrerPolicy="no-referrer"
                       onError={(event) => {
                         event.currentTarget.src = PLACEHOLDER_COVER;
                       }}

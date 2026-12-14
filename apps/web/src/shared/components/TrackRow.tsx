@@ -1,5 +1,5 @@
 import type { TrackDto } from '@melofy/shared';
-import { AudioLines, Heart, ListMusic, MoreHorizontal, Play } from 'lucide-react';
+import { Heart, ListMusic, MoreHorizontal, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn.js';
@@ -31,11 +31,12 @@ export function TrackListHeader({
   className,
 }: TrackListHeaderProps) {
   const { t } = useTranslation();
+  const resolvedActionsLabel = actionsLabel ?? t('common.actions');
 
   return (
     <div
       className={cn(
-        'hidden items-center gap-3 border-b border-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex',
+        'hidden items-center gap-3 border-x border-b border-x-transparent border-b-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex md:gap-4',
         className,
       )}
     >
@@ -44,20 +45,20 @@ export function TrackListHeader({
         <span className="w-10 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{t('common.track')}</span>
       </div>
-      {showAlbum && <span className="min-w-0 flex-[1.2] truncate">{t('common.album')}</span>}
+      {showAlbum && <span className="min-w-0 flex-[1.1] truncate">{t('common.album')}</span>}
       {showPlayCount && (
-        <span className="w-24 shrink-0 whitespace-nowrap text-right">{t('common.plays')}</span>
+        <span className="w-28 shrink-0 whitespace-nowrap text-center">{t('common.plays')}</span>
       )}
-      <span className="w-20 shrink-0 whitespace-nowrap text-right">{t('common.time')}</span>
+      <span className="w-24 shrink-0 whitespace-nowrap text-center">{t('common.time')}</span>
       {hasActions && (
         <span
           className={cn(
-            'shrink-0 whitespace-nowrap text-right',
-            actionsWidthClassName ?? 'w-[76px]',
+            'shrink-0 whitespace-nowrap text-center',
+            actionsWidthClassName ?? 'w-[84px]',
           )}
-          aria-hidden={!actionsLabel || undefined}
+          aria-hidden={!resolvedActionsLabel || undefined}
         >
-          {actionsLabel ?? null}
+          {resolvedActionsLabel || null}
         </span>
       )}
     </div>
@@ -125,22 +126,30 @@ export function TrackRow({
     <div
       data-active={isActive ? 'true' : 'false'}
       className={cn(
-        'group flex items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 transition-colors duration-150',
+        'group flex items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 transition-all duration-200 md:gap-4',
         isActive
-          ? 'border-[var(--melofy-accent)]/60 bg-[var(--melofy-accent-soft)]'
-          : 'border-transparent hover:bg-[var(--melofy-surface-hover)]',
+          ? 'border-[var(--melofy-accent)]/40 bg-gradient-to-r from-[var(--melofy-accent-soft)] to-transparent'
+          : 'border-transparent hover:bg-[var(--melofy-surface-hover)]/80',
         className,
       )}
     >
       <div className="flex w-8 shrink-0 items-center justify-center text-xs font-medium text-[var(--melofy-muted)]">
         {isPlaying ? (
-          <AudioLines className="h-4 w-4 text-[var(--melofy-accent)]" aria-label="Playing" />
+          <span
+            role="img"
+            aria-label="Playing"
+            className="inline-flex h-4 items-end justify-center gap-0.5"
+          >
+            <span className="melofy-eq-bar h-3.5 w-0.5 rounded-full bg-[var(--melofy-accent)]" />
+            <span className="melofy-eq-bar melofy-eq-bar-delay-1 h-4 w-0.5 rounded-full bg-[var(--melofy-accent)]" />
+            <span className="melofy-eq-bar melofy-eq-bar-delay-2 h-2.5 w-0.5 rounded-full bg-[var(--melofy-accent)]" />
+          </span>
         ) : canPlay && onPlay ? (
           <button
             type="button"
             onClick={() => onPlay(track)}
             aria-label={`Play ${track.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--melofy-text)] hover:bg-[var(--melofy-surface)]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--melofy-text)] transition-transform duration-150 hover:scale-105 hover:bg-[var(--melofy-surface)] active:scale-95"
           >
             <span className="group-hover:hidden group-focus-within:hidden">
               {index !== undefined ? String(index + 1).padStart(2, '0') : '▶'}
@@ -160,10 +169,11 @@ export function TrackRow({
           src={track.coverUrl ?? PLACEHOLDER_COVER}
           alt={`${track.title} cover`}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={(event) => {
             event.currentTarget.src = PLACEHOLDER_COVER;
           }}
-          className="h-10 w-10 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
+          className="h-10 w-10 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover transition-transform duration-200 group-hover:scale-105"
         />
 
         <div className="min-w-0 flex-1">
@@ -180,7 +190,7 @@ export function TrackRow({
       </div>
 
       {showAlbum && (
-        <p className="hidden min-w-0 flex-[1.2] truncate text-xs text-[var(--melofy-muted)] md:block">
+        <p className="hidden min-w-0 flex-[1.1] truncate text-xs text-[var(--melofy-muted)] md:block">
           {track.albumTitle ?? '—'}
         </p>
       )}
@@ -188,21 +198,21 @@ export function TrackRow({
       {showPlayCount && (
         <span
           data-testid={`track-play-count-${track.id}`}
-          className="hidden w-24 shrink-0 text-right tabular-nums text-xs text-[var(--melofy-muted)] sm:block"
+          className="hidden w-28 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)] sm:block"
         >
           {formatPlayCount(track.playCount)}
         </span>
       )}
 
-      <span className="w-20 shrink-0 text-right tabular-nums text-xs text-[var(--melofy-muted)]">
+      <span className="w-24 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)]">
         {formatDuration(track.durationMs)}
       </span>
 
       {hasTrailing && (
         <div
           className={cn(
-            'flex shrink-0 items-center justify-end gap-1',
-            actionsWidthClassName ?? 'min-w-[76px]',
+            'flex shrink-0 items-center justify-center gap-1',
+            actionsWidthClassName ?? 'w-[84px]',
           )}
         >
           {onToggleLike && (

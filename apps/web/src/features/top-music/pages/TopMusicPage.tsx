@@ -102,6 +102,7 @@ export function TopMusicPage({
 
   const chartType = parseChartType(searchParams.get('type'));
   const timeRange = parseTimeRange(searchParams.get('range'));
+  const topActionsWidthClass = onToggleLikeTrack ? 'w-[128px]' : 'w-[96px]';
 
   const {
     tracks,
@@ -239,7 +240,11 @@ export function TopMusicPage({
       {!isLoading && !error && chartType === 'tracks' && tracks.length > 0 && (
         <section aria-label="Top tracks chart" className="space-y-4">
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            <TrackListHeader hasActions actionsWidthClassName="w-[136px]" />
+            <TrackListHeader
+              hasActions
+              actionsLabel={t('common.actions')}
+              actionsWidthClassName={topActionsWidthClass}
+            />
 
             <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
               {tracks.map((item) => {
@@ -272,7 +277,7 @@ export function TopMusicPage({
                     index={item.rank - 1}
                     showAlbum
                     reserveActionSpace
-                    actionsWidthClassName="w-[136px]"
+                    actionsWidthClassName={topActionsWidthClass}
                     isActive={isCurrent}
                     isPlaying={isCurrent && isPlayerPlaying}
                     isLiked={likedTrackIds?.has(item.track.id) ?? false}

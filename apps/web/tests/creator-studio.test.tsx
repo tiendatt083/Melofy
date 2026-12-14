@@ -309,22 +309,13 @@ describe('A22 Creator Studio UI (/studio)', () => {
       screen.getByRole('heading', { name: /All tracks|Tất cả bài nhạc/i }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }));
-    const editArtistNameInput = screen.getByLabelText(/Artist name|Tên nghệ sĩ/i);
-    await user.clear(editArtistNameInput);
-    await user.type(editArtistNameInput, `${firstArtist.name} Edited`);
-    await user.click(screen.getByRole('button', { name: /Save artist|Lưu nghệ sĩ/i }));
     expect(
-      await screen.findByRole('heading', { name: `${firstArtist.name} Edited` }),
-    ).toBeInTheDocument();
-
-    const firstEditTrackBtn = screen.getAllByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })[0]!;
-    await user.click(firstEditTrackBtn);
-    const editTrackTitleInput = screen.getByLabelText(/Track title|Tên bài hát/i);
-    await user.clear(editTrackTitleInput);
-    await user.type(editTrackTitleInput, 'Admin Adjusted Track');
-    await user.click(screen.getByRole('button', { name: /Save track|Lưu bài hát/i }));
-    expect(await screen.findByText('Admin Adjusted Track')).toBeInTheDocument();
+      screen.queryByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Edit album|Chỉnh sửa album/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Hide artist|Ẩn nghệ sĩ/i }));
     await waitFor(() => {
@@ -425,5 +416,35 @@ describe('A22 Creator Studio UI (/studio)', () => {
       getMockState().tracks.find((t) => t.id === 'creator-track-single-a')?.albumId,
     ).toBeNull();
     expect(getMockState().tracks.find((t) => t.id === 'creator-track-hidden')?.trackNumber).toBe(1);
+  });
+
+  it('uses Google login avatar for Artist Profile and updates account avatar when Artist cover changes', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const googleAvatar = 'https://lh3.googleusercontent.com/a/melofy-creator-avatar';
+    const creator = setMockAuthenticatedUser({
+      id: '770e8400-e29b-41d4-a716-446655440012',
+      displayName: 'Sing Dat',
+      avatarUrl: googleAvatar,
+      role: 'CREATOR',
+      csrfToken: 'csrf_creator_avatar_sync',
+    })!;
+    seedCreatorWorkspace(creator.id);
+
+    renderStudioApp('/studio');
+
+    const artistAvatarImg = await screen.findByAltText('Seeded Creator Artist');
+    expect(artistAvatarImg).toHaveAttribute('src', googleAvatar);
+    expect(artistAvatarImg).toHaveAttribute('referrerPolicy', 'no-referrer');
+
+    const newAvatar = new File(['pngbytes'], 'fresh-avatar.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText(/Choose artist avatar/i), newAvatar);
+    await user.click(screen.getByRole('button', { name: 'Save artist profile' }));
+
+    await waitFor(() => {
+      expect(getMockState().authenticatedUser?.avatarUrl).toBe(
+        '/api/v1/media/covers/fresh-avatar.png',
+      );
+      expect(getMockState().artists[0]?.coverUrl).toBe('/api/v1/media/covers/fresh-avatar.png');
+    });
   });
 });

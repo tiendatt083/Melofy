@@ -81,6 +81,17 @@ test.describe('A03 App shell & responsive navigation E2E', () => {
     const quickSearch = page.getByRole('searchbox', {
       name: 'Quick search tracks, albums, and artists',
     });
+    await quickSearch.click();
+    const suggestionsPanel = page.locator('#quick-search-suggestions-panel');
+    await expect(suggestionsPanel).toBeVisible();
+    const isPanelOnTop = await page.evaluate(() => {
+      const panel = document.getElementById('quick-search-suggestions-panel');
+      if (!panel) return false;
+      const rect = panel.getBoundingClientRect();
+      const topEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 32);
+      return Boolean(topEl && panel.contains(topEl));
+    });
+    expect(isPanelOnTop).toBe(true);
     await quickSearch.press('Enter');
     await expect(page).toHaveURL(/\/search$/);
     await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible();

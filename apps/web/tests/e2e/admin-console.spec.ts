@@ -135,10 +135,11 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
     await expect(page.getByRole('heading', { name: /Albums|Danh sách album/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /All tracks|Tất cả bài nhạc/i })).toBeVisible();
 
-    await page.getByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }).click();
-    await page.getByLabel(/Artist name|Tên nghệ sĩ/i).fill(`${artistName} Updated`);
-    await page.getByRole('button', { name: /Save artist|Lưu nghệ sĩ/i }).click();
-    await expect(page.getByRole('heading', { name: `${artistName} Updated` })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }),
+    ).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /Edit album|Chỉnh sửa album/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })).toHaveCount(0);
 
     await page.getByRole('button', { name: /Hide artist|Ẩn nghệ sĩ/i }).click();
     await expect(page.getByRole('button', { name: /Show artist|Hiện nghệ sĩ/i })).toBeVisible();
@@ -152,7 +153,7 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
       .getByRole('button', { name: /Delete permanently|Xóa vĩnh viễn/i })
       .click();
     await expect(page).toHaveURL(/\/studio$/);
-    await expect(page.getByText(`${artistName} Updated`, { exact: true })).not.toBeVisible();
+    await expect(page.getByText(artistName, { exact: true })).not.toBeVisible();
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

@@ -77,7 +77,7 @@ function coverOf(req: Request): studio.MediaUpload | undefined {
   return file ? { kind: 'covers', buffer: file.buffer, ...validateCover(file) } : undefined;
 }
 
-/** Mounted at `/api/v1/creator`. CREATOR manages own rows; ADMIN manages all. */
+/** Mounted at `/api/v1/creator`. CREATOR manages own rows; ADMIN cannot create or edit metadata. */
 export function createStudioRouter({ config, db, storage, logger }: FeatureDeps): Router {
   const router = Router();
   const guard = createGuards(config, db);
@@ -166,11 +166,11 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
   router.use(noStore, guard.session, requireRole('CREATOR', 'ADMIN'));
   router.get('/artists', page(studio.listArtists));
   router.post('/artists', creatorOnly, guard.uploadCsrf, cover, createArtist);
-  router.patch('/artists/:id', guard.uploadCsrf, cover, updateArtist);
+  router.patch('/artists/:id', creatorOnly, guard.uploadCsrf, cover, updateArtist);
   router.delete('/artists/:id', guard.csrf, remove(studio.deleteArtist));
   router.get('/albums', page(studio.listAlbums));
   router.post('/albums', creatorOnly, guard.uploadCsrf, cover, createAlbum);
-  router.patch('/albums/:id', guard.uploadCsrf, cover, updateAlbum);
+  router.patch('/albums/:id', creatorOnly, guard.uploadCsrf, cover, updateAlbum);
   router.delete('/albums/:id', guard.csrf, remove(studio.deleteAlbum));
   router.get('/tracks', creatorOnly, page(studio.listTracks));
   router.post(
@@ -180,7 +180,7 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     parseUpload(['audio', 'cover']),
     uploadTrack,
   );
-  router.patch('/tracks/:id', guard.csrf, updateTrack);
+  router.patch('/tracks/:id', creatorOnly, guard.csrf, updateTrack);
   router.delete('/tracks/:id', guard.csrf, remove(studio.deleteTrack));
   return router;
 }

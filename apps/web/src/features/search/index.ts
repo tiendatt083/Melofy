@@ -5,11 +5,16 @@ export {
   type SearchResultsSectionProps,
 } from './components/SearchResultsSection.js';
 export {
+  addRichSearchHistory,
   addSearchHistory,
   clearSearchHistory,
   getSearchHistoryStorageKey,
+  loadRichSearchHistory,
   loadSearchHistory,
+  removeRichSearchHistoryItem,
   removeSearchHistoryItem,
+  type SearchHistoryEntry,
+  type SearchHistoryEntryKind,
 } from './services/searchHistory.js';
 export {
   useSearchCatalog,

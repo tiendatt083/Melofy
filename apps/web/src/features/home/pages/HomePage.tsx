@@ -1,5 +1,5 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
-import { Compass, Disc3, Play, Sparkles } from 'lucide-react';
+import { Compass, Disc3, Heart, ListMusic, MoreHorizontal, Play, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -8,8 +8,10 @@ import {
   ArtistCard,
   Badge,
   Button,
+  Dropdown,
   EmptyState,
   ErrorState,
+  IconButton,
   SectionHeader,
   Skeleton,
   TrackListHeader,
@@ -17,6 +19,8 @@ import {
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
+import { cn } from '../../../shared/utils/cn.js';
+import { formatDuration, formatPlayCount } from '../../../shared/utils/format.js';
 import {
   fetchForYou,
   RecommendationSection,
@@ -34,14 +38,10 @@ export interface HomePageProps {
   onToggleLikeTrack?: (track: TrackDto) => void;
 }
 
-const DISCOVERY_TOPICS = [
-  { labelVi: 'BXH Thịnh Hành', labelEn: 'Top Charts', to: '/top' },
-  { labelVi: 'Album Mới', labelEn: 'New Albums', to: '/search?type=album' },
-  { labelVi: 'Nghệ Sĩ Hot', labelEn: 'Hot Artists', to: '/search?type=artist' },
-  { labelVi: 'Lofi & Chill', labelEn: 'Lofi & Chill', to: '/search?q=lofi' },
-  { labelVi: 'Piano Acoustic', labelEn: 'Piano & Acoustic', to: '/search?q=piano' },
-  { labelVi: 'Electronic', labelEn: 'Electronic', to: '/search?q=electronic' },
-] as const;
+function scrollToHomeSection(sectionId: string): void {
+  const target = document.getElementById(sectionId);
+  target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
 
 function HomeSkeleton() {
   return (
@@ -133,7 +133,7 @@ export function HomePage({
       {/* NhacCuaTui-style quick topic & listen bar */}
       <section
         aria-label={t('home.moodsHeading')}
-        className="space-y-4 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)]/80 bg-[var(--melofy-surface)]/75 p-4 sm:p-5"
+        className="space-y-4 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/75 p-4 backdrop-blur-sm sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -149,15 +149,30 @@ export function HomePage({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {DISCOVERY_TOPICS.map((topic) => (
-              <Link
-                key={topic.to}
-                to={topic.to}
+            <Link
+              to="/top"
+              className="rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)] hover:text-[var(--melofy-accent)]"
+            >
+              {isVi ? 'BXH Thịnh Hành' : 'Top Charts'}
+            </Link>
+            {albums.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('home-discover-albums')}
                 className="rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)] hover:text-[var(--melofy-accent)]"
               >
-                {isVi ? topic.labelVi : topic.labelEn}
-              </Link>
-            ))}
+                {isVi ? 'Album Mới' : 'New Albums'}
+              </button>
+            )}
+            {artists.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('home-featured-artists')}
+                className="rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)] hover:text-[var(--melofy-accent)]"
+              >
+                {isVi ? 'Nghệ Sĩ Hot' : 'Hot Artists'}
+              </button>
+            )}
           </div>
         </div>
 
@@ -174,7 +189,7 @@ export function HomePage({
                   aria-label={`Quick play ${track.title}`}
                   disabled={!onPlayTrack}
                   onClick={() => onPlayTrack?.(track, tracks)}
-                  className="group flex items-center gap-3 overflow-hidden rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)]/70 bg-[var(--melofy-bg-elevated)]/90 pr-3 text-left transition-colors hover:border-[var(--melofy-accent)]/60 hover:bg-[var(--melofy-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-default"
+                  className="group flex items-center gap-3 overflow-hidden rounded-[var(--melofy-radius-md)] border border-transparent bg-[var(--melofy-bg-elevated)]/85 pr-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--melofy-accent)]/40 hover:bg-[var(--melofy-surface-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)] disabled:cursor-default"
                 >
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden bg-[var(--melofy-surface-muted)]">
                     {track.coverUrl ? (
@@ -221,7 +236,7 @@ export function HomePage({
             title={t('home.discoverAlbums')}
             action={
               <Link
-                to="/search?type=album"
+                to="/albums"
                 className="text-sm font-medium text-[var(--melofy-accent)] hover:underline"
               >
                 {t('home.viewAll')}
@@ -236,40 +251,122 @@ export function HomePage({
         </section>
       )}
 
-      {/* NhacCuaTui signature 2-column core: Fresh Picks + Melofy Top Chart (BXH) */}
+      {/* Stacked full-width Fresh Picks card grid + Melofy Top Chart */}
       {tracks.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <section aria-labelledby="home-fresh-picks" className="space-y-3 xl:col-span-7">
+        <>
+          <section aria-labelledby="home-fresh-picks" className="space-y-4">
             <SectionHeader
               headingId="home-fresh-picks"
               title={t('home.freshPicks')}
               action={<Badge tone="demo">{t('home.catalogPicks')}</Badge>}
             />
 
-            <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-              <TrackListHeader hasActions={hasRowActions} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {tracks.map((track, index) => {
+                const isLiked = likedTrackIds?.has(track.id) ?? false;
+                const artistsLabel =
+                  track.artistNames.length > 0 ? track.artistNames.join(', ') : 'Unknown artist';
+                const dropdownItems = onAddTrackToPlaylist
+                  ? [
+                      {
+                        id: 'add-to-playlist',
+                        label: t('common.addToPlaylist'),
+                        icon: <ListMusic className="h-4 w-4" aria-hidden="true" />,
+                        onSelect: () => onAddTrackToPlaylist(track),
+                      },
+                    ]
+                  : [];
 
-              <div className="divide-y divide-[var(--melofy-border)]/40">
-                {tracks.map((track, index) => (
-                  <TrackRow
+                return (
+                  <article
                     key={track.id}
-                    track={track}
-                    index={index}
-                    isLiked={likedTrackIds?.has(track.id) ?? false}
-                    reserveActionSpace={hasRowActions}
-                    onPlay={onPlayTrack ? (selected) => onPlayTrack(selected, tracks) : undefined}
-                    onToggleLike={onToggleLikeTrack}
-                    onAddToPlaylist={onAddTrackToPlaylist}
-                  />
-                ))}
-              </div>
+                    className="group flex items-center gap-3.5 rounded-[var(--melofy-radius-md)] border border-transparent bg-[var(--melofy-surface)]/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--melofy-border)]/60 hover:bg-[var(--melofy-surface-hover)] hover:shadow-xl"
+                  >
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-bg)] shadow-md sm:h-[72px] sm:w-[72px]">
+                      <img
+                        src={track.coverUrl ?? '/assets/covers/melofy-placeholder.svg'}
+                        alt={`${track.title} cover`}
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.src = '/assets/covers/melofy-placeholder.svg';
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      {onPlayTrack && (
+                        <button
+                          type="button"
+                          aria-label={`Play ${track.title}`}
+                          onClick={() => onPlayTrack(track, tracks)}
+                          className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100"
+                        >
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--melofy-primary)] shadow-lg shadow-[var(--melofy-primary)]/40 transition-transform duration-150 hover:scale-105">
+                            <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--melofy-muted)]">
+                        <span className="tabular-nums">#{String(index + 1).padStart(2, '0')}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">{formatDuration(track.durationMs)}</span>
+                      </div>
+
+                      <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
+                        {track.title}
+                      </p>
+                      <p className="truncate text-xs text-[var(--melofy-muted)]">{artistsLabel}</p>
+                      <p
+                        data-testid={`track-play-count-${track.id}`}
+                        className="truncate text-[11px] tabular-nums text-[var(--melofy-muted)]/85"
+                      >
+                        {formatPlayCount(track.playCount)}
+                      </p>
+                    </div>
+
+                    {(onToggleLikeTrack || dropdownItems.length > 0) && (
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {onToggleLikeTrack && (
+                          <IconButton
+                            label={
+                              isLiked
+                                ? `Remove ${track.title} from liked songs`
+                                : `Like ${track.title}`
+                            }
+                            aria-pressed={isLiked}
+                            size="sm"
+                            onClick={() => onToggleLikeTrack(track)}
+                            icon={
+                              <Heart
+                                className={cn(
+                                  'h-4 w-4',
+                                  isLiked
+                                    ? 'fill-[var(--melofy-accent)] text-[var(--melofy-accent)]'
+                                    : 'text-[var(--melofy-muted)]',
+                                )}
+                                aria-hidden="true"
+                              />
+                            }
+                          />
+                        )}
+                        {dropdownItems.length > 0 && (
+                          <Dropdown
+                            triggerLabel={`More actions for ${track.title}`}
+                            triggerIcon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+                            items={dropdownItems}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </section>
 
-          <div className="xl:col-span-5">
-            <HomeChartPanel items={topTracks} fallbackTracks={tracks} onPlayTrack={onPlayTrack} />
-          </div>
-        </div>
+          <HomeChartPanel items={topTracks} fallbackTracks={tracks} onPlayTrack={onPlayTrack} />
+        </>
       )}
 
       {artists.length > 0 && (
@@ -279,7 +376,7 @@ export function HomePage({
             title={t('home.featuredArtists')}
             action={
               <Link
-                to="/search?type=artist"
+                to="/top?type=artists"
                 className="text-sm font-medium text-[var(--melofy-accent)] hover:underline"
               >
                 {t('home.viewAll')}

@@ -53,6 +53,13 @@ describe('A20 Top Tracks & Top Artists public real charts', () => {
 
     expect(screen.getByRole('heading', { name: 'Top Music' })).toBeInTheDocument();
     expect(await screen.findByText('#1')).toBeInTheDocument();
+    const chartSection = screen.getByRole('region', { name: 'Top tracks chart' });
+    expect(within(chartSection).getByText('#')).toBeInTheDocument();
+    expect(within(chartSection).getByText('Track')).toBeInTheDocument();
+    expect(within(chartSection).getByText('Album')).toBeInTheDocument();
+    expect(within(chartSection).getByText('Plays')).toBeInTheDocument();
+    expect(within(chartSection).getByText('Time')).toBeInTheDocument();
+    expect(within(chartSection).getByText('Actions')).toBeInTheDocument();
     expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent('1,480 plays');
     expect(
       screen.queryByText(/sample only|illustrative rankings|spotify/i),

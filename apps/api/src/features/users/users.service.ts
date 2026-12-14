@@ -24,16 +24,28 @@ export async function updateUserAvatar(
 ): Promise<string> {
   const stored = await storage.put('covers', upload.buffer, upload.ext, upload.contentType);
   try {
-    const previousUrl = await db.$transaction(async (tx) => {
+    const deletablePrevious = await db.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({
         where: { id: userId },
         select: { avatarUrl: true },
       });
+      const previousUrl = existing?.avatarUrl ?? null;
       await tx.user.update({ where: { id: userId }, data: { avatarUrl: stored.url } });
-      return existing?.avatarUrl ?? null;
+      await tx.artist.updateMany({
+        where: { ownerUserId: userId },
+        data: { coverUrl: stored.url },
+      });
+      if (!previousUrl || previousUrl === stored.url) return null;
+      const [users, artists, albums, tracks] = await Promise.all([
+        tx.user.count({ where: { avatarUrl: previousUrl } }),
+        tx.artist.count({ where: { coverUrl: previousUrl } }),
+        tx.album.count({ where: { coverUrl: previousUrl } }),
+        tx.track.count({ where: { coverUrl: previousUrl } }),
+      ]);
+      return users + artists + albums + tracks === 0 ? previousUrl : null;
     });
-    if (previousUrl && previousUrl !== stored.url) {
-      await removeMedia(storage, [previousUrl], logger);
+    if (deletablePrevious) {
+      await removeMedia(storage, [deletablePrevious], logger);
     }
     return stored.url;
   } catch (error) {

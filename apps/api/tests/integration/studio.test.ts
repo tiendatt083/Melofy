@@ -153,7 +153,7 @@ describe('B19 creator studio', () => {
     expect(await db.track.count()).toBe(1);
   });
 
-  it('Admin can edit existing rows but is blocked (403) from upload and My Tracks endpoints', async () => {
+  it('Admin is blocked (403) from creating, editing metadata, upload, and My Tracks endpoints', async () => {
     const admin = await signIn(db, 'ADMIN');
     const { artist, album } = await catalogFor(creator);
     const track = (await upload(creator, album.id)).body.data;
@@ -161,15 +161,15 @@ describe('B19 creator studio', () => {
     const editedArtist = await as(app, admin, 'patch', `${C}/artists/${artist.id}`).send({
       name: 'Edited Band',
     });
-    expect(editedArtist.status).toBe(200);
+    expect(editedArtist.status).toBe(403);
     const renamed = await as(app, admin, 'patch', `${C}/albums/${album.id}`).send({
       title: 'Edited',
     });
-    expect(renamed.status).toBe(200);
+    expect(renamed.status).toBe(403);
     const editedTrack = await as(app, admin, 'patch', `${C}/tracks/${track.id}`).send({
       title: 'Edited Track',
     });
-    expect(editedTrack.status).toBe(200);
+    expect(editedTrack.status).toBe(403);
     expect((await as(app, admin, 'get', `${C}/albums`)).body.data).toHaveLength(1);
 
     expect((await as(app, admin, 'get', `${C}/tracks`)).status).toBe(403);
@@ -250,5 +250,29 @@ describe('B19 creator studio', () => {
     expect((await as(app, creator, 'delete', `${C}/artists/${artist.id}`)).status).toBe(204);
     expect(storage.deletes).toContain(artist.coverUrl);
     expect(await db.artist.count()).toBe(0);
+  });
+
+  it('uses account Google avatar for artist profile and syncs artist & account avatars on upload', async () => {
+    const googleAvatar = 'https://lh3.googleusercontent.com/test-avatar';
+    await db.user.update({ where: { id: creator.userId }, data: { avatarUrl: googleAvatar } });
+
+    const created = await as(app, creator, 'post', `${C}/artists`).send({ name: 'Google Avatar' });
+    expect(created.status).toBe(201);
+    expect(created.body.data.coverUrl).toBe(googleAvatar);
+
+    const updatedAvatar = await as(app, creator, 'patch', '/api/v1/users/me/avatar').attach(
+      'avatar',
+      PNG,
+      { filename: 'new-avatar.png', contentType: 'image/png' },
+    );
+    expect(updatedAvatar.status).toBe(200);
+    const refreshedPublic = await as(
+      app,
+      null,
+      'get',
+      `/api/v1/music/artists/${created.body.data.id}`,
+    );
+    expect(refreshedPublic.status).toBe(200);
+    expect(refreshedPublic.body.data.artist.coverUrl).toBe(updatedAvatar.body.data.avatarUrl);
   });
 });

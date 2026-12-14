@@ -32,7 +32,7 @@ function getInitials(displayName: string): string {
 export function ArtistProfilePanel({ artists, onSaved }: ArtistProfilePanelProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const selectedArtist = artists[0] ?? null;
 
   const [name, setName] = useState(selectedArtist?.name ?? '');
@@ -127,6 +127,9 @@ export function ArtistProfilePanel({ artists, onSaved }: ArtistProfilePanelProps
             cover: coverFile,
           });
       onSaved(saved);
+      if (coverFile) {
+        await refreshSession();
+      }
       setCoverFile(null);
       setCoverPreviewUrl(null);
       notify.success(

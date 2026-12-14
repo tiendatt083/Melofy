@@ -62,8 +62,19 @@ export function AlbumHeader({
   return (
     <section
       aria-labelledby="album-page-heading"
-      className="flex flex-col gap-5 rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6"
+      className="relative flex flex-col gap-5 overflow-hidden rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)]/50 bg-[var(--melofy-surface)] p-5 shadow-lg sm:flex-row sm:items-center sm:gap-6 sm:p-6"
     >
+      {album.coverUrl && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <img
+            src={album.coverUrl}
+            alt=""
+            className="melofy-ambient-drift h-full w-full object-cover opacity-20 blur-3xl"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--melofy-surface)]/85 via-[var(--melofy-surface)]/65 to-[var(--melofy-surface)]/90" />
+        </div>
+      )}
+
       <img
         src={album.coverUrl ?? PLACEHOLDER_COVER}
         alt={`${album.title} cover`}
@@ -72,10 +83,10 @@ export function AlbumHeader({
             event.currentTarget.src = PLACEHOLDER_COVER;
           }
         }}
-        className="h-32 w-32 shrink-0 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg)] object-cover sm:h-40 sm:w-40"
+        className="relative z-10 h-32 w-32 shrink-0 rounded-[var(--melofy-radius-md)] bg-[var(--melofy-bg)] object-cover shadow-2xl ring-1 ring-white/10 transition-transform duration-300 hover:scale-[1.02] sm:h-40 sm:w-40"
       />
 
-      <div className="min-w-0 flex-1 space-y-3">
+      <div className="relative z-10 min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--melofy-accent)]">
             {t('album.typeEyebrow')}

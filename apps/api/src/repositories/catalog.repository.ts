@@ -27,9 +27,15 @@ export const albumInclude = {
   _count: { select: { tracks: { where: PUBLISHED } } },
 } satisfies Prisma.AlbumInclude;
 
+export const artistInclude = {
+  owner: { select: { avatarUrl: true } },
+} satisfies Prisma.ArtistInclude;
+
 export type TrackRow = Prisma.TrackGetPayload<{ include: typeof trackInclude }>;
 export type AlbumRow = Prisma.AlbumGetPayload<{ include: typeof albumInclude }>;
-export type ArtistRow = Prisma.ArtistGetPayload<object>;
+export type ArtistRow = Prisma.ArtistGetPayload<object> & {
+  owner?: { avatarUrl: string | null } | null;
+};
 
 export function toTrackDto(row: TrackRow): TrackDto {
   return {
@@ -69,7 +75,7 @@ export function toArtistDto(row: ArtistRow): ArtistDto {
     id: row.id,
     name: row.name,
     bio: row.bio,
-    coverUrl: row.coverUrl,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? null,
     status: row.status,
     ownerUserId: row.ownerUserId,
   };
@@ -113,7 +119,12 @@ export async function findArtists(
   orderBy: Prisma.ArtistOrderByWithRelationInput[],
   slice: Slice,
 ): Promise<ArtistDto[]> {
-  const rows = await db.artist.findMany({ where, orderBy, ...slice });
+  const rows = await db.artist.findMany({
+    where,
+    include: artistInclude,
+    orderBy,
+    ...slice,
+  });
   return rows.map(toArtistDto);
 }
 
@@ -128,14 +139,17 @@ export async function findAlbumById(db: DbClient, id: string): Promise<AlbumDto 
 }
 
 export async function findArtistById(db: DbClient, id: string): Promise<ArtistDto | null> {
-  const row = await db.artist.findUnique({ where: { id } });
+  const row = await db.artist.findUnique({ where: { id }, include: artistInclude });
   return row ? toArtistDto(row) : null;
 }
 
 /** Fetches by id list and returns rows in the given order (ids missing from the DB are skipped). */
 export async function findArtistsInOrder(db: DbClient, ids: string[]): Promise<ArtistDto[]> {
   if (ids.length === 0) return [];
-  const rows = await db.artist.findMany({ where: { id: { in: ids } } });
+  const rows = await db.artist.findMany({
+    where: { id: { in: ids } },
+    include: artistInclude,
+  });
   const byId = new Map(rows.map((row) => [row.id, toArtistDto(row)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }

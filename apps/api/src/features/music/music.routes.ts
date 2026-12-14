@@ -23,6 +23,9 @@ export const RECOMMENDATION_RATE_LIMIT_PER_MINUTE = 120;
 const SEARCH_DEFAULT_LIMIT = 10;
 
 const pageQuery = paginationSchema();
+const directoryQuery = pageQuery.extend({
+  q: z.string().trim().max(MELOFY_LIMITS.SEARCH_MAX_CHARS).optional(),
+});
 const groupOffset = z.coerce.number().int().min(0).max(10_000).optional();
 const searchQuery = z.object({
   q: z.string().trim().min(MELOFY_LIMITS.SEARCH_MIN_CHARS).max(MELOFY_LIMITS.SEARCH_MAX_CHARS),
@@ -75,6 +78,14 @@ export function createMusicRouter(db: Database | null): Router {
   const searchCatalog: RequestHandler = async (req, res) => {
     res.json(ok(await music.search(requireDb(), searchQuery.parse(req.query))));
   };
+  const albums: RequestHandler = async (req, res) => {
+    const { q, ...page } = directoryQuery.parse(req.query);
+    res.json(await music.listPublicAlbums(requireDb(), page, q));
+  };
+  const artists: RequestHandler = async (req, res) => {
+    const { q, ...page } = directoryQuery.parse(req.query);
+    res.json(await music.listPublicArtists(requireDb(), page, q));
+  };
   const artist: RequestHandler = async (req, res) => {
     res.json(ok(await music.getArtist(requireDb(), id(req.params.id))));
   };
@@ -120,9 +131,11 @@ export function createMusicRouter(db: Database | null): Router {
     rateLimit({ windowMs: MINUTE, max: PLAY_RATE_LIMIT_PER_MINUTE }),
     play,
   );
+  router.get('/artists', artists);
   router.get('/artists/:id', artist);
   router.get('/artists/:id/albums', artistAlbums);
   router.get('/artists/:id/tracks', artistTracks);
+  router.get('/albums', albums);
   router.get('/albums/:id', album);
   router.get('/albums/:id/tracks', albumTracks);
   return router;

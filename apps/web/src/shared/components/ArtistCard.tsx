@@ -18,7 +18,7 @@ export function ArtistCard({ artist, className }: ArtistCardProps) {
   return (
     <article
       className={cn(
-        'group flex flex-col items-center rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4 text-center transition-colors duration-200 hover:border-[var(--melofy-accent)]/60 hover:bg-[var(--melofy-surface-hover)]',
+        'group flex flex-col items-center rounded-[var(--melofy-radius-md)] border border-transparent bg-[var(--melofy-surface)]/75 p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-[var(--melofy-border)]/60 hover:bg-[var(--melofy-surface-hover)] hover:shadow-[0_16px_36px_-14px_rgba(0,0,0,0.45)]',
         className,
       )}
     >
@@ -26,16 +26,17 @@ export function ArtistCard({ artist, className }: ArtistCardProps) {
         to={href}
         tabIndex={-1}
         aria-hidden="true"
-        className="block aspect-square w-full overflow-hidden rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg)] shadow-md"
+        className="block aspect-square w-full overflow-hidden rounded-full bg-[var(--melofy-bg)] shadow-lg ring-1 ring-white/10 transition-shadow duration-300 group-hover:ring-[var(--melofy-accent)]/50"
       >
         <img
           src={artist.coverUrl ?? PLACEHOLDER_COVER}
           alt={artist.name}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={(event) => {
             event.currentTarget.src = PLACEHOLDER_COVER;
           }}
-          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
         />
       </Link>
       <div className="mt-3 w-full min-w-0">

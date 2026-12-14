@@ -579,6 +579,43 @@ export async function installMockApiRoutes(
       return;
     }
 
+    if (method === 'GET' && path === '/music/albums') {
+      const limit = Number(params.get('limit') ?? 20);
+      const offset = Number(params.get('offset') ?? 0);
+      const q = (params.get('q') ?? '').trim().toLowerCase();
+      const visible = DEMO_ALBUMS.filter((album) => {
+        if (!q) return true;
+        return (
+          album.title.toLowerCase().includes(q) ||
+          album.artistNames.some((name) => name.toLowerCase().includes(q))
+        );
+      });
+      const page = paginate(visible, limit, offset);
+      await json(200, {
+        success: true,
+        data: page.items,
+        pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
+      });
+      return;
+    }
+
+    if (method === 'GET' && path === '/music/artists') {
+      const limit = Number(params.get('limit') ?? 20);
+      const offset = Number(params.get('offset') ?? 0);
+      const q = (params.get('q') ?? '').trim().toLowerCase();
+      const visible = DEMO_ARTISTS.filter((artist) => {
+        if (!q) return true;
+        return artist.name.toLowerCase().includes(q);
+      });
+      const page = paginate(visible, limit, offset);
+      await json(200, {
+        success: true,
+        data: page.items,
+        pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
+      });
+      return;
+    }
+
     if (method === 'GET' && path.startsWith('/music/albums/')) {
       const rest = path.slice('/music/albums/'.length);
       if (rest.endsWith('/tracks')) {
@@ -1238,10 +1275,17 @@ export async function installMockApiRoutes(
         });
         return;
       }
+      const nextAvatarUrl = `/api/v1/media/uploads/covers/${encodeURIComponent(files.avatar.filename)}`;
+      const ownerId = authenticatedUser.id;
       authenticatedUser = {
         ...authenticatedUser,
-        avatarUrl: `/api/v1/media/uploads/covers/${encodeURIComponent(files.avatar.filename)}`,
+        avatarUrl: nextAvatarUrl,
       };
+      creatorArtists.forEach((artist, idx) => {
+        if (artist.ownerUserId === ownerId) {
+          creatorArtists[idx] = { ...artist, coverUrl: nextAvatarUrl };
+        }
+      });
       await json(200, { success: true, data: authenticatedUser });
       return;
     }
@@ -1337,11 +1381,17 @@ export async function installMockApiRoutes(
             request.headers()['content-type'],
             request.postDataBuffer(),
           );
+          const createdCoverUrl = files.cover
+            ? `/api/v1/media/covers/${files.cover.filename}`
+            : (authenticatedUser.avatarUrl ?? null);
+          if (files.cover) {
+            authenticatedUser = { ...authenticatedUser, avatarUrl: createdCoverUrl };
+          }
           const created: ArtistDto = {
             id: `creator-artist-${String(creatorIdCounter++).padStart(4, '0')}`,
             name: fields.name || 'Untitled Artist',
             bio: fields.bio || null,
-            coverUrl: files.cover ? `/api/v1/media/covers/${files.cover.filename}` : null,
+            coverUrl: createdCoverUrl,
             ownerUserId: authenticatedUser.id,
           };
           creatorArtists.unshift(created);
@@ -1364,17 +1414,29 @@ export async function installMockApiRoutes(
         }
         const current = (inCreator >= 0 ? creatorArtists[inCreator] : adminArtists[inAdmin])!;
         if (method === 'PATCH') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
           );
+          const nextArtistCoverUrl = files.cover
+            ? `/api/v1/media/covers/${files.cover.filename}`
+            : current.coverUrl;
+          if (files.cover && current.ownerUserId === authenticatedUser.id) {
+            authenticatedUser = { ...authenticatedUser, avatarUrl: nextArtistCoverUrl };
+          }
           const updated: ArtistDto = {
             ...current,
             name: fields.name || current.name,
             bio: fields.bio !== undefined ? fields.bio || null : current.bio,
-            coverUrl: files.cover
-              ? `/api/v1/media/covers/${files.cover.filename}`
-              : current.coverUrl,
+            coverUrl: nextArtistCoverUrl,
           };
           if (inCreator >= 0) creatorArtists[inCreator] = updated;
           if (inAdmin >= 0) adminArtists[inAdmin] = updated;
@@ -1463,6 +1525,14 @@ export async function installMockApiRoutes(
         }
         const current = (inCreator >= 0 ? creatorAlbums[inCreator] : adminAlbums[inAdmin])!;
         if (method === 'PATCH') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const { fields, files } = parseMultipartForm(
             request.headers()['content-type'],
             request.postDataBuffer(),
@@ -1608,6 +1678,14 @@ export async function installMockApiRoutes(
           return;
         }
         if (method === 'PATCH') {
+          if (authenticatedUser!.role !== 'CREATOR') {
+            await json(403, {
+              success: false,
+              error: { code: 'FORBIDDEN', message: 'Creator role required' },
+              requestId: 'req_e2e_403',
+            });
+            return;
+          }
           const parsed = CreatorTrackPatchSchema.safeParse(request.postDataJSON());
           if (!parsed.success) {
             await json(400, {
