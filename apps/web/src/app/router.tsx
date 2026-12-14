@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import type { AdminSection } from '../features/admin/pages/AdminConsolePage.js';
 import { HomePage } from '../features/home/index.js';
 import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
 import {
@@ -265,11 +266,12 @@ function ConnectedAdminArtistDetailPage() {
   );
 }
 
-function ConnectedAdminConsolePage() {
+function ConnectedAdminConsolePage({ section }: { section: AdminSection }) {
   const { playTrack } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
   return (
     <AdminConsolePage
+      section={section}
       onPlayTrack={playTrack}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
@@ -304,7 +306,14 @@ export function AppRoutes() {
 
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
             <Route path="/studio/artists/:id" element={<ConnectedAdminArtistDetailPage />} />
-            <Route path="/admin" element={<ConnectedAdminConsolePage />} />
+            <Route path="/admin" element={<Navigate to="/admin/tracks" replace />} />
+            <Route path="/admin/tracks" element={<ConnectedAdminConsolePage section="tracks" />} />
+            <Route path="/admin/albums" element={<ConnectedAdminConsolePage section="albums" />} />
+            <Route
+              path="/admin/creator-requests"
+              element={<ConnectedAdminConsolePage section="creatorRequests" />}
+            />
+            <Route path="/admin/users" element={<ConnectedAdminConsolePage section="users" />} />
           </Route>
         </Route>
       </Route>

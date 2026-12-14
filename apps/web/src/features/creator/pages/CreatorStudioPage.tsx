@@ -130,6 +130,7 @@ function CreatorStudioWorkspace({
             <AlbumsPanel
               artists={artists}
               albums={albums}
+              tracks={tracks}
               onSaved={upsertAlbum}
               onDeleted={removeAlbum}
               onGoToArtist={() => setActiveTab('artist')}

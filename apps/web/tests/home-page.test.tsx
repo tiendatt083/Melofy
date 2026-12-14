@@ -53,6 +53,7 @@ describe('A06 Home page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Fresh picks' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trending Top Chart' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Featured artists' })).toBeInTheDocument();
     expect(screen.getByText('Catalog picks')).toBeInTheDocument();
     expect(screen.getByText('1,480 plays')).toBeInTheDocument();
@@ -195,5 +196,26 @@ describe('A06 Home page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refresh catalog' })).toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  it('cycles spotlight albums in HomeHero and plays ranked tracks from Trending Top Chart', async () => {
+    const user = userEvent.setup();
+    const onPlayTrack = vi.fn();
+    const onPlayAlbum = vi.fn();
+
+    renderHome({ onPlayTrack, onPlayAlbum });
+
+    const hero = await screen.findByRole('region', { name: 'Featured frequency' });
+    expect(within(hero).getByText('Velvet Nights')).toBeInTheDocument();
+
+    await user.click(within(hero).getByRole('button', { name: 'Next spotlight album' }));
+    expect(within(hero).queryByText('Velvet Nights')).not.toBeInTheDocument();
+
+    await user.click(within(hero).getByRole('button', { name: /Play spotlight album/i }));
+    expect(onPlayAlbum).toHaveBeenCalledTimes(1);
+
+    const chart = screen.getByRole('region', { name: 'Trending Top Chart' });
+    await user.click(within(chart).getByRole('button', { name: /Play chart #1 /i }));
+    expect(onPlayTrack).toHaveBeenCalledTimes(1);
   });
 });

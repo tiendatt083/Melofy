@@ -125,7 +125,18 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
 
     renderAdminApp('/admin');
 
-    await user.click(await screen.findByRole('tab', { name: 'Creator Requests' }));
+    const sidebar = screen.getByRole('complementary', { name: 'Primary sidebar' });
+    expect(
+      await within(sidebar).findByRole('link', { name: 'Track Moderation' }),
+    ).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Album Moderation' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Creator Requests' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Users' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: /Track Moderation|Creator Requests|Users/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('link', { name: 'Creator Requests' }));
 
     // Approve Amber Echoes -> promotes Amber Listener to CREATOR
     expect(await screen.findByText('Amber Echoes')).toBeInTheDocument();
@@ -156,8 +167,8 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
       screen.getByText(/Please include sample audio links before reapplying/i),
     ).toBeInTheDocument();
 
-    // Switch to Users tab -> verify Amber Listener was promoted and update Harbor Beats role
-    await user.click(screen.getByRole('tab', { name: 'Users' }));
+    // Navigate to Users page -> verify Amber Listener was promoted and update Harbor Beats role
+    await user.click(within(sidebar).getByRole('link', { name: 'Users' }));
     const amberRow = screen.getByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440001');
     expect(within(amberRow).getByLabelText('Role for Amber Listener')).toHaveValue('CREATOR');
 
@@ -208,8 +219,11 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
     const firstAlbum = getMockState().albums[0]!;
     renderAdminApp('/admin');
 
-    const albumTab = await screen.findByRole('tab', { name: /Album Moderation|Kiểm duyệt album/i });
-    await user.click(albumTab);
+    const sidebar = screen.getByRole('complementary', { name: 'Primary sidebar' });
+    const albumNavLink = await within(sidebar).findByRole('link', {
+      name: /Album Moderation|Kiểm duyệt album/i,
+    });
+    await user.click(albumNavLink);
 
     const row = await screen.findByTestId(`admin-album-row-${firstAlbum.id}`);
     expect(within(row).getByText(firstAlbum.title)).toBeInTheDocument();

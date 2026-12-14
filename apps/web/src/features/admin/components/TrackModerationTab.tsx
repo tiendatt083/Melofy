@@ -82,15 +82,18 @@ export function TrackModerationTab({
 
   return (
     <section
-      aria-labelledby="admin-tracks-heading"
+      aria-label={t('admin.moderationTitle')}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="admin-tracks-heading" className="text-lg font-semibold">
-            {t('admin.moderationTitle')}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">{t('admin.moderationDesc')}</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full max-w-md">
+          <SearchInput
+            label="Filter tracks by title, artist, or album"
+            placeholder={t('admin.searchPlaceholder')}
+            value={searchInput}
+            onChange={setSearchInput}
+            maxLength={100}
+          />
         </div>
 
         <StatusFilterDropdown
@@ -99,16 +102,6 @@ export function TrackModerationTab({
           }
           value={statusFilter}
           onChange={setStatusFilter}
-        />
-      </div>
-
-      <div className="max-w-md">
-        <SearchInput
-          label="Filter tracks by title, artist, or album"
-          placeholder={t('admin.searchPlaceholder')}
-          value={searchInput}
-          onChange={setSearchInput}
-          maxLength={100}
         />
       </div>
 

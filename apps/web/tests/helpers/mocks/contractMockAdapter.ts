@@ -1219,14 +1219,33 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           );
         }
         const cover = fields.cover instanceof File ? fields.cover : null;
+        const requestedTrackIds =
+          typeof fields.trackIds === 'string' && fields.trackIds.trim().length > 0
+            ? (JSON.parse(fields.trackIds) as string[])
+            : [];
+        const uniqueTrackIds = [...new Set(requestedTrackIds)];
+        const albumId = `creator-album-${nextMockUuid()}`;
+        let assignedCount = 0;
+        const orderMap = new Map(uniqueTrackIds.map((trackId, index) => [trackId, index + 1]));
+        state.tracks = state.tracks.map((track) => {
+          const nextNum = orderMap.get(track.id);
+          if (nextNum === undefined || !isOwned(track.ownerUserId)) return track;
+          assignedCount += 1;
+          return {
+            ...track,
+            albumId,
+            albumTitle: parsed.data.title,
+            trackNumber: nextNum,
+          };
+        });
         const created: AlbumDto = {
-          id: `creator-album-${nextMockUuid()}`,
+          id: albumId,
           title: parsed.data.title,
           artistIds: [artist.id],
           artistNames: [artist.name],
           coverUrl: cover ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}` : null,
           releaseDate: parsed.data.releaseDate ?? null,
-          totalTracks: 0,
+          totalTracks: assignedCount,
           ownerUserId: state.authenticatedUser!.id,
         };
         state.albums.unshift(created);
@@ -1244,12 +1263,42 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         const fields = readFormFields(parsedBody);
         const target = state.albums[idx]!;
         const cover = fields.cover instanceof File ? fields.cover : null;
+        const nextTitle =
+          typeof fields.title === 'string' && fields.title.trim().length > 0
+            ? fields.title.trim()
+            : target.title;
+        const hasTrackIds = typeof fields.trackIds === 'string';
+        let nextTotalTracks = target.totalTracks;
+        if (hasTrackIds) {
+          const requestedTrackIds = [...new Set(JSON.parse(fields.trackIds as string) as string[])];
+          const orderMap = new Map(requestedTrackIds.map((trackId, index) => [trackId, index + 1]));
+          let count = 0;
+          state.tracks = state.tracks.map((track) => {
+            const nextNum = orderMap.get(track.id);
+            if (nextNum !== undefined && isOwned(track.ownerUserId)) {
+              count += 1;
+              return {
+                ...track,
+                albumId,
+                albumTitle: nextTitle,
+                trackNumber: nextNum,
+              };
+            }
+            if (track.albumId === albumId) {
+              return {
+                ...track,
+                albumId: null,
+                albumTitle: null,
+                trackNumber: 1,
+              };
+            }
+            return track;
+          });
+          nextTotalTracks = count;
+        }
         const updated: AlbumDto = {
           ...target,
-          title:
-            typeof fields.title === 'string' && fields.title.trim().length > 0
-              ? fields.title.trim()
-              : target.title,
+          title: nextTitle,
           releaseDate:
             fields.releaseDate !== undefined
               ? typeof fields.releaseDate === 'string' && fields.releaseDate.trim().length > 0
@@ -1259,6 +1308,7 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           coverUrl: cover
             ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
             : target.coverUrl,
+          totalTracks: nextTotalTracks,
         };
         state.albums[idx] = updated;
         return buildSuccessResponse(config, 200, { success: true, data: updated });
@@ -1304,11 +1354,13 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         if (albumId && !album) {
           throw buildErrorResponse(config, 404, 'ALBUM_NOT_FOUND', 'Album not found');
         }
+        const matchedArtist = state.artists.find((a) => isOwned(a.ownerUserId));
         const ownerArtist =
           !album &&
-          (state.artists.find((a) => isOwned(a.ownerUserId)) ?? {
+          (matchedArtist ?? {
             id: `creator-artist-${nextMockUuid()}`,
             name: state.authenticatedUser?.displayName || 'Melofy Creator',
+            coverUrl: null as string | null,
           });
         if (!title) {
           throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Track title is required');
@@ -1338,7 +1390,10 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           audioUrl: `/api/v1/media/audio/${encodeURIComponent(audio.name)}`,
           coverUrl: cover
             ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
-            : (album?.coverUrl ?? null),
+            : (state.authenticatedUser?.avatarUrl ??
+              matchedArtist?.coverUrl ??
+              album?.coverUrl ??
+              null),
           playCount: 0,
           status: 'PUBLISHED',
           ownerUserId: state.authenticatedUser!.id,

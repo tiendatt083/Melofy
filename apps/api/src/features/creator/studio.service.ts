@@ -127,9 +127,30 @@ export async function updateArtist(
   );
 }
 
-/** Media owned by `tracks`: audio plus track-level covers. */
-function trackMedia(rows: { audioUrl: string; coverUrl: string | null }[]): (string | null)[] {
-  return rows.flatMap((row) => [row.audioUrl, row.coverUrl]);
+type TxClient = Parameters<Parameters<Database['$transaction']>[0]>[0];
+
+/** Returns audio URLs plus cover URLs that are no longer referenced by any user/artist/album/track. */
+async function collectDeletableMedia(
+  tx: TxClient,
+  tracks: readonly { audioUrl: string; coverUrl: string | null }[],
+  extraCovers: readonly (string | null)[] = [],
+): Promise<(string | null)[]> {
+  const coverCandidates = Array.from(
+    new Set([...extraCovers, ...tracks.map((row) => row.coverUrl)].filter(Boolean) as string[]),
+  );
+  const deletableCovers: string[] = [];
+  for (const cover of coverCandidates) {
+    const [users, artists, albums, remainingTracks] = await Promise.all([
+      tx.user.count({ where: { avatarUrl: cover } }),
+      tx.artist.count({ where: { coverUrl: cover } }),
+      tx.album.count({ where: { coverUrl: cover } }),
+      tx.track.count({ where: { coverUrl: cover } }),
+    ]);
+    if (users + artists + albums + remainingTracks === 0) {
+      deletableCovers.push(cover);
+    }
+  }
+  return [...tracks.map((row) => row.audioUrl), ...deletableCovers];
 }
 
 /** Deletes the artist and the in-scope albums crediting it (their tracks cascade). */
@@ -157,7 +178,10 @@ export async function deleteArtist(
     await tx.track.deleteMany({ where: { id: { in: tracks.map((t) => t.id) } } });
     await tx.album.deleteMany({ where: albumWhere });
     await tx.artist.delete({ where: { id } });
-    return [artist.coverUrl, ...albums.map((album) => album.coverUrl), ...trackMedia(tracks)];
+    return collectDeletableMedia(tx, tracks, [
+      artist.coverUrl,
+      ...albums.map((album) => album.coverUrl),
+    ]);
   });
 }
 
@@ -176,33 +200,80 @@ export async function listAlbums(db: DbClient, actor: Actor, slice: Slice): Prom
 export interface AlbumInput {
   title?: string;
   releaseDate?: string | null;
+  trackIds?: string[];
 }
 
 const toDate = (value: string | null | undefined): Date | null | undefined =>
   value === undefined ? undefined : value === null ? null : new Date(`${value}T00:00:00Z`);
 
+async function syncAlbumTracks(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  albumId: string,
+  trackIds: readonly string[],
+  mode: 'create' | 'update',
+): Promise<void> {
+  const uniqueIds = [...new Set(trackIds)];
+  if (uniqueIds.length > 0) {
+    const owned = await tx.track.findMany({
+      where: { id: { in: uniqueIds }, ...scope(actor) },
+      select: { id: true },
+    });
+    if (owned.length !== uniqueIds.length) {
+      throw notFound.track();
+    }
+  }
+
+  if (mode === 'update') {
+    await tx.track.updateMany({
+      where: {
+        albumId,
+        ...(uniqueIds.length > 0 ? { id: { notIn: uniqueIds } } : {}),
+      },
+      data: { albumId: null, trackNumber: 1 },
+    });
+  }
+
+  for (const [index, trackId] of uniqueIds.entries()) {
+    await tx.track.update({
+      where: { id: trackId },
+      data: { albumId, trackNumber: index + 1 },
+    });
+  }
+}
+
 export async function createAlbum(
   db: Database,
   media: MediaContext,
   actor: Actor,
-  input: { title: string; artistId: string; releaseDate?: string | null },
+  input: { title: string; artistId: string; releaseDate?: string | null; trackIds?: string[] },
   cover?: MediaUpload,
 ): Promise<AlbumDto> {
   const artist = await db.artist.findFirst({ where: { id: input.artistId, ...scope(actor) } });
   if (!artist) throw notFound.artist();
-  return withMedia(media, [cover], async ([coverUrl]) => {
-    const row = await db.album.create({
-      data: {
-        title: input.title,
-        releaseDate: toDate(input.releaseDate) ?? null,
-        coverUrl: coverUrl ?? null,
-        ownerUserId: actor.userId,
-        artists: { create: [{ artistId: artist.id, position: 0 }] },
-      },
-      include: albumInclude,
-    });
-    return { result: toAlbumDto(row) };
-  });
+  return withMedia(media, [cover], ([coverUrl]) =>
+    db.$transaction(async (tx) => {
+      const created = await tx.album.create({
+        data: {
+          title: input.title,
+          releaseDate: toDate(input.releaseDate) ?? null,
+          coverUrl: coverUrl ?? null,
+          ownerUserId: actor.userId,
+          artists: { create: [{ artistId: artist.id, position: 0 }] },
+        },
+        include: albumInclude,
+      });
+      if (input.trackIds !== undefined && input.trackIds.length > 0) {
+        await syncAlbumTracks(tx, actor, created.id, input.trackIds, 'create');
+        const refreshed = await tx.album.findUniqueOrThrow({
+          where: { id: created.id },
+          include: albumInclude,
+        });
+        return { result: toAlbumDto(refreshed) };
+      }
+      return { result: toAlbumDto(created) };
+    }),
+  );
 }
 
 export async function updateAlbum(
@@ -226,6 +297,14 @@ export async function updateAlbum(
         },
         include: albumInclude,
       });
+      if (input.trackIds !== undefined) {
+        await syncAlbumTracks(tx, actor, id, input.trackIds, 'update');
+        const refreshed = await tx.album.findUniqueOrThrow({
+          where: { id },
+          include: albumInclude,
+        });
+        return { result: toAlbumDto(refreshed), replaced: urls[0] ? [current.coverUrl] : [] };
+      }
       return { result: toAlbumDto(row), replaced: urls[0] ? [current.coverUrl] : [] };
     }),
   );
@@ -244,7 +323,7 @@ export async function deleteAlbum(
       select: { audioUrl: true, coverUrl: true },
     });
     await tx.album.delete({ where: { id } });
-    return [album.coverUrl, ...trackMedia(tracks)];
+    return collectDeletableMedia(tx, tracks, [album.coverUrl]);
   });
 }
 
@@ -320,6 +399,22 @@ export async function uploadTrack(
         targetArtists = [{ artistId, position: 0 }];
       }
 
+      let resolvedCoverUrl: string | null = coverUrl ?? null;
+      if (!resolvedCoverUrl) {
+        const [owner, fallbackArtist] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: actor.userId },
+            select: { avatarUrl: true },
+          }),
+          tx.artist.findFirst({
+            where: { ownerUserId: actor.userId, coverUrl: { not: null } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { coverUrl: true },
+          }),
+        ]);
+        resolvedCoverUrl = owner?.avatarUrl ?? fallbackArtist?.coverUrl ?? null;
+      }
+
       const last = input.albumId
         ? await tx.track.aggregate({
             where: { albumId: input.albumId },
@@ -333,7 +428,7 @@ export async function uploadTrack(
           trackNumber: input.trackNumber ?? (last?._max.trackNumber ?? 0) + 1,
           durationMs: input.durationMs,
           audioUrl: audioUrl!,
-          coverUrl: coverUrl ?? null,
+          coverUrl: resolvedCoverUrl,
           status: 'PUBLISHED',
           ownerUserId: actor.userId,
           artists: { create: targetArtists },
@@ -369,6 +464,6 @@ export async function deleteTrack(
     });
     if (!track) throw notFound.track();
     await tx.track.delete({ where: { id } });
-    return trackMedia([track]);
+    return collectDeletableMedia(tx, [track]);
   });
 }

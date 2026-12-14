@@ -1,8 +1,7 @@
 import type { TrackDto } from '@melofy/shared';
 import { ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Tabs } from '../../../shared/components/index.js';
+import { Badge } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import { AlbumModerationTab } from '../components/AlbumModerationTab.js';
 import { CreatorRequestsSection } from '../components/CreatorRequestsSection.js';
@@ -10,22 +9,24 @@ import { TrackModerationTab } from '../components/TrackModerationTab.js';
 import { UsersRolesSection } from '../components/UsersRolesSection.js';
 import { useAdminGovernance } from '../hooks/useAdminGovernance.js';
 
-export type AdminTab = 'tracks' | 'albums' | 'creatorRequests' | 'users';
+export type AdminSection = 'tracks' | 'albums' | 'creatorRequests' | 'users';
+export type AdminTab = AdminSection;
 
 export interface AdminConsolePageProps {
+  section?: AdminSection;
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;
   onPlayTrack: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
 }
 
 export function AdminConsolePage({
+  section = 'tracks',
   activeTrackId,
   isPlayerPlaying = false,
   onPlayTrack,
 }: AdminConsolePageProps) {
   const { t } = useTranslation();
   const { user } = useAuthSession();
-  const [activeTab, setActiveTab] = useState<AdminTab>('tracks');
 
   const {
     requestStatus,
@@ -41,7 +42,31 @@ export function AdminConsolePage({
     refetchAll,
     reviewRequest,
     changeUserRole,
-  } = useAdminGovernance();
+  } = useAdminGovernance({
+    loadRequests: section === 'creatorRequests',
+    loadUsers: section === 'users',
+  });
+
+  const sectionHeader: Record<AdminSection, { title: string; subtitle: string }> = {
+    tracks: {
+      title: t('admin.moderationTitle'),
+      subtitle: t('admin.moderationDesc'),
+    },
+    albums: {
+      title: t('admin.albumsTitle'),
+      subtitle: t('admin.albumsDesc'),
+    },
+    creatorRequests: {
+      title: t('admin.requestsTitle'),
+      subtitle: t('admin.requestsDesc'),
+    },
+    users: {
+      title: t('admin.usersTitle'),
+      subtitle: t('admin.usersDesc'),
+    },
+  };
+
+  const currentHeader = sectionHeader[section];
 
   return (
     <div className="space-y-6">
@@ -50,8 +75,8 @@ export function AdminConsolePage({
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--melofy-accent)]">
             {t('admin.eyebrow')}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('admin.title')}</h1>
-          <p className="text-sm text-[var(--melofy-muted)]">{t('admin.subtitle')}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{currentHeader.title}</h1>
+          <p className="text-sm text-[var(--melofy-muted)]">{currentHeader.subtitle}</p>
         </div>
 
         <Badge tone="accent">
@@ -60,31 +85,19 @@ export function AdminConsolePage({
         </Badge>
       </header>
 
-      <Tabs
-        ariaLabel="Admin Console sections"
-        items={[
-          { value: 'tracks', label: t('admin.tabTracks') },
-          { value: 'albums', label: t('admin.tabAlbums') },
-          { value: 'creatorRequests', label: t('admin.tabCreatorRequests') },
-          { value: 'users', label: t('admin.tabUsers') },
-        ]}
-        value={activeTab}
-        onChange={setActiveTab}
-      />
-
-      {activeTab === 'tracks' ? (
+      {section === 'tracks' ? (
         <TrackModerationTab
           activeTrackId={activeTrackId}
           isPlayerPlaying={isPlayerPlaying}
           onPlayTrack={onPlayTrack}
         />
-      ) : activeTab === 'albums' ? (
+      ) : section === 'albums' ? (
         <AlbumModerationTab
           activeTrackId={activeTrackId}
           isPlayerPlaying={isPlayerPlaying}
           onPlayTrack={onPlayTrack}
         />
-      ) : activeTab === 'creatorRequests' ? (
+      ) : section === 'creatorRequests' ? (
         <CreatorRequestsSection
           statusFilter={requestStatus}
           onStatusFilterChange={setRequestStatus}

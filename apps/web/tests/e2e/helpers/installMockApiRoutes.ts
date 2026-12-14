@@ -1413,14 +1413,34 @@ export async function installMockApiRoutes(
             request.postDataBuffer(),
           );
           const artist = creatorArtists.find((a) => a.id === fields.artistId);
+          const createdId = `creator-album-${String(creatorIdCounter++).padStart(4, '0')}`;
+          const createdTitle = fields.title || 'Untitled Album';
+          const requestedTrackIds =
+            typeof fields.trackIds === 'string' && fields.trackIds.trim().length > 0
+              ? [...new Set(JSON.parse(fields.trackIds) as string[])]
+              : [];
+          const orderMap = new Map(requestedTrackIds.map((trackId, index) => [trackId, index + 1]));
+          let assignedCount = 0;
+          tracks.forEach((track, tIdx) => {
+            const nextNum = orderMap.get(track.id);
+            if (nextNum !== undefined && isOwned(track.ownerUserId)) {
+              assignedCount += 1;
+              tracks[tIdx] = {
+                ...track,
+                albumId: createdId,
+                albumTitle: createdTitle,
+                trackNumber: nextNum,
+              };
+            }
+          });
           const created: AlbumDto = {
-            id: `creator-album-${String(creatorIdCounter++).padStart(4, '0')}`,
-            title: fields.title || 'Untitled Album',
+            id: createdId,
+            title: createdTitle,
             artistIds: artist ? [artist.id] : [],
             artistNames: artist ? [artist.name] : [],
             coverUrl: files.cover ? `/api/v1/media/covers/${files.cover.filename}` : null,
             releaseDate: fields.releaseDate || null,
-            totalTracks: 0,
+            totalTracks: assignedCount,
             ownerUserId: authenticatedUser.id,
           };
           creatorAlbums.unshift(created);
@@ -1447,14 +1467,44 @@ export async function installMockApiRoutes(
             request.headers()['content-type'],
             request.postDataBuffer(),
           );
+          const nextTitle = fields.title || current.title;
+          let nextTotalTracks = current.totalTracks;
+          if (typeof fields.trackIds === 'string') {
+            const requestedTrackIds = [...new Set(JSON.parse(fields.trackIds) as string[])];
+            const orderMap = new Map(
+              requestedTrackIds.map((trackId, index) => [trackId, index + 1]),
+            );
+            let count = 0;
+            tracks.forEach((track, tIdx) => {
+              const nextNum = orderMap.get(track.id);
+              if (nextNum !== undefined && isOwned(track.ownerUserId)) {
+                count += 1;
+                tracks[tIdx] = {
+                  ...track,
+                  albumId,
+                  albumTitle: nextTitle,
+                  trackNumber: nextNum,
+                };
+              } else if (track.albumId === albumId) {
+                tracks[tIdx] = {
+                  ...track,
+                  albumId: null,
+                  albumTitle: null,
+                  trackNumber: 1,
+                };
+              }
+            });
+            nextTotalTracks = count;
+          }
           const updated: AlbumDto = {
             ...current,
-            title: fields.title || current.title,
+            title: nextTitle,
             releaseDate:
               fields.releaseDate !== undefined ? fields.releaseDate || null : current.releaseDate,
             coverUrl: files.cover
               ? `/api/v1/media/covers/${files.cover.filename}`
               : current.coverUrl,
+            totalTracks: nextTotalTracks,
           };
           if (inCreator >= 0) creatorAlbums[inCreator] = updated;
           if (inAdmin >= 0) adminAlbums[inAdmin] = updated;
@@ -1531,7 +1581,7 @@ export async function installMockApiRoutes(
             audioUrl: '/api/v1/media/seed/creator-upload.wav',
             coverUrl: files.cover
               ? `/api/v1/media/covers/${files.cover.filename}`
-              : (album?.coverUrl ?? null),
+              : (authenticatedUser.avatarUrl ?? album?.coverUrl ?? null),
             playCount: 0,
             status: 'PUBLISHED',
             ownerUserId: authenticatedUser.id,

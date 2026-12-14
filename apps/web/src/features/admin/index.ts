@@ -9,7 +9,7 @@ export { UsersRolesSection } from './components/UsersRolesSection.js';
 export { useAdminAlbums, type AdminAlbumStatusFilter } from './hooks/useAdminAlbums.js';
 export { useAdminGovernance } from './hooks/useAdminGovernance.js';
 export { useAdminTracks, type AdminTrackStatusFilter } from './hooks/useAdminTracks.js';
-export { AdminConsolePage, type AdminTab } from './pages/AdminConsolePage.js';
+export { AdminConsolePage, type AdminSection, type AdminTab } from './pages/AdminConsolePage.js';
 export {
   approveAdminCreatorRequest,
   deleteAdminAlbum,

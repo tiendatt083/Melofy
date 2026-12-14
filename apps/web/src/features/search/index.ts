@@ -1,8 +1,16 @@
+export { QuickSearchBar } from './components/QuickSearchBar.js';
 export { SearchPage, type SearchPageProps } from './pages/SearchPage.js';
 export {
   SearchResultsSection,
   type SearchResultsSectionProps,
 } from './components/SearchResultsSection.js';
+export {
+  addSearchHistory,
+  clearSearchHistory,
+  getSearchHistoryStorageKey,
+  loadSearchHistory,
+  removeSearchHistoryItem,
+} from './services/searchHistory.js';
 export {
   useSearchCatalog,
   validateSearchQuery,

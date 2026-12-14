@@ -36,7 +36,7 @@ export function QueuePage() {
         setCatalogTracks(response.sections.freshPicks.slice(0, 6));
       })
       .catch(() => {
-        // Ignore network errors here; the user can always browse /search.
+        // Ignore network errors here; the user can always browse /.
       });
     return () => controller.abort();
   }, []);
@@ -62,7 +62,7 @@ export function QueuePage() {
             id: 'explore-catalog',
             label: t('common.exploreCatalog'),
             onSelect: () => {
-              void navigate('/search');
+              void navigate('/');
             },
           },
         ];
@@ -129,7 +129,7 @@ export function QueuePage() {
           icon={<ListMusic className="h-6 w-6" aria-hidden="true" />}
           action={
             <Link
-              to="/search"
+              to="/"
               className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-2 text-sm font-medium text-[var(--melofy-text)] transition-colors hover:border-[var(--melofy-accent)]"
             >
               {t('common.exploreCatalog')}

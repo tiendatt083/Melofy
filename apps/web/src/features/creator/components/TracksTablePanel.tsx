@@ -39,7 +39,6 @@ export function TracksTablePanel({
   const isVi = i18n.resolvedLanguage === 'vi';
   const [editingTrack, setEditingTrack] = useState<TrackDto | null>(null);
   const [editTitle, setEditTitle] = useState('');
-  const [editTrackNumber, setEditTrackNumber] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -49,7 +48,6 @@ export function TracksTablePanel({
   const openEditModal = (track: TrackDto) => {
     setEditingTrack(track);
     setEditTitle(track.title);
-    setEditTrackNumber(String(track.trackNumber));
     setEditError(null);
   };
 
@@ -57,10 +55,8 @@ export function TracksTablePanel({
     event.preventDefault();
     if (!editingTrack) return;
 
-    const parsedNum = Number(editTrackNumber.trim());
     const parsed = CreatorTrackPatchSchema.safeParse({
       title: editTitle.trim(),
-      ...(editTrackNumber.trim().length > 0 ? { trackNumber: parsedNum } : {}),
     });
 
     if (!parsed.success) {
@@ -200,7 +196,6 @@ export function TracksTablePanel({
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
                       {track.albumTitle ? `${track.albumTitle} · ` : ''}
-                      {isVi ? `Bài #${track.trackNumber}` : `Track #${track.trackNumber}`} ·{' '}
                       {formatDuration(track.durationMs)} ·{' '}
                       <span data-testid={`creator-track-plays-${track.id}`}>
                         {formatPlayCount(track.playCount)}
@@ -238,11 +233,7 @@ export function TracksTablePanel({
         open={Boolean(editingTrack)}
         onClose={() => (isSaving ? undefined : setEditingTrack(null))}
         title={isVi ? 'Chỉnh sửa bài hát' : 'Edit track'}
-        description={
-          isVi
-            ? 'Cập nhật tên bài hát hoặc thứ tự trong album.'
-            : 'Update track title or album order.'
-        }
+        description={isVi ? 'Cập nhật tên bài hát.' : 'Update track title.'}
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditingTrack(null)} disabled={isSaving}>
@@ -290,22 +281,6 @@ export function TracksTablePanel({
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
               maxLength={120}
-              disabled={isSaving}
-              className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="edit-track-number-input" className="block text-sm font-medium">
-              {isVi ? 'Số thứ tự bài hát' : 'Track number'}
-            </label>
-            <input
-              id="edit-track-number-input"
-              type="number"
-              min={1}
-              step={1}
-              value={editTrackNumber}
-              onChange={(e) => setEditTrackNumber(e.target.value)}
               disabled={isSaving}
               className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             />

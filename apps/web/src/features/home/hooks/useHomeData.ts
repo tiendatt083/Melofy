@@ -1,4 +1,4 @@
-import type { HomeResponseDto, PlaybackHistoryItemDto } from '@melofy/shared';
+import type { HomeResponseDto, PlaybackHistoryItemDto, TopTrackItemDto } from '@melofy/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import {
@@ -6,10 +6,15 @@ import {
   normalizeAxiosError,
   type ApiClientError,
 } from '../../../shared/services/index.js';
-import { fetchHomeCatalog, fetchRecentHomeHistory } from '../services/homeApi.js';
+import {
+  fetchHomeCatalog,
+  fetchRecentHomeHistory,
+  fetchTopHomeTracks,
+} from '../services/homeApi.js';
 
 export interface UseHomeDataResult {
   data: HomeResponseDto | null;
+  topTracks: TopTrackItemDto[];
   recentHistory: PlaybackHistoryItemDto[];
   error: ApiClientError | null;
   isLoading: boolean;
@@ -19,6 +24,7 @@ export interface UseHomeDataResult {
 export function useHomeData(): UseHomeDataResult {
   const { status: authStatus } = useAuthSession();
   const [data, setData] = useState<HomeResponseDto | null>(null);
+  const [topTracks, setTopTracks] = useState<TopTrackItemDto[]>([]);
   const [recentHistory, setRecentHistory] = useState<PlaybackHistoryItemDto[]>([]);
   const [error, setError] = useState<ApiClientError | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,12 +51,33 @@ export function useHomeData(): UseHomeDataResult {
         }
         setData(homeData);
         setIsLoading(false);
+
+        const hasCatalogItems =
+          homeData.sections.discoverAlbums.length > 0 ||
+          homeData.sections.freshPicks.length > 0 ||
+          homeData.sections.featuredArtists.length > 0;
+        if (hasCatalogItems) {
+          void fetchTopHomeTracks(controller.signal)
+            .then((items) => {
+              if (generation === catalogGenRef.current && !controller.signal.aborted) {
+                setTopTracks(items);
+              }
+            })
+            .catch(() => {
+              if (generation === catalogGenRef.current && !controller.signal.aborted) {
+                setTopTracks([]);
+              }
+            });
+        } else {
+          setTopTracks([]);
+        }
       } catch (err) {
         if (generation !== catalogGenRef.current || isAbortError(err)) {
           return;
         }
         setError(normalizeAxiosError(err));
         setData(null);
+        setTopTracks([]);
         setIsLoading(false);
       }
     };
@@ -93,5 +120,5 @@ export function useHomeData(): UseHomeDataResult {
     };
   }, [authStatus, reloadTick]);
 
-  return { data, recentHistory, error, isLoading, reload };
+  return { data, topTracks, recentHistory, error, isLoading, reload };
 }

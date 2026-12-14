@@ -1,6 +1,11 @@
-import { CreatorAlbumUpsertSchema, type AlbumDto, type ArtistDto } from '@melofy/shared';
-import { Disc3, Edit3, ImagePlus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  CreatorAlbumUpsertSchema,
+  type AlbumDto,
+  type ArtistDto,
+  type TrackDto,
+} from '@melofy/shared';
+import { ArrowDown, ArrowUp, Disc3, Edit3, ImagePlus, Music, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -23,7 +28,8 @@ import {
 export interface AlbumsPanelProps {
   artists: readonly ArtistDto[];
   albums: readonly AlbumDto[];
-  onSaved: (album: AlbumDto) => void;
+  tracks: readonly TrackDto[];
+  onSaved: (album: AlbumDto, orderedTrackIds?: readonly string[]) => void;
   onDeleted: (albumId: string) => void;
   onGoToArtist: () => void;
 }
@@ -31,6 +37,7 @@ export interface AlbumsPanelProps {
 export function AlbumsPanel({
   artists,
   albums,
+  tracks,
   onSaved,
   onDeleted,
   onGoToArtist,
@@ -46,10 +53,24 @@ export function AlbumsPanel({
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
+  const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<AlbumDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const tracksById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  const selectedTracks = useMemo(
+    () =>
+      selectedTrackIds
+        .map((id) => tracksById.get(id))
+        .filter((track): track is TrackDto => Boolean(track)),
+    [selectedTrackIds, tracksById],
+  );
+  const availableTracks = useMemo(
+    () => tracks.filter((track) => !selectedTrackIds.includes(track.id)),
+    [tracks, selectedTrackIds],
+  );
 
   useEffect(() => {
     return () => {
@@ -64,6 +85,7 @@ export function AlbumsPanel({
     setReleaseDate('');
     setCoverFile(null);
     setCoverPreviewUrl(null);
+    setSelectedTrackIds([]);
     setFormError(null);
     setCoverError(null);
     setModalMode('create');
@@ -76,9 +98,37 @@ export function AlbumsPanel({
     setReleaseDate(album.releaseDate ?? '');
     setCoverFile(null);
     setCoverPreviewUrl(null);
+    setSelectedTrackIds(
+      tracks
+        .filter((track) => track.albumId === album.id)
+        .sort((a, b) => a.trackNumber - b.trackNumber || a.createdAt.localeCompare(b.createdAt))
+        .map((track) => track.id),
+    );
     setFormError(null);
     setCoverError(null);
     setModalMode('edit');
+  };
+
+  const addTrackToAlbum = (trackId: string) => {
+    setSelectedTrackIds((prev) => (prev.includes(trackId) ? prev : [...prev, trackId]));
+  };
+
+  const removeTrackFromAlbum = (trackId: string) => {
+    setSelectedTrackIds((prev) => prev.filter((id) => id !== trackId));
+  };
+
+  const moveTrackInAlbum = (index: number, delta: -1 | 1) => {
+    setSelectedTrackIds((prev) => {
+      const targetIndex = index + delta;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const current = next[index];
+      const target = next[targetIndex];
+      if (!current || !target) return prev;
+      next[index] = target;
+      next[targetIndex] = current;
+      return next;
+    });
   };
 
   const closeModal = () => {
@@ -136,14 +186,16 @@ export function AlbumsPanel({
               title: parsed.data.title,
               releaseDate: parsed.data.releaseDate,
               cover: coverFile,
+              trackIds: selectedTrackIds,
             })
           : await createCreatorAlbum({
               title: parsed.data.title,
               artistId,
               releaseDate: parsed.data.releaseDate,
               cover: coverFile,
+              ...(selectedTrackIds.length > 0 ? { trackIds: selectedTrackIds } : {}),
             });
-      onSaved(saved);
+      onSaved(saved, selectedTrackIds);
       notify.success(
         modalMode === 'edit'
           ? `Updated album "${saved.title}".`
@@ -334,7 +386,7 @@ export function AlbumsPanel({
           id="creator-album-form"
           onSubmit={(e) => void handleSubmit(e)}
           noValidate
-          className="space-y-4"
+          className="max-h-[65vh] space-y-4 overflow-y-auto pr-1"
         >
           {formError ? (
             <p
@@ -434,6 +486,147 @@ export function AlbumsPanel({
               <p role="alert" className="text-xs text-red-600 dark:text-red-400">
                 {coverError}
               </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2.5 border-t border-[var(--melofy-border)] pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">
+                {isVi ? 'Bài hát trong album' : 'Album tracks'}{' '}
+                <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                  ({selectedTracks.length})
+                </span>
+              </span>
+              <span className="text-xs text-[var(--melofy-muted)]">
+                {isVi ? 'Có thể chọn ngay hoặc sửa sau' : 'Optional now, editable later'}
+              </span>
+            </div>
+
+            {selectedTracks.length > 0 ? (
+              <ol
+                aria-label={isVi ? 'Thứ tự bài hát trong album' : 'Selected album tracks'}
+                className="max-h-36 space-y-1.5 overflow-y-auto rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] p-2"
+              >
+                {selectedTracks.map((track, index) => (
+                  <li
+                    key={track.id}
+                    className="flex items-center justify-between gap-2 rounded-[var(--melofy-radius-xs)] px-2 py-1 text-xs hover:bg-[var(--melofy-surface)]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="w-5 shrink-0 tabular-nums text-[var(--melofy-muted)]">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <Music
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--melofy-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium text-[var(--melofy-text)]">
+                        {track.title}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveTrackInAlbum(index, -1)}
+                        disabled={isSaving || index === 0}
+                        aria-label={isVi ? `Đưa "${track.title}" lên` : `Move "${track.title}" up`}
+                        title={isVi ? 'Lên' : 'Move up'}
+                        className="rounded p-1 text-[var(--melofy-muted)] hover:bg-[var(--melofy-bg-elevated)] hover:text-[var(--melofy-text)] disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveTrackInAlbum(index, 1)}
+                        disabled={isSaving || index === selectedTracks.length - 1}
+                        aria-label={
+                          isVi ? `Đưa "${track.title}" xuống` : `Move "${track.title}" down`
+                        }
+                        title={isVi ? 'Xuống' : 'Move down'}
+                        className="rounded p-1 text-[var(--melofy-muted)] hover:bg-[var(--melofy-bg-elevated)] hover:text-[var(--melofy-text)] disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeTrackFromAlbum(track.id)}
+                        disabled={isSaving}
+                        aria-label={
+                          isVi
+                            ? `Gỡ "${track.title}" khỏi album`
+                            : `Remove "${track.title}" from album`
+                        }
+                        title={isVi ? 'Gỡ khỏi album' : 'Remove'}
+                        className="rounded p-1 text-[var(--melofy-muted)] hover:bg-red-500/15 hover:text-red-500 disabled:opacity-35"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="rounded-[var(--melofy-radius-sm)] border border-dashed border-[var(--melofy-border)] px-3 py-2 text-xs text-[var(--melofy-muted)]">
+                {isVi
+                  ? 'Chưa chọn bài hát nào cho album này.'
+                  : 'No tracks selected for this album yet.'}
+              </p>
+            )}
+
+            {tracks.length > 0 ? (
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-[var(--melofy-muted)]">
+                  {isVi ? 'Thêm bài hát có sẵn' : 'Add existing tracks'} ({availableTracks.length})
+                </span>
+                {availableTracks.length > 0 ? (
+                  <ul
+                    aria-label={isVi ? 'Bài hát có thể thêm vào album' : 'Available tracks'}
+                    className="max-h-32 space-y-1 overflow-y-auto rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] p-2"
+                  >
+                    {availableTracks.map((track) => (
+                      <li
+                        key={track.id}
+                        className="flex items-center justify-between gap-2 rounded-[var(--melofy-radius-xs)] px-2 py-1 text-xs hover:bg-[var(--melofy-bg-elevated)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-[var(--melofy-text)]">
+                            {track.title}
+                          </p>
+                          <p className="truncate text-[11px] text-[var(--melofy-muted)]">
+                            {track.albumTitle
+                              ? isVi
+                                ? `Thuộc album: ${track.albumTitle}`
+                                : `Album: ${track.albumTitle}`
+                              : isVi
+                                ? 'Bài hát lẻ'
+                                : 'Single'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => addTrackToAlbum(track.id)}
+                          disabled={isSaving}
+                          aria-label={
+                            isVi
+                              ? `Thêm "${track.title}" vào album`
+                              : `Add "${track.title}" to album`
+                          }
+                          title={isVi ? 'Thêm vào album' : 'Add to album'}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--melofy-border)] text-[var(--melofy-text)] hover:border-[var(--melofy-accent)] hover:text-[var(--melofy-accent)] disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-[var(--melofy-muted)]">
+                    {isVi
+                      ? 'Tất cả bài hát của bạn đã có trong album này.'
+                      : 'All of your tracks are already in this album.'}
+                  </p>
+                )}
+              </div>
             ) : null}
           </div>
         </form>

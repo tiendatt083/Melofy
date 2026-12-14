@@ -4,6 +4,7 @@ import {
   useContext,
   useMemo,
   useReducer,
+  useRef,
   type Dispatch,
   type ReactNode,
 } from 'react';
@@ -55,6 +56,7 @@ export interface PlayerActions {
   setRepeatMode: (repeatMode: RepeatMode) => void;
   cycleRepeat: () => void;
   addToQueue: (track: TrackDto, position?: 'next' | 'end') => void;
+  autoplayAppendTrack: (track: TrackDto, options?: { manual?: boolean; queueId?: string }) => void;
   removeFromQueue: (queueId: string) => void;
   moveQueueItem: (queueId: string, direction: 'up' | 'down') => void;
   selectQueueItem: (queueId: string, autoplay?: boolean) => void;
@@ -71,6 +73,7 @@ export interface PlayerActions {
 export interface PlayerDispatchValue {
   dispatch: Dispatch<PlayerAction>;
   actions: PlayerActions;
+  registerAutoplayNextHandler?: (handler: ((manual: boolean) => boolean) | null) => void;
 }
 
 const PlayerStateContext = createContext<PlayerMetaState | null>(null);
@@ -101,6 +104,7 @@ export function PlayerProvider({ children, initialState }: PlayerProviderProps) 
     ...INITIAL_PLAYER_STATE,
     ...overrides,
   }));
+  const autoplayNextHandlerRef = useRef<((manual: boolean) => boolean) | null>(null);
 
   const activeTrack =
     state.activeIndex >= 0 ? (state.queue[state.activeIndex]?.track ?? null) : null;
@@ -148,6 +152,9 @@ export function PlayerProvider({ children, initialState }: PlayerProviderProps) 
   const dispatchValue = useMemo<PlayerDispatchValue>(
     () => ({
       dispatch,
+      registerAutoplayNextHandler: (handler) => {
+        autoplayNextHandlerRef.current = handler;
+      },
       actions: {
         playTrack: (track, queueContext) =>
           dispatch({
@@ -170,7 +177,12 @@ export function PlayerProvider({ children, initialState }: PlayerProviderProps) 
         seek: (positionMs) => dispatch({ type: 'SEEK', positionMs }),
         syncProgress: (positionMs, durationMs, deltaPlayedMs) =>
           dispatch({ type: 'SYNC_PROGRESS', positionMs, durationMs, deltaPlayedMs }),
-        next: (manual = true) => dispatch({ type: 'NEXT', manual, sessionId: generateRuntimeId() }),
+        next: (manual = true) => {
+          if (manual && autoplayNextHandlerRef.current?.(true)) {
+            return;
+          }
+          dispatch({ type: 'NEXT', manual, sessionId: generateRuntimeId() });
+        },
         previous: () => dispatch({ type: 'PREVIOUS', sessionId: generateRuntimeId() }),
         setVolume: (volume) => dispatch({ type: 'SET_VOLUME', volume }),
         setRepeatMode: (repeatMode) => dispatch({ type: 'SET_REPEAT', repeatMode }),
@@ -180,6 +192,14 @@ export function PlayerProvider({ children, initialState }: PlayerProviderProps) 
             type: 'ADD_TO_QUEUE',
             track,
             position,
+            sessionId: generateRuntimeId(),
+          }),
+        autoplayAppendTrack: (track, options) =>
+          dispatch({
+            type: 'AUTOPLAY_APPEND_TRACK',
+            track,
+            manual: options?.manual,
+            queueId: options?.queueId,
             sessionId: generateRuntimeId(),
           }),
         removeFromQueue: (queueId) =>
@@ -257,4 +277,18 @@ export function usePlayerActions(): PlayerActions {
     throw new Error('usePlayerActions must be used within a PlayerProvider');
   }
   return ctx.actions;
+}
+
+export function useOptionalPlayerActions(): PlayerActions | null {
+  const ctx = useContext(PlayerDispatchContext);
+  return ctx ? ctx.actions : null;
+}
+
+export function useRegisterAutoplayNextHandler():
+  ((handler: ((manual: boolean) => boolean) | null) => void) | undefined {
+  const ctx = useContext(PlayerDispatchContext);
+  if (!ctx) {
+    throw new Error('useRegisterAutoplayNextHandler must be used within a PlayerProvider');
+  }
+  return ctx.registerAutoplayNextHandler;
 }

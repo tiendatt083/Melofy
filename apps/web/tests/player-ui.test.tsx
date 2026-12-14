@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { DEMO_TRACKS } from '@melofy/shared';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
+import { resetAutoplayCatalogCache } from '../src/features/player/index.js';
 import { clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
 
 function renderConnectedApp(initialEntry = '/') {
@@ -20,6 +22,7 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
   beforeEach(() => {
     resetMockApiState();
     clearMockFaultRules();
+    resetAutoplayCatalogCache();
     window.localStorage.clear();
   });
 
@@ -195,5 +198,54 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Expanded audio player' })).not.toBeInTheDocument();
     expect(expandButton).toHaveFocus();
+  });
+
+  it('autoplays a random new track at queue end on ended and manual Next click', async () => {
+    const user = userEvent.setup();
+    const onlyTrack = DEMO_TRACKS[0]!;
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppProviders
+          initialPlayerState={{
+            queue: [{ queueId: 'only-item-1', track: onlyTrack }],
+            canonicalOrder: [{ queueId: 'only-item-1', track: onlyTrack }],
+            activeQueueId: 'only-item-1',
+            activeIndex: 0,
+            isPlaying: true,
+            repeatMode: 'off',
+            durationMs: onlyTrack.durationMs,
+            playbackSessionId: '00000000-0000-4000-8000-000000000099',
+          }}
+        >
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    expect(audio).not.toBeNull();
+    Object.defineProperty(audio, 'play', {
+      value: vi.fn().mockResolvedValue(undefined),
+      configurable: true,
+    });
+
+    // 1. Natural track end at queue tail picks & starts a random different track
+    fireEvent.ended(audio);
+
+    const playerBar = screen.getByRole('contentinfo', { name: 'Player bar' });
+    await waitFor(() => {
+      expect(audio.getAttribute('src')).toBeTruthy();
+      expect(audio.getAttribute('src')).not.toBe(onlyTrack.audioUrl);
+    });
+    const firstAutoplaySrc = audio.getAttribute('src');
+    expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+
+    // 2. Clicking Next track at queue tail picks another random track smoothly
+    await user.click(within(playerBar).getByRole('button', { name: 'Next track' }));
+    await waitFor(() => {
+      expect(audio.getAttribute('src')).toBeTruthy();
+      expect(audio.getAttribute('src')).not.toBe(firstAutoplaySrc);
+    });
+    expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
 });

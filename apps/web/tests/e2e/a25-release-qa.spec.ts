@@ -25,7 +25,10 @@ const QA_ROUTES = [
   { path: '/queue', heading: 'Play queue' },
   { path: '/settings', heading: 'Settings' },
   { path: '/studio', heading: /Artists Directory|Creator Studio/i },
-  { path: '/admin', heading: 'Admin Console' },
+  { path: '/admin/tracks', heading: 'Track Moderation' },
+  { path: '/admin/albums', heading: 'Album Moderation' },
+  { path: '/admin/creator-requests', heading: 'Creator Requests' },
+  { path: '/admin/users', heading: 'Users' },
 ] as const;
 
 test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () => {
@@ -109,7 +112,7 @@ test.describe('A25 Frontend Final QA, Responsive & Accessibility Audit E2E', () 
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Admin Console' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Track Moderation' })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'a25-release-admin-mobile.png') });
 
     expect(serverErrors).toEqual([]);

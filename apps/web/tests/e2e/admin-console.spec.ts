@@ -44,8 +44,8 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/admin');
     await page.getByRole('button', { name: /Continue demo account/i }).click();
-    await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { name: 'Admin Console' })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/tracks$/);
+    await expect(page.getByRole('heading', { name: 'Track Moderation', level: 1 })).toBeVisible();
 
     // 1. Track Moderation: Play, Hide -> filter Hidden -> Restore -> Delete permanently
     await expect(page.getByText(firstTrack.title)).toBeVisible();
@@ -69,8 +69,10 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete permanently' }).click();
     await expect(page.getByRole('button', { name: `Hide ${secondTrack.title}` })).not.toBeVisible();
 
-    // 2. Creator Requests Tab -> Approve, Reject
-    await page.getByRole('tab', { name: 'Creator Requests' }).click();
+    // 2. Creator Requests page via sidebar -> Approve, Reject
+    const sidebar = page.getByRole('complementary', { name: 'Primary sidebar' });
+    await sidebar.getByRole('link', { name: 'Creator Requests' }).click();
+    await expect(page).toHaveURL(/\/admin\/creator-requests$/);
     await expect(page.getByText('Amber Echoes')).toBeVisible();
 
     await page.getByRole('button', { name: 'Approve Amber Echoes' }).click();
@@ -81,8 +83,9 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
     await page.getByRole('button', { name: 'Confirm rejection' }).click();
     await expect(page.getByRole('heading', { name: 'LoFi Harbor' })).not.toBeVisible();
 
-    // 3. Users Tab -> Role change & locked ADMIN guard
-    await page.getByRole('tab', { name: 'Users' }).click();
+    // 3. Users page via sidebar -> Role change & locked ADMIN guard
+    await sidebar.getByRole('link', { name: 'Users' }).click();
+    await expect(page).toHaveURL(/\/admin\/users$/);
 
     await expect(
       page.getByLabel('Role for Harbor Beats').locator('option', { hasText: 'ADMIN' }),
@@ -167,7 +170,11 @@ test.describe('A23 Admin Moderation & RBAC UI (/admin) E2E', () => {
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto('/admin');
-    await page.getByRole('tab', { name: /Album Moderation|Kiểm duyệt album/i }).click();
+    await page
+      .getByRole('complementary', { name: 'Primary sidebar' })
+      .getByRole('link', { name: /Album Moderation|Kiểm duyệt album/i })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/albums$/);
 
     const firstRow = page.locator('[data-testid^="admin-album-row-"]').first();
     const albumTitle = (await firstRow.locator('p').first().textContent())?.trim() ?? '';

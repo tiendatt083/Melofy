@@ -372,19 +372,20 @@ export function AlbumModerationTab({
 
   return (
     <section
-      aria-labelledby="admin-albums-heading"
+      aria-label={t('admin.albumsTitle')}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="admin-albums-heading" className="text-lg font-semibold">
-            {isVi ? 'Kiểm duyệt album' : 'Album Moderation'}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            {isVi
-              ? 'Xem chi tiết album, danh sách bài hát và ẩn, hiện hoặc xóa album khỏi danh mục công khai.'
-              : 'Inspect album details and tracks, hide or restore albums from public discovery, or delete permanently.'}
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full max-w-md">
+          <SearchInput
+            label={isVi ? 'Tìm theo tên album hoặc nghệ sĩ' : 'Filter albums by title or artist'}
+            placeholder={
+              isVi ? 'Tìm theo tên album hoặc nghệ sĩ...' : 'Search album title or artist...'
+            }
+            value={searchInput}
+            onChange={setSearchInput}
+            maxLength={100}
+          />
         </div>
 
         <StatusFilterDropdown
@@ -393,18 +394,6 @@ export function AlbumModerationTab({
           }
           value={statusFilter}
           onChange={setStatusFilter}
-        />
-      </div>
-
-      <div className="max-w-md">
-        <SearchInput
-          label={isVi ? 'Tìm theo tên album hoặc nghệ sĩ' : 'Filter albums by title or artist'}
-          placeholder={
-            isVi ? 'Tìm theo tên album hoặc nghệ sĩ...' : 'Search album title or artist...'
-          }
-          value={searchInput}
-          onChange={setSearchInput}
-          maxLength={100}
         />
       </div>
 

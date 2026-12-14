@@ -1,5 +1,5 @@
 import type { AlbumDto, SearchType, TrackDto } from '@melofy/shared';
-import { Search, WifiOff } from 'lucide-react';
+import { Clock, Search, Trash2, WifiOff, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -15,8 +15,15 @@ import {
   TrackRowSkeleton,
   type TabOption,
 } from '../../../shared/components/index.js';
+import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import { SearchResultsSection } from '../components/SearchResultsSection.js';
 import { useSearchCatalog, validateSearchQuery } from '../hooks/useSearchCatalog.js';
+import {
+  addSearchHistory,
+  clearSearchHistory,
+  loadSearchHistory,
+  removeSearchHistoryItem,
+} from '../services/searchHistory.js';
 
 export interface SearchPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
@@ -89,11 +96,22 @@ export function SearchPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const activeType = parseSearchType(searchParams.get('type'));
+  const { user } = useAuthSession();
+  const userId = user?.id ?? null;
 
   const [inputValue, setInputValue] = useState(urlQuery);
+  const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory(userId));
   const currentUrlKey = buildSearchParams(urlQuery, activeType).toString();
   const currentUrlKeyRef = useRef(currentUrlKey);
   currentUrlKeyRef.current = currentUrlKey;
+
+  useEffect(() => {
+    if (validateSearchQuery(urlQuery).isSearchable) {
+      setSearchHistory(addSearchHistory(userId, urlQuery));
+    } else {
+      setSearchHistory(loadSearchHistory(userId));
+    }
+  }, [urlQuery, userId]);
 
   const {
     data,
@@ -221,29 +239,84 @@ export function SearchPage({
 
     if (validation.trimmed.length === 0) {
       return (
-        <EmptyState
-          title={t('search.discoverHeading')}
-          description={
-            isVi
-              ? 'Nhập tối thiểu 2 ký tự để duyệt bài hát, nghệ sĩ và album.'
-              : 'Type at least 2 characters to browse tracks, artists, and albums.'
-          }
-          icon={<Search className="h-6 w-6" aria-hidden="true" />}
-          action={
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {QUICK_SUGGESTIONS.map((term) => (
-                <Button
-                  key={term}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleSuggestionClick(term)}
+        <div className="space-y-4">
+          {searchHistory.length > 0 && (
+            <section
+              aria-label={isVi ? 'Lịch sử tìm kiếm' : 'Recent searches'}
+              className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--melofy-text)]">
+                  {isVi ? 'Lịch sử tìm kiếm' : 'Recent searches'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSearchHistory(clearSearchHistory(userId))}
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[var(--melofy-muted)] transition-colors hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]"
                 >
-                  {term}
-                </Button>
-              ))}
-            </div>
-          }
-        />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isVi ? 'Xóa tất cả' : 'Clear all'}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {searchHistory.map((term) => (
+                  <div
+                    key={term}
+                    className="inline-flex items-center rounded-full border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] pl-3 pr-1 text-xs text-[var(--melofy-text)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSuggestionClick(term)}
+                      className="inline-flex items-center gap-1.5 py-1.5 pr-1 hover:text-[var(--melofy-accent)]"
+                    >
+                      <Clock
+                        className="h-3.5 w-3.5 text-[var(--melofy-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span>{term}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchHistory(removeSearchHistoryItem(userId, term))}
+                      aria-label={
+                        isVi
+                          ? `Xóa "${term}" khỏi lịch sử tìm kiếm`
+                          : `Remove "${term}" from search history`
+                      }
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--melofy-muted)] hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <EmptyState
+            title={t('search.discoverHeading')}
+            description={
+              isVi
+                ? 'Nhập tối thiểu 2 ký tự để duyệt bài hát, nghệ sĩ và album.'
+                : 'Type at least 2 characters to browse tracks, artists, and albums.'
+            }
+            icon={<Search className="h-6 w-6" aria-hidden="true" />}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {QUICK_SUGGESTIONS.map((term) => (
+                  <Button
+                    key={term}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleSuggestionClick(term)}
+                  >
+                    {term}
+                  </Button>
+                ))}
+              </div>
+            }
+          />
+        </div>
       );
     }
 

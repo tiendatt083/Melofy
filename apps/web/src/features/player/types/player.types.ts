@@ -103,6 +103,13 @@ export type PlayerAction =
       sessionId?: string;
     }
   | {
+      type: 'AUTOPLAY_APPEND_TRACK';
+      track: TrackDto;
+      manual?: boolean;
+      queueId?: string;
+      sessionId?: string;
+    }
+  | {
       type: 'REMOVE_FROM_QUEUE';
       queueId: string;
       sessionId?: string;

@@ -1,10 +1,9 @@
 import { AudioLines, Menu, PanelRight, User } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { QuickSearchBar } from '../features/search/components/QuickSearchBar.js';
 import { MusicStreakModal, StreakIndicatorButton } from '../features/streak/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
-import { SearchInput } from '../shared/components/SearchInput.js';
 import { useAuthSession } from '../shared/navigation/AuthGuard.js';
 
 export interface TopbarProps {
@@ -14,9 +13,6 @@ export interface TopbarProps {
 }
 
 export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen }: TopbarProps) {
-  const { t } = useTranslation();
-  const [searchValue, setSearchValue] = useState('');
-  const navigate = useNavigate();
   const location = useLocation();
   const isSearchRoute = location.pathname === '/search';
   const { status, user } = useAuthSession();
@@ -33,17 +29,6 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
       setIsStreakOpen(false);
     }
   }, [isAdmin, isStreakOpen]);
-
-  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchValue.trim();
-    setSearchValue('');
-    if (trimmed.length > 0) {
-      navigate(`/search?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate('/search');
-    }
-  };
 
   const accountHref = status === 'authenticated' ? '/settings' : '/login';
   const accountLabel =
@@ -73,16 +58,7 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
           </Link>
         </div>
 
-        {!isSearchRoute && (
-          <form onSubmit={handleSearchSubmit} className="hidden w-full max-w-md md:block">
-            <SearchInput
-              value={searchValue}
-              onChange={setSearchValue}
-              label={t('topbar.quickSearchLabel')}
-              placeholder={t('topbar.quickSearchPlaceholder')}
-            />
-          </form>
-        )}
+        {!isSearchRoute && <QuickSearchBar />}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">

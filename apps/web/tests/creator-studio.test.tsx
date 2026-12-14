@@ -160,6 +160,7 @@ describe('A22 Creator Studio UI (/studio)', () => {
     setMockAuthenticatedUser({
       id: '770e8400-e29b-41d4-a716-446655440002',
       displayName: 'Creator Owner',
+      avatarUrl: 'https://cdn.example.com/creator-account-avatar.jpg',
       role: 'CREATOR',
       csrfToken: 'csrf_creator_upload_token',
     });
@@ -171,6 +172,7 @@ describe('A22 Creator Studio UI (/studio)', () => {
     renderStudioApp('/studio');
 
     await user.click(await screen.findByRole('tab', { name: 'Upload Track' }));
+    expect(screen.queryByLabelText(/track number/i)).not.toBeInTheDocument();
     const audioInput = (await screen.findByLabelText(/audio file/i)) as HTMLInputElement;
 
     const badAudio = new File(['not audio'], 'notes.txt', { type: 'text/plain' });
@@ -210,8 +212,25 @@ describe('A22 Creator Studio UI (/studio)', () => {
     expect(submittedFormData.get('albumId')).toBeNull();
     expect(submittedFormData.get('audio')).toBeInstanceOf(File);
 
+    const secondMp3 = new File(['ID3mockdata2'], 'aurora-pulse.mp3', { type: 'audio/mpeg' });
+    await user.upload(audioInput, secondMp3);
+    const titleInput2 = screen.getByLabelText('Track title');
+    await user.clear(titleInput2);
+    await user.type(titleInput2, 'Aurora Pulse');
+    await user.click(screen.getByRole('button', { name: /upload & publish track/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/“Aurora Pulse” is now PUBLISHED/i)).toBeInTheDocument();
+    });
+
     await user.click(screen.getByRole('tab', { name: 'My Tracks' }));
-    expect(await screen.findByText('Velvet Signal')).toBeInTheDocument();
+    expect(await screen.findByAltText('Velvet Signal')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/creator-account-avatar.jpg',
+    );
+    const rows = screen.getAllByTestId(/^creator-track-row-/);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('Aurora Pulse')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Velvet Signal')).toBeInTheDocument();
   }, 10_000);
 
   it('displays My Tracks playCount, HIDDEN by Admin badge, Edit modal, and ConfirmDialog delete', async () => {
@@ -324,5 +343,87 @@ describe('A22 Creator Studio UI (/studio)', () => {
       ).toBeInTheDocument();
     });
     expect(screen.queryByTestId(`admin-artist-row-${firstArtist.id}`)).not.toBeInTheDocument();
+  });
+
+  it('selects tracks when creating an album and reorders or removes tracks when editing an album', async () => {
+    const user = userEvent.setup();
+    const creatorUserId = '770e8400-e29b-41d4-a716-446655440009';
+    setMockAuthenticatedUser({
+      id: creatorUserId,
+      displayName: 'Album Organizer',
+      role: 'CREATOR',
+      csrfToken: 'csrf_album_track_picker_token',
+    });
+    seedCreatorWorkspace(creatorUserId);
+
+    const state = getMockState();
+    state.tracks.unshift({
+      id: 'creator-track-single-a',
+      title: 'Standalone Song A',
+      artistIds: ['creator-artist-seeded'],
+      artistNames: ['Seeded Creator Artist'],
+      albumId: null,
+      albumTitle: null,
+      trackNumber: 1,
+      durationMs: 110_000,
+      audioUrl: '/api/v1/media/seed/single-a.mp3',
+      coverUrl: null,
+      playCount: 15,
+      status: 'PUBLISHED',
+      ownerUserId: creatorUserId,
+      createdAt: '2026-12-03T00:00:00.000Z',
+    });
+
+    renderStudioApp('/studio');
+
+    await user.click(await screen.findByRole('tab', { name: /Albums/i }));
+    await user.click(screen.getByRole('button', { name: /Create album/i }));
+
+    await user.type(screen.getByLabelText('Album title'), 'Curated Collection');
+    await user.click(screen.getByRole('button', { name: 'Add "Standalone Song A" to album' }));
+
+    const selectedListCreate = screen.getByRole('list', { name: 'Selected album tracks' });
+    expect(within(selectedListCreate).getByText('Standalone Song A')).toBeInTheDocument();
+
+    const modalCreate = screen.getByRole('dialog');
+    await user.click(within(modalCreate).getByRole('button', { name: 'Create album' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Curated Collection')).toBeInTheDocument();
+    });
+    const curatedCard = screen.getByText('Curated Collection').closest('article')!;
+    expect(within(curatedCard).getByText('1 track')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit album Curated Collection' }));
+    await user.click(screen.getByRole('button', { name: 'Add "Moderated Draft" to album' }));
+    await user.click(screen.getByRole('button', { name: 'Move "Moderated Draft" up' }));
+
+    const selectedListEdit = screen.getByRole('list', { name: 'Selected album tracks' });
+    const orderedItems = within(selectedListEdit).getAllByRole('listitem');
+    expect(orderedItems[0]).toHaveTextContent('Moderated Draft');
+    expect(orderedItems[1]).toHaveTextContent('Standalone Song A');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(within(curatedCard).getByText('2 tracks')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Edit album Curated Collection' }));
+    const reopenedList = screen.getByRole('list', { name: 'Selected album tracks' });
+    const reopenedItems = within(reopenedList).getAllByRole('listitem');
+    expect(reopenedItems[0]).toHaveTextContent('Moderated Draft');
+    expect(reopenedItems[1]).toHaveTextContent('Standalone Song A');
+
+    await user.click(screen.getByRole('button', { name: 'Remove "Standalone Song A" from album' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(within(curatedCard).getByText('1 track')).toBeInTheDocument();
+    });
+    expect(
+      getMockState().tracks.find((t) => t.id === 'creator-track-single-a')?.albumId,
+    ).toBeNull();
+    expect(getMockState().tracks.find((t) => t.id === 'creator-track-hidden')?.trackNumber).toBe(1);
   });
 });

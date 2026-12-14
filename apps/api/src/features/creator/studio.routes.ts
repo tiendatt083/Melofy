@@ -26,11 +26,29 @@ function blankToNull(body: unknown): Record<string, unknown> {
   return fields;
 }
 
+const trackIdsSchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== 'string') return raw;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return Symbol.for('invalid-json');
+    }
+  },
+  z
+    .array(z.string().trim().min(1).max(MAX_ID))
+    .max(100)
+    .transform((ids) => [...new Set(ids)]),
+);
+
 const artistPatch = CreatorArtistUpsertSchema.partial();
 const albumCreate = CreatorAlbumUpsertSchema.extend({
   artistId: z.string().trim().min(1).max(MAX_ID),
+  trackIds: trackIdsSchema.optional(),
 });
-const albumPatch = CreatorAlbumUpsertSchema.partial();
+const albumPatch = CreatorAlbumUpsertSchema.partial().extend({
+  trackIds: trackIdsSchema.optional(),
+});
 const positiveInt = z.coerce.number().int().positive();
 const trackCreate = z
   .object({

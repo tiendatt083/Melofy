@@ -217,12 +217,14 @@ export interface CreatorAlbumCreateInput {
   artistId: string;
   releaseDate?: string | null;
   cover?: File | null;
+  trackIds?: readonly string[];
 }
 
 export interface CreatorAlbumUpdateInput {
   title?: string;
   releaseDate?: string | null;
   cover?: File | null;
+  trackIds?: readonly string[];
 }
 
 export function createCreatorAlbum(input: CreatorAlbumCreateInput): Promise<AlbumDto> {
@@ -239,6 +241,9 @@ export function createCreatorAlbum(input: CreatorAlbumCreateInput): Promise<Albu
   }
   if (input.cover) {
     formData.append('cover', input.cover);
+  }
+  if (input.trackIds !== undefined) {
+    formData.append('trackIds', JSON.stringify([...input.trackIds]));
   }
   return api.post<AlbumDto>('/creator/albums', formData);
 }
@@ -267,6 +272,9 @@ export function updateCreatorAlbum(
   }
   if (input.cover) {
     formData.append('cover', input.cover);
+  }
+  if (input.trackIds !== undefined) {
+    formData.append('trackIds', JSON.stringify([...input.trackIds]));
   }
   return api.patch<AlbumDto>(`/creator/albums/${encodeURIComponent(albumId)}`, formData);
 }

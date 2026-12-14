@@ -104,6 +104,11 @@ describe('B19 creator studio', () => {
       200,
     );
 
+    await db.user.update({
+      where: { id: creator.userId },
+      data: { avatarUrl: 'https://cdn.test/covers/creator-account-avatar.png' },
+    });
+
     const standalone = await as(app, creator, 'post', `${C}/tracks`)
       .field('title', 'Solo Single')
       .attach('audio', MP3, { filename: 'solo.mp3', contentType: 'audio/mpeg' });
@@ -112,6 +117,7 @@ describe('B19 creator studio', () => {
       title: 'Solo Single',
       albumId: null,
       albumTitle: null,
+      coverUrl: 'https://cdn.test/covers/creator-account-avatar.png',
       trackNumber: 1,
       status: 'PUBLISHED',
       artistIds: [artist.id],

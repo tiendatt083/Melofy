@@ -107,20 +107,15 @@ export function UsersRolesSection({
 
   return (
     <section
-      aria-labelledby="admin-users-heading"
+      aria-label={isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="admin-users-heading" className="text-lg font-semibold">
-            {isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            {isVi
-              ? 'Phân quyền giữa USER và CREATOR. Tài khoản ADMIN được khóa cố định và luôn hiển thị đầu danh sách.'
-              : 'Manage permissions between USER and CREATOR accounts. ADMIN accounts remain locked and pinned at the top.'}
-          </p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-[var(--melofy-muted)]">
+          {isVi
+            ? `${visibleUsers.length} tài khoản`
+            : `${visibleUsers.length} account${visibleUsers.length === 1 ? '' : 's'}`}
+        </p>
 
         <Dropdown
           triggerLabel={isVi ? 'Lọc người dùng theo vai trò' : 'Filter users by role'}
