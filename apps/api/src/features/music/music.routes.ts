@@ -17,9 +17,9 @@ import * as music from './music.service.js';
 import { getTop } from './top.service.js';
 
 const MINUTE = 60_000;
-export const PLAY_RATE_LIMIT_PER_MINUTE = 60;
-export const SEARCH_RATE_LIMIT_PER_MINUTE = 120;
-export const RECOMMENDATION_RATE_LIMIT_PER_MINUTE = 120;
+const PLAY_RATE_LIMIT_PER_MINUTE = 60;
+const SEARCH_RATE_LIMIT_PER_MINUTE = 120;
+const RECOMMENDATION_RATE_LIMIT_PER_MINUTE = 120;
 const SEARCH_DEFAULT_LIMIT = 10;
 
 const pageQuery = paginationSchema();

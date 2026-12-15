@@ -2,7 +2,7 @@ import { MELOFY_LIMITS } from '@melofy/shared';
 import { parseBuffer } from 'music-metadata';
 import { AppError } from '../../lib/app-error.js';
 
-export interface DetectedMedia {
+interface DetectedMedia {
   ext: string;
   contentType: string;
 }
@@ -14,7 +14,7 @@ function ascii(buffer: Buffer, start: number, end: number): string {
 }
 
 /** Audio type from the file signature alone; the declared MIME type is never trusted. */
-export function sniffAudio(buffer: Buffer): DetectedMedia | null {
+function sniffAudio(buffer: Buffer): DetectedMedia | null {
   if (buffer.length < 12) return null;
   if (ascii(buffer, 0, 3) === 'ID3' || (buffer[0] === 0xff && (buffer[1]! & 0xe0) === 0xe0)) {
     return { ext: 'mp3', contentType: 'audio/mpeg' };
@@ -26,7 +26,7 @@ export function sniffAudio(buffer: Buffer): DetectedMedia | null {
   return null;
 }
 
-export function sniffImage(buffer: Buffer): DetectedMedia | null {
+function sniffImage(buffer: Buffer): DetectedMedia | null {
   if (buffer.length < 12) return null;
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return { ext: 'jpg', contentType: 'image/jpeg' };
@@ -58,7 +58,7 @@ export interface UploadedFile {
   size: number;
 }
 
-export interface ValidatedAudio extends DetectedMedia {
+interface ValidatedAudio extends DetectedMedia {
   durationMs: number;
 }
 

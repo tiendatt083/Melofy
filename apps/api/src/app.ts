@@ -4,7 +4,7 @@ import type { AppConfig } from './config/env.js';
 import type { Database } from './db/prisma.js';
 import { createAdminRouter } from './features/admin/admin.routes.js';
 import { createAuthRouter } from './features/auth/auth.routes.js';
-import { createGoogleOidcClient, type GoogleOidcClient } from './features/auth/google.client.js';
+import { createGoogleOidcClient } from './features/auth/google.client.js';
 import type { DatabaseProbe } from './features/health/health.service.js';
 import { createHealthRouter } from './features/health/health.routes.js';
 import { createMusicRouter } from './features/music/music.routes.js';
@@ -17,39 +17,24 @@ import { createPreferencesRouter } from './features/preferences/preferences.rout
 import { createRecommendationsRouter } from './features/recommendations/recommendations.routes.js';
 import { createMediaRouter } from './features/storage/media.routes.js';
 import { createUsersRouter } from './features/users/users.routes.js';
-import {
-  createStorage,
-  LocalStorage,
-  type StorageService,
-} from './features/storage/storage.service.js';
-import { consoleLogger, type Logger } from './lib/logger.js';
+import { createStorage, LocalStorage } from './features/storage/storage.service.js';
+import { consoleLogger } from './lib/logger.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { requestId } from './middleware/request-id.js';
 
-export const API_PREFIX = '/api/v1';
+const API_PREFIX = '/api/v1';
 
-export interface AppDependencies {
+interface AppDependencies {
   config: AppConfig;
-  logger?: Logger;
-  /** Null when DATABASE_URL is unset: catalog-only demo mode, DB-backed routes answer 503. */
   db?: Database | null;
   databaseProbe?: DatabaseProbe | null;
-  /** Google token endpoint + signing keys; tests inject a local signer. */
-  googleClient?: GoogleOidcClient;
-  /** Media storage adapter; defaults from STORAGE_DRIVER. Tests inject a temp dir or a fake. */
-  storage?: StorageService;
 }
 
-/** Builds the Express app without listening, so tests and serverless hosts can reuse it. */
-export function createApp({
-  config,
-  logger = consoleLogger,
-  db = null,
-  databaseProbe = null,
-  googleClient = createGoogleOidcClient(),
-  storage = createStorage(config),
-}: AppDependencies): Express {
+export function createApp({ config, db = null, databaseProbe = null }: AppDependencies): Express {
+  const logger = consoleLogger;
+  const googleClient = createGoogleOidcClient();
+  const storage = createStorage(config);
   const app = express();
   app.disable('x-powered-by');
   // Behind N proxies, req.ip (rate limits) is the real client and `Secure` cookies work.

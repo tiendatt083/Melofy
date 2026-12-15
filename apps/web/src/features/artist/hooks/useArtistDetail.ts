@@ -12,7 +12,7 @@ import {
   fetchArtistDetail,
 } from '../services/artistApi.js';
 
-export interface UseArtistDetailResult {
+interface UseArtistDetailResult {
   artist: ArtistDto | null;
   albums: AlbumDto[];
   albumsPagination: PaginationMeta | null;

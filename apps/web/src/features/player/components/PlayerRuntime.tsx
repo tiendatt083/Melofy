@@ -13,7 +13,6 @@ import {
   useRegisterAutoplayNextHandler,
 } from '../context/PlayerContext.js';
 import { usePlaybackSessionTracker } from '../hooks/usePlaybackSessionTracker.js';
-import { usePlaybackTimer } from '../hooks/usePlaybackTimer.js';
 import { clampVolume } from '../reducer/playerReducer.js';
 import { pickRandomNextTrack } from '../services/autoplayApi.js';
 import type { QueueItem, RepeatMode } from '../types/player.types.js';
@@ -24,10 +23,6 @@ interface ActiveOverlap {
   overlapMs: number;
   startedAtMs: number;
   sourceTrackKey: string;
-}
-
-function isJsdomEnvironment(): boolean {
-  return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 }
 
 function monotonicNow(): number {
@@ -75,7 +70,7 @@ function stopAndClearDeck(deck: HTMLAudioElement | null, resetSrc: boolean): voi
       try {
         deck.load();
       } catch {
-        // Ignore load reset errors on detached/mocked media elements
+        // Ignore load reset errors on detached media elements
       }
     }
   }
@@ -83,8 +78,8 @@ function stopAndClearDeck(deck: HTMLAudioElement | null, resetSrc: boolean): voi
 
 /**
  * Runtime audio engine mounted inside PlayerProvider & AuthSessionProvider.
- * Owns HTML5 `<audio>` playback, Spotify-style Automix & Crossfade dual-deck transitions,
- * volume/seek/play/pause synchronization, JSDOM fallback ticking, and playCount/history tracking.
+ * Owns HTML5 `<audio>` playback, Automix & Crossfade dual-deck transitions,
+ * volume/seek/play/pause synchronization, and playCount/history tracking.
  */
 export function PlayerRuntime() {
   const {
@@ -154,8 +149,6 @@ export function PlayerRuntime() {
   const crossfadeSecondsRef = useRef(crossfadeSeconds);
   crossfadeSecondsRef.current = crossfadeSeconds;
 
-  const isJsdom = isJsdomEnvironment();
-  usePlaybackTimer(isJsdom);
   usePlaybackSessionTracker();
 
   const recordRecentAutoplay = useCallback((trackId: string) => {
@@ -478,7 +471,7 @@ export function PlayerRuntime() {
         return;
       }
 
-      if (!isJsdom && (audio.paused || audio.seeking || audio.readyState < 2)) {
+      if (audio.paused || audio.seeking || audio.readyState < 2) {
         lastWallClockTickRef.current = null;
         return;
       }
@@ -500,7 +493,7 @@ export function PlayerRuntime() {
       lastAudioTimeUpdateMsRef.current = currentMs;
       actions.syncProgress(currentMs, rawDurationMs, elapsedWallMs);
 
-      if (!isJsdom && elapsedWallMs > 0 && audioAdvanceMs > 0 && audioAdvanceMs <= 2_500) {
+      if (elapsedWallMs > 0 && audioAdvanceMs > 0 && audioAdvanceMs <= 2_500) {
         streakRef.current?.recordPlaybackDeltaMs(elapsedWallMs);
       }
 
@@ -513,16 +506,12 @@ export function PlayerRuntime() {
         activeIndexRef.current >= queueRef.current.length - 1;
       const prefetchWindowMs = Math.max(15_000, crossfadeSecondsRef.current * 1000 + 6_000);
 
-      if (
-        !isJsdom &&
-        isAtQueueEnd &&
-        (effectiveDurationMs <= 20_000 || remainingMs <= prefetchWindowMs)
-      ) {
+      if (isAtQueueEnd && (effectiveDurationMs <= 20_000 || remainingMs <= prefetchWindowMs)) {
         void ensureAutoplayCandidate(currentTrack);
       }
 
-      // Automix standby preload & crossfade trigger (real browser only)
-      if (!isJsdom && automixEnabledRef.current) {
+      // Automix standby preload & crossfade trigger
+      if (automixEnabledRef.current) {
         if (effectiveDurationMs > 3_500) {
           const currentSeedKey = getSeedKey(
             activeQueueIdRef.current,
@@ -575,7 +564,7 @@ export function PlayerRuntime() {
         }
       }
     },
-    [actions, ensureAutoplayCandidate, getDeck, getStandbyDeck, isJsdom, startOverlapFadeIn],
+    [actions, ensureAutoplayCandidate, getDeck, getStandbyDeck, startOverlapFadeIn],
   );
 
   const handleDeckLoadedMetadata = useCallback(
@@ -733,9 +722,9 @@ export function PlayerRuntime() {
 
   const deck1CleanupRef = useRef<(() => void) | null>(null);
 
-  // Lazily instantiate Deck 1 (`new Audio()`) in real browsers when Automix is enabled
+  // Lazily instantiate Deck 1 (`new Audio()`) when Automix is enabled
   useEffect(() => {
-    if (isJsdom || !automixEnabled || deck1Ref.current) {
+    if (!automixEnabled || deck1Ref.current) {
       return;
     }
 
@@ -781,7 +770,6 @@ export function PlayerRuntime() {
     handleDeckSeeked,
     handleDeckSeeking,
     handleDeckTimeUpdate,
-    isJsdom,
   ]);
 
   // Cancel active fade-out cleanly if Automix is turned off mid-crossfade
@@ -918,7 +906,6 @@ export function PlayerRuntime() {
     cancelCrossfadeRamp,
     clearInflightAutoplay,
     getActiveDeck,
-    isJsdom,
     isPlaying,
     playbackSessionId,
   ]);
@@ -945,12 +932,6 @@ export function PlayerRuntime() {
     }
 
     lastWallClockTickRef.current = monotonicNow();
-
-    // JSDOM does not implement real media decoding unless a test explicitly stubs audio.play
-    const hasCustomPlayStub = !isJsdom || Object.prototype.hasOwnProperty.call(audio, 'play');
-    if (!hasCustomPlayStub) {
-      return;
-    }
 
     let cancelled = false;
     try {
@@ -983,7 +964,6 @@ export function PlayerRuntime() {
     cancelCrossfadeRamp,
     clearInflightAutoplay,
     getActiveDeck,
-    isJsdom,
     isPlaying,
     playbackSessionId,
   ]);

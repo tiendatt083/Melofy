@@ -128,13 +128,11 @@ export function requireCsrf(
   };
 }
 
-/** Throws 503 when the API runs without DATABASE_URL. */
 export function requireDb(db: Database | null): Database {
   if (!db) throw databaseUnavailable();
   return db;
 }
 
-/** The standard guard set for a feature router. */
 export function createGuards(config: AppConfig, db: Database | null) {
   return {
     session: requireSession(db, config.NODE_ENV === 'production'),

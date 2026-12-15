@@ -51,8 +51,6 @@ const trackCreate = z
     title: z.string().trim().min(1).max(120),
     albumId: z.string().trim().min(1).max(MAX_ID).nullish(),
     trackNumber: positiveInt.optional(),
-    // ponytail: accepted for the contract, but the duration decoded from the file wins.
-    durationMs: positiveInt.optional(),
   })
   .strict();
 const trackPatch = z
@@ -173,7 +171,6 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
   router.get('/artists', page(studio.listArtists));
   router.post('/artists', creatorOnly, guard.uploadCsrf, cover, createArtist);
   router.patch('/artists/:id', creatorOnly, guard.uploadCsrf, cover, updateArtist);
-  router.delete('/artists/:id', guard.csrf, remove(studio.deleteArtist));
   router.get('/albums', page(studio.listAlbums));
   router.post('/albums', creatorOnly, guard.uploadCsrf, cover, createAlbum);
   router.patch('/albums/:id', creatorOnly, guard.uploadCsrf, cover, updateAlbum);

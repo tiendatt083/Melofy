@@ -5,18 +5,18 @@ import { findTracksInOrder, PUBLISHED } from '../../repositories/catalog.reposit
 import { trackNotFound } from '../music/music.service.js';
 
 /**
- * Item-based collaborative filtering on implicit feedback (docs/recommendations-spec.md).
+ * Item-based collaborative filtering on implicit feedback.
  * Runs as plain SQL in PostgreSQL: no model, no external service, no GPU.
  */
 
 /** A co-listened pair counts only with this many distinct users, so one user's taste never leaks. */
-export const MIN_CO_USERS = 2;
+const MIN_CO_USERS = 2;
 /** For-you seeds: the user's strongest tracks by signal weight. */
-export const MAX_SEEDS = 50;
+const MAX_SEEDS = 50;
 /** For-you skips tracks the user played this recently. */
-export const RECENT_EXCLUDE_DAYS = 7;
+const RECENT_EXCLUDE_DAYS = 7;
 /** Replays beyond this add nothing, so one heavy listener cannot dominate a score. */
-export const PLAY_WEIGHT_CAP = 3;
+const PLAY_WEIGHT_CAP = 3;
 const LIKE_WEIGHT = 3;
 const PLAYLIST_WEIGHT = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,7 +37,7 @@ interface ScoredRow {
  * w(user, track) = 3·liked + 2·in one of the user's playlists + min(plays, 3).
  * Guest plays are left out: a Guest session is one play, with no identity to pair tracks by.
  *
- * ponytail: recomputed per request over all signals; fine to ~10⁵ rows. Past that, move it to a
+ * Recomputed per request over all signals; fine to ~10⁵ rows. Past that, move it to a
  * `track_similarity` materialized view refreshed by a scheduled job.
  */
 const SIGNALS = Prisma.sql`

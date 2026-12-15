@@ -1,5 +1,5 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
-import { Play, Plus, User } from 'lucide-react';
+import { Play, User } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -12,17 +12,16 @@ import {
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
-export interface AlbumHeaderProps {
+interface AlbumHeaderProps {
   album: AlbumDto;
   tracks: readonly TrackDto[];
   isTracksComplete: boolean;
   hasMoreTracks: boolean;
   totalDurationMs: number | null;
   onPlayAlbum?: (tracks: readonly TrackDto[], album: AlbumDto) => void;
-  onAddAlbumToPlaylist?: (album: AlbumDto, tracks: readonly TrackDto[]) => void;
 }
 
-export function formatAlbumTotalDuration(totalMs: number): string {
+function formatAlbumTotalDuration(totalMs: number): string {
   return formatTotalDuration(totalMs);
 }
 
@@ -33,7 +32,6 @@ export function AlbumHeader({
   hasMoreTracks,
   totalDurationMs,
   onPlayAlbum,
-  onAddAlbumToPlaylist,
 }: AlbumHeaderProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
@@ -157,16 +155,6 @@ export function AlbumHeader({
               label={t('album.playAlbum')}
               onClick={() => onPlayAlbum(tracks, album)}
               icon={<Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
-            />
-          )}
-
-          {onAddAlbumToPlaylist && tracks.length > 0 && (
-            <TooltipIconButton
-              variant="secondary"
-              size="md"
-              label={t('common.addToPlaylist')}
-              onClick={() => onAddAlbumToPlaylist(album, tracks)}
-              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
             />
           )}
 

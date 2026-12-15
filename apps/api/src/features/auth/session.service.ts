@@ -32,7 +32,7 @@ export function hashToken(token: string): string {
  * server sees (HttpOnly cookie) and the DB never stores. It rotates with the session and
  * needs no extra secret or column. Leaking it does not reveal the session token.
  */
-export function deriveCsrfToken(token: string): string {
+function deriveCsrfToken(token: string): string {
   return createHmac('sha256', token).update('melofy-csrf-v1').digest('base64url');
 }
 

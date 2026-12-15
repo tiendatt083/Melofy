@@ -1,16 +1,10 @@
 import { createApiClient, createTypedApiHelpers } from './apiClient.js';
 
-export const apiClient = createApiClient();
+const apiClient = createApiClient();
 
 export const api = createTypedApiHelpers(apiClient);
 
-export {
-  createApiClient,
-  createTypedApiHelpers,
-  type CreateApiClientOptions,
-  type MelofyRequestConfig,
-  type PaginatedResult,
-} from './apiClient.js';
+export type { CreateApiClientOptions, MelofyRequestConfig, PaginatedResult } from './apiClient.js';
 export {
   ApiClientError,
   isAbortError,

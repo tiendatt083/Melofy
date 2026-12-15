@@ -1,11 +1,11 @@
-import type { ApiSuccess } from '@melofy/shared';
+import { MELOFY_LIMITS } from '@melofy/shared';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { MELOFY_LIMITS } from '@melofy/shared';
 import { type AppConfig, googleOAuthConfig } from '../../config/env.js';
 import { mapDatabaseError } from '../../db/errors.js';
 import type { Database } from '../../db/prisma.js';
 import { AppError } from '../../lib/app-error.js';
+import { ok } from '../../lib/http.js';
 import type { Logger } from '../../lib/logger.js';
 import { databaseUnavailable, readCookie, sessionOf } from '../../middleware/auth.js';
 import { buildAuthMe, devDemoLogin, getAuthProviders, logout } from './auth.service.js';
@@ -19,7 +19,7 @@ import {
 import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from './session.service.js';
 
 /** Browser binding for one Google login; scoped to the start + callback paths only. */
-export const OAUTH_BINDING_COOKIE = 'melofy_oauth';
+const OAUTH_BINDING_COOKIE = 'melofy_oauth';
 const OAUTH_BINDING_PATH = '/api/v1/auth/google';
 
 export interface AuthControllerDeps {
@@ -42,10 +42,6 @@ function oauthResultCode(error: unknown): OAuthResultCode | null {
 const devDemoBodySchema = z.strictObject({
   userSlot: z.enum(['primary', 'secondary', 'user', 'creator', 'admin']).default('primary'),
 });
-
-function ok<T>(data: T): ApiSuccess<T> {
-  return { success: true, data };
-}
 
 export function createAuthController(
   config: AppConfig,

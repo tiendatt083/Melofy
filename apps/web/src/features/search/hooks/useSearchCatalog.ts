@@ -91,7 +91,7 @@ export function validateSearchQuery(rawQuery: string): {
   return { trimmed, isSearchable: true, hint: null };
 }
 
-export function isOfflineBrowser(): boolean {
+function isOfflineBrowser(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
@@ -103,7 +103,7 @@ function createOfflineError(): ApiClientError {
   });
 }
 
-export interface UseSearchCatalogOptions {
+interface UseSearchCatalogOptions {
   initialQuery?: string;
   type: SearchType;
   onCommitQuery?: (query: string) => void;

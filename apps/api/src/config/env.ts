@@ -22,7 +22,7 @@ const envSchema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
     DEV_DEMO_AUTH: booleanFlag,
-    // Media storage (B10). `local` writes under UPLOAD_DIR and streams via /api/v1/media;
+    // Media storage: `local` writes under UPLOAD_DIR and streams via /api/v1/media;
     // `s3` targets any S3-compatible bucket (Cloudflare R2, AWS S3, Supabase Storage).
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     UPLOAD_DIR: z.string().min(1).optional(),

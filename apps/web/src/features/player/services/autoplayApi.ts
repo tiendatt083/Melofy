@@ -12,10 +12,6 @@ interface CachedPool {
 
 let cachedPool: CachedPool | null = null;
 
-export function resetAutoplayCatalogCache(): void {
-  cachedPool = null;
-}
-
 function isPlayablePublicTrack(track: TrackDto): boolean {
   return track.status === 'PUBLISHED' && Boolean(track.audioUrl);
 }

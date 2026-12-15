@@ -12,7 +12,7 @@ import {
 import { GOOGLE_AUTHORIZATION_ENDPOINT, type GoogleOidcClient } from './google.client.js';
 import { createSession, hashToken, revokeSessionToken, safeEqual } from './session.service.js';
 
-/** Codes the web `/auth/result` page knows how to explain (A14 allowlist; others show a generic message). */
+/** Codes the web `/auth/result` page knows how to explain (others show a generic message). */
 export type OAuthResultCode =
   | 'OAUTH_DENIED'
   | 'OAUTH_STATE_INVALID'
@@ -64,14 +64,14 @@ function bindingKey(binding: string): Buffer {
   return Buffer.from(hkdfSync('sha256', binding, '', 'melofy-oauth-pkce-v1', 32));
 }
 
-export function sealVerifier(verifier: string, binding: string): string {
+function sealVerifier(verifier: string, binding: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', bindingKey(binding), iv);
   const encrypted = Buffer.concat([cipher.update(verifier, 'utf8'), cipher.final()]);
   return [iv, encrypted, cipher.getAuthTag()].map((part) => part.toString('base64url')).join('.');
 }
 
-export function openVerifier(sealed: string, binding: string): string {
+function openVerifier(sealed: string, binding: string): string {
   const [iv, encrypted, tag] = sealed.split('.').map((part) => Buffer.from(part, 'base64url'));
   if (!iv || !encrypted || !tag) throw new Error('Malformed sealed verifier');
   const decipher = createDecipheriv('aes-256-gcm', bindingKey(binding), iv);
@@ -151,7 +151,7 @@ async function verifiedProfile(
   };
 }
 
-export interface GoogleCallbackInput {
+interface GoogleCallbackInput {
   code: unknown;
   state: unknown;
   error: unknown;

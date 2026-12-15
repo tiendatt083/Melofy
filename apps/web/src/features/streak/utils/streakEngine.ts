@@ -223,7 +223,7 @@ export function reconcileStreakForDate(
   };
 }
 
-export interface ApplyListeningResult {
+interface ApplyListeningResult {
   data: MusicStreakData;
   completedTodayNow: boolean;
   newlyUnlockedBadges: StreakBadgeDefinition[];

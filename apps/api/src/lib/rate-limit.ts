@@ -1,23 +1,21 @@
 import type { RequestHandler } from 'express';
 import { AppError } from './app-error.js';
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   windowMs: number;
   max: number;
-  now?: () => number;
 }
 
 const SWEEP_THRESHOLD = 10_000;
 
 /**
  * Fixed-window limiter keyed by client IP (`req.ip`, so `trust proxy` must be set behind a proxy).
- * ponytail: in-memory per instance; a multi-instance deployment needs a shared store (Redis)
- * to make the limit global.
+ * In-memory per instance; a multi-instance deployment needs a shared store (Redis) to share state.
  */
-export function rateLimit({ windowMs, max, now = Date.now }: RateLimitOptions): RequestHandler {
+export function rateLimit({ windowMs, max }: RateLimitOptions): RequestHandler {
   const windows = new Map<string, { count: number; resetAt: number }>();
   return (req, _res, next) => {
-    const time = now();
+    const time = Date.now();
     if (windows.size > SWEEP_THRESHOLD) {
       for (const [key, entry] of windows) if (entry.resetAt <= time) windows.delete(key);
     }

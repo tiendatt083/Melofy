@@ -1,15 +1,12 @@
-import { DeleteAccountSchema } from '@melofy/shared';
 import { type RequestHandler, Router } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import type { FeatureDeps } from '../../lib/deps.js';
 import { noStore, ok } from '../../lib/http.js';
 import { createGuards, requireDb, sessionOf } from '../../middleware/auth.js';
 import { buildAuthMe } from '../auth/auth.service.js';
-import { SESSION_COOKIE, sessionCookieOptions } from '../auth/session.service.js';
 import { validateCover } from '../storage/media.validation.js';
-import { removeMedia } from '../storage/storage.service.js';
 import { parseUpload, uploadedFile } from '../storage/upload.js';
-import { assertRecentAuth, deleteAccount, updateUserAvatar } from './users.service.js';
+import { updateUserAvatar } from './users.service.js';
 
 /** Mounted at `/api/v1/users`. */
 export function createUsersRouter({ config, db, storage, logger }: FeatureDeps): Router {
@@ -38,16 +35,6 @@ export function createUsersRouter({ config, db, storage, logger }: FeatureDeps):
     res.json(ok(await buildAuthMe(database, session)));
   };
 
-  const remove: RequestHandler = async (req, res) => {
-    DeleteAccountSchema.parse(req.body ?? {});
-    const session = sessionOf(res);
-    assertRecentAuth(session);
-    const mediaUrls = await deleteAccount(requireDb(db), session.userId);
-    await removeMedia(storage, mediaUrls, logger);
-    res.clearCookie(SESSION_COOKIE, sessionCookieOptions(config.NODE_ENV === 'production'));
-    res.status(204).end();
-  };
-
   router.use(noStore);
   router.get('/me', guard.session, me);
   router.patch(
@@ -57,6 +44,5 @@ export function createUsersRouter({ config, db, storage, logger }: FeatureDeps):
     parseUpload(['avatar']),
     updateAvatar,
   );
-  router.delete('/me', guard.session, guard.csrf, remove);
   return router;
 }

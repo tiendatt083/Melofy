@@ -3,10 +3,9 @@ import { initReactI18next } from 'react-i18next';
 import { en } from './locales/en.js';
 import { vi } from './locales/vi.js';
 
-export const SUPPORTED_LANGUAGES = ['en', 'vi'] as const;
-export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+export type AppLanguage = 'en' | 'vi';
 
-export const LANGUAGE_STORAGE_KEY = 'melofy_lang';
+const LANGUAGE_STORAGE_KEY = 'melofy_lang';
 
 export function parseLanguage(raw: unknown): AppLanguage | null {
   if (raw === 'en' || raw === 'vi') {
@@ -15,7 +14,7 @@ export function parseLanguage(raw: unknown): AppLanguage | null {
   return null;
 }
 
-export function readStoredLanguage(): AppLanguage {
+function readStoredLanguage(): AppLanguage {
   if (typeof window === 'undefined') {
     return 'en';
   }
@@ -26,7 +25,7 @@ export function readStoredLanguage(): AppLanguage {
   }
 }
 
-export function writeStoredLanguage(lang: AppLanguage): void {
+function writeStoredLanguage(lang: AppLanguage): void {
   if (typeof window === 'undefined') {
     return;
   }

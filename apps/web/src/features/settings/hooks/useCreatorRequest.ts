@@ -11,11 +11,11 @@ import {
   type CreatorRequestCreateInput,
 } from '../services/settingsApi.js';
 
-export interface UseCreatorRequestOptions {
+interface UseCreatorRequestOptions {
   enabled: boolean;
 }
 
-export interface UseCreatorRequestResult {
+interface UseCreatorRequestResult {
   request: CreatorRequestDto | null;
   isLoading: boolean;
   error: ApiClientError | null;

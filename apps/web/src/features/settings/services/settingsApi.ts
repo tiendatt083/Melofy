@@ -1,6 +1,5 @@
 import {
   CreatorRequestCreateSchema,
-  DeleteAccountSchema,
   PreferencesPatchSchema,
   type AuthMeDto,
   type CreatorRequestDto,
@@ -48,12 +47,4 @@ export function uploadMyAvatar(file: File): Promise<AuthMeDto> {
   const formData = new FormData();
   formData.append('avatar', file);
   return api.patch<AuthMeDto>('/users/me/avatar', formData);
-}
-
-export async function deleteOwnAccount(confirmText: string): Promise<void> {
-  const payload = DeleteAccountSchema.parse({ confirmText });
-  await api.delete<void>('/users/me', {
-    data: payload,
-    skipAuthRedirect: true,
-  });
 }

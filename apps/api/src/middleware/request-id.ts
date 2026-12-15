@@ -10,9 +10,9 @@ declare global {
   }
 }
 
-export const REQUEST_ID_HEADER = 'X-Request-Id';
+const REQUEST_ID_HEADER = 'X-Request-Id';
 
-// ponytail: always server-generated; trust an inbound id only once a proxy that sets it exists.
+// Always server-generated; trust an inbound id only once a proxy that sets it exists.
 export const requestId: RequestHandler = (_req, res, next) => {
   const id = `req_${randomUUID()}`;
   res.locals.requestId = id;

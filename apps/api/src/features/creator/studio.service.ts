@@ -19,7 +19,6 @@ export interface Actor {
   role: UserRole;
 }
 
-/** Validated file, ready to store. */
 export interface MediaUpload {
   kind: MediaKind;
   buffer: Buffer;
@@ -27,7 +26,7 @@ export interface MediaUpload {
   contentType: string;
 }
 
-export interface MediaContext {
+interface MediaContext {
   storage: StorageService;
   logger: Logger;
 }
@@ -71,8 +70,6 @@ async function withMedia<T>(
   }
 }
 
-// ---------- Artists ----------
-
 export async function listArtists(db: DbClient, actor: Actor, slice: Slice): Promise<ArtistDto[]> {
   const rows = await db.artist.findMany({
     where: scope(actor),
@@ -83,7 +80,7 @@ export async function listArtists(db: DbClient, actor: Actor, slice: Slice): Pro
   return rows.map(toArtistDto);
 }
 
-export interface ArtistInput {
+interface ArtistInput {
   name?: string;
   bio?: string | null;
 }
@@ -232,8 +229,6 @@ export async function deleteArtist(
   });
 }
 
-// ---------- Albums ----------
-
 export async function listAlbums(db: DbClient, actor: Actor, slice: Slice): Promise<AlbumDto[]> {
   const rows = await db.album.findMany({
     where: scope(actor),
@@ -244,7 +239,7 @@ export async function listAlbums(db: DbClient, actor: Actor, slice: Slice): Prom
   return rows.map(toAlbumDto);
 }
 
-export interface AlbumInput {
+interface AlbumInput {
   title?: string;
   releaseDate?: string | null;
   trackIds?: string[];
@@ -374,8 +369,6 @@ export async function deleteAlbum(
   });
 }
 
-// ---------- Tracks ----------
-
 export async function listTracks(db: DbClient, actor: Actor, slice: Slice): Promise<TrackDto[]> {
   const rows = await db.track.findMany({
     where: scope(actor),
@@ -386,7 +379,7 @@ export async function listTracks(db: DbClient, actor: Actor, slice: Slice): Prom
   return rows.map(toTrackDto);
 }
 
-export interface TrackUpload {
+interface TrackUpload {
   title: string;
   albumId?: string | null;
   trackNumber?: number;

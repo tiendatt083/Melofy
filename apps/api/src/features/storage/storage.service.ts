@@ -8,7 +8,7 @@ import type { Logger } from '../../lib/logger.js';
 
 export type MediaKind = 'audio' | 'covers';
 
-export interface StoredObject {
+interface StoredObject {
   /** Bucket/disk key, e.g. `audio/<uuid>.mp3`. */
   key: string;
   /** Value written to `tracks.audio_url` / `cover_url`: relative API path or https CDN URL. */
@@ -17,7 +17,7 @@ export interface StoredObject {
 
 export interface StorageService {
   put(kind: MediaKind, body: Buffer, ext: string, contentType: string): Promise<StoredObject>;
-  /** Deletes an object this service created; any other URL (seed, external) is ignored. */
+  /** Deletes an object this service created; any other URL (external, placeholder) is ignored. */
   deleteByUrl(url: string): Promise<void>;
 }
 
@@ -25,14 +25,13 @@ export interface StorageService {
 const KEY_PATTERN = /^(audio|covers)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
 
 export const LOCAL_MEDIA_PREFIX = '/api/v1/media/uploads/';
-export const DEFAULT_UPLOAD_DIR = fileURLToPath(new URL('../../../uploads', import.meta.url));
-export const SEED_MEDIA_DIR = fileURLToPath(new URL('../../../storage/seed', import.meta.url));
+const DEFAULT_UPLOAD_DIR = fileURLToPath(new URL('../../../uploads', import.meta.url));
 
 function newKey(kind: MediaKind, ext: string): string {
   return `${kind}/${randomUUID()}.${ext}`;
 }
 
-export function isManagedKey(key: string): boolean {
+function isManagedKey(key: string): boolean {
   return KEY_PATTERN.test(key);
 }
 
@@ -59,13 +58,13 @@ export class LocalStorage implements StorageService {
   }
 }
 
-export interface S3StorageOptions {
+interface S3StorageOptions {
   bucket: string;
   publicBaseUrl: string;
   client: Pick<S3Client, 'send'>;
 }
 
-export class S3Storage implements StorageService {
+class S3Storage implements StorageService {
   private readonly bucket: string;
   private readonly baseUrl: string;
   private readonly client: Pick<S3Client, 'send'>;

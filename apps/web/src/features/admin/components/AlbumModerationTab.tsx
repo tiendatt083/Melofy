@@ -235,9 +235,7 @@ export function AlbumModerationTab({
                     ? ` · ${formatReleaseYear(activeAlbum.releaseDate)}`
                     : ''}
                   {` · ${albumDetail.tracks.length} ${isVi ? 'bài hát' : 'tracks'}`}
-                  {activeAlbum.ownerDisplayName
-                    ? ` · ${activeAlbum.ownerDisplayName}`
-                    : ''}
+                  {activeAlbum.ownerDisplayName ? ` · ${activeAlbum.ownerDisplayName}` : ''}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">

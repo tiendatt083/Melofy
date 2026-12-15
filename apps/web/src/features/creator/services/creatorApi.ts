@@ -96,7 +96,7 @@ export function revokeSafeObjectUrl(url: string | null | undefined): void {
 
 /**
  * Probes an audio File's duration in milliseconds using a temporary <audio> element.
- * Returns null if browser/test environment cannot decode metadata.
+ * Returns null if the browser cannot decode metadata.
  */
 export function probeAudioDurationMs(file: File): Promise<number | null> {
   if (typeof document === 'undefined') {
@@ -195,10 +195,6 @@ export function updateCreatorArtist(
     formData.append('cover', input.cover);
   }
   return api.patch<ArtistDto>(`/creator/artists/${encodeURIComponent(artistId)}`, formData);
-}
-
-export async function deleteCreatorArtist(artistId: string): Promise<void> {
-  await api.delete<void>(`/creator/artists/${encodeURIComponent(artistId)}`);
 }
 
 export function fetchCreatorAlbums(

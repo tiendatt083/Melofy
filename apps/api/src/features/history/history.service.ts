@@ -3,13 +3,13 @@ import type { Database, DbClient } from '../../db/prisma.js';
 import { AppError } from '../../lib/app-error.js';
 import { PUBLISHED, toTrackDto, trackInclude } from '../../repositories/catalog.repository.js';
 
-export interface HistoryInput {
+interface HistoryInput {
   trackId: string;
   playbackSessionId: string;
   listenedMs: number;
 }
 
-export interface RecordResult {
+interface RecordResult {
   created: boolean;
   item: PlaybackHistoryItemDto;
 }

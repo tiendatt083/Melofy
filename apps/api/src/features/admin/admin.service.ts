@@ -33,8 +33,6 @@ const artistNotFound = () => new AppError(404, 'ARTIST_NOT_FOUND', 'Artist not f
 const trackNotFound = () => new AppError(404, 'TRACK_NOT_FOUND', 'Track not found');
 const userNotFound = () => new AppError(404, 'USER_NOT_FOUND', 'User not found');
 
-// ---------- Tracks ----------
-
 export async function listTracks(
   db: DbClient,
   filter: { status?: TrackStatus; q?: string },
@@ -66,8 +64,6 @@ export async function setVisibility(
   if (count === 0) throw trackNotFound();
   return toTrackDto(await db.track.findUniqueOrThrow({ where: { id }, include: trackInclude }));
 }
-
-// ---------- Artists ----------
 
 const adminArtistInclude = {
   owner: { select: { displayName: true, avatarUrl: true } },
@@ -161,8 +157,6 @@ export async function setArtistVisibility(
   });
 }
 
-// ---------- Albums ----------
-
 const adminAlbumInclude = {
   artists: {
     orderBy: { position: 'asc' },
@@ -248,8 +242,6 @@ export async function setAlbumVisibility(
   });
 }
 
-// ---------- Creator requests ----------
-
 export async function listCreatorRequests(
   db: DbClient,
   status: CreatorRequestStatus,
@@ -319,8 +311,6 @@ export async function reviewCreatorRequest(
     return toCreatorRequestDto(request);
   });
 }
-
-// ---------- Users ----------
 
 const userSelect = {
   id: true,
