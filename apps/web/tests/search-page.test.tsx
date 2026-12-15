@@ -106,7 +106,7 @@ describe('A07 Search page and debounce', () => {
     });
     vi.useRealTimers();
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
     expect(screen.getByTestId('location-display')).toHaveTextContent('/search?q=midnight');
   });
 

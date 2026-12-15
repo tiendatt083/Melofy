@@ -16,6 +16,7 @@ import {
   notify,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
+import { useAuth } from '../../auth/index.js';
 import {
   createCreatorAlbum,
   createSafeObjectUrl,
@@ -44,6 +45,7 @@ export function AlbumsPanel({
 }: AlbumsPanelProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
+  const { user } = useAuth();
   const [modalMode, setModalMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [editingAlbum, setEditingAlbum] = useState<AlbumDto | null>(null);
   const [title, setTitle] = useState('');
@@ -225,7 +227,16 @@ export function AlbumsPanel({
     }
   };
 
-  const activePreviewUrl = coverPreviewUrl ?? editingAlbum?.coverUrl ?? null;
+  const selectedCreateArtist = useMemo(
+    () => artists.find((artist) => artist.id === artistId) ?? artists[0] ?? null,
+    [artists, artistId],
+  );
+  const creatorFallbackCover = selectedCreateArtist?.coverUrl ?? user?.avatarUrl ?? null;
+  const activePreviewUrl =
+    coverPreviewUrl ??
+    (modalMode === 'edit'
+      ? (editingAlbum?.coverUrl ?? creatorFallbackCover)
+      : creatorFallbackCover);
 
   return (
     <section
@@ -285,62 +296,95 @@ export function AlbumsPanel({
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {albums.map((album) => (
-            <article
-              key={album.id}
-              className="flex flex-col justify-between rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] p-4"
-            >
-              <div className="flex items-start gap-3.5">
-                {album.coverUrl ? (
-                  <img
-                    src={album.coverUrl}
-                    alt={album.title}
-                    className="h-16 w-16 shrink-0 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {albums.map((album) => {
+            const albumArtistCover =
+              artists.find((artist) => album.artistIds.includes(artist.id))?.coverUrl ??
+              user?.avatarUrl ??
+              null;
+            const resolvedCoverUrl = album.coverUrl ?? albumArtistCover;
+            const trackCount = album.totalTracks ?? 0;
+
+            return (
+              <article
+                key={album.id}
+                className="group flex flex-col rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)]/85 bg-[var(--melofy-bg-elevated)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--melofy-accent)]/50 hover:shadow-lg"
+              >
+                <div className="relative aspect-square w-full overflow-hidden rounded-t-[calc(var(--melofy-radius-md)-1px)] bg-gradient-to-br from-[var(--melofy-primary)]/20 via-[var(--melofy-surface)] to-[var(--melofy-surface-hover)]">
+                  {resolvedCoverUrl ? (
+                    <img
+                      src={resolvedCoverUrl}
+                      alt={album.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[var(--melofy-accent)]/75">
+                      <Disc3 className="h-14 w-14" aria-hidden="true" />
+                    </div>
+                  )}
+
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
                   />
-                ) : (
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] text-[var(--melofy-muted)]">
-                    <Disc3 className="h-6 w-6" aria-hidden="true" />
+
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                      <Music className="h-3 w-3 text-[var(--melofy-accent)]" aria-hidden="true" />
+                      <span>
+                        {isVi
+                          ? `${trackCount} bài hát`
+                          : `${trackCount} track${trackCount === 1 ? '' : 's'}`}
+                      </span>
+                    </span>
+
+                    {album.releaseDate ? (
+                      <span className="rounded-full bg-black/55 px-2 py-0.5 text-[11px] tabular-nums text-white/85 backdrop-blur-sm">
+                        {album.releaseDate.slice(0, 4)}
+                      </span>
+                    ) : null}
                   </div>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-semibold text-[var(--melofy-text)]">
-                    {album.title}
-                  </h3>
-                  <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
-                    {album.artistNames.join(', ')}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--melofy-muted)]">
-                    {isVi
-                      ? `${album.totalTracks ?? 0} bài hát`
-                      : `${album.totalTracks ?? 0} track${(album.totalTracks ?? 0) === 1 ? '' : 's'}`}
-                    {album.releaseDate ? ` · ${album.releaseDate}` : ''}
-                  </p>
                 </div>
-              </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-[var(--melofy-border)] pt-3">
-                <TooltipIconButton
-                  variant="secondary"
-                  size="sm"
-                  label={isVi ? `Sửa album ${album.title}` : `Edit album ${album.title}`}
-                  tooltip={isVi ? 'Sửa' : 'Edit'}
-                  onClick={() => openEditModal(album)}
-                  icon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
-                />
-                <TooltipIconButton
-                  variant="danger"
-                  size="sm"
-                  tooltipAlign="right"
-                  label={`Delete album ${album.title}`}
-                  tooltip={isVi ? 'Xóa' : 'Delete'}
-                  onClick={() => setDeleteTarget(album)}
-                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                />
-              </div>
-            </article>
-          ))}
+                <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-[var(--melofy-text)]">
+                      {album.title}
+                    </h3>
+                    <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
+                      {album.artistNames.join(', ')}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--melofy-border)]/50 pt-2.5">
+                    <span className="truncate text-[11px] tabular-nums text-[var(--melofy-muted)]">
+                      {album.releaseDate ?? ''}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <TooltipIconButton
+                        variant="secondary"
+                        size="sm"
+                        label={isVi ? `Sửa album ${album.title}` : `Edit album ${album.title}`}
+                        tooltip={isVi ? 'Sửa' : 'Edit'}
+                        onClick={() => openEditModal(album)}
+                        icon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      />
+                      <TooltipIconButton
+                        variant="danger"
+                        size="sm"
+                        tooltipAlign="right"
+                        label={`Delete album ${album.title}`}
+                        tooltip={isVi ? 'Xóa' : 'Delete'}
+                        onClick={() => setDeleteTarget(album)}
+                        icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

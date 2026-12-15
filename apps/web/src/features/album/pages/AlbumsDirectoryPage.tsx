@@ -2,14 +2,12 @@ import type { AlbumDto } from '@melofy/shared';
 import { Disc3, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import {
   AlbumCard,
   AlbumCardSkeleton,
   Button,
   EmptyState,
   ErrorState,
-  SearchInput,
   SectionHeader,
 } from '../../../shared/components/index.js';
 import {
@@ -27,8 +25,6 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [albums, setAlbums] = useState<AlbumDto[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -38,13 +34,6 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
   const [loadMoreError, setLoadMoreError] = useState<ApiClientError | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const loadGenRef = useRef(0);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,7 +49,6 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
           {
             limit: DEFAULT_ALBUMS_DIRECTORY_LIMIT,
             offset: 0,
-            q: debouncedQuery,
           },
           controller.signal,
         );
@@ -79,7 +67,7 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
 
     void run();
     return () => controller.abort();
-  }, [debouncedQuery, reloadTick]);
+  }, [reloadTick]);
 
   const handleLoadMore = useCallback(async () => {
     if (isLoadingMore || !hasMore) return;
@@ -89,7 +77,6 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
       const page = await fetchPublicAlbums({
         limit: DEFAULT_ALBUMS_DIRECTORY_LIMIT,
         offset,
-        q: debouncedQuery,
       });
       setAlbums((prev) => {
         const existingIds = new Set(prev.map((a) => a.id));
@@ -105,7 +92,7 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [debouncedQuery, hasMore, isLoadingMore, offset]);
+  }, [hasMore, isLoadingMore, offset]);
 
   return (
     <div className="space-y-6">
@@ -113,27 +100,7 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
         as="h1"
         eyebrow={isVi ? 'Khám phá kho nhạc' : 'Catalog discovery'}
         title={t('home.discoverAlbums')}
-        subtitle={
-          isVi
-            ? 'Tất cả album công khai trên Melofy — chọn album để nghe ngay hoặc khám phá danh sách bài hát.'
-            : 'Browse every public album on Melofy — play directly or open an album for its full tracklist.'
-        }
-        action={
-          <Link to="/" className="text-sm font-medium text-[var(--melofy-accent)] hover:underline">
-            {t('common.backHome')}
-          </Link>
-        }
       />
-
-      <div className="max-w-md">
-        <SearchInput
-          label={isVi ? 'Lọc album theo tên hoặc nghệ sĩ' : 'Filter albums by title or artist'}
-          placeholder={isVi ? 'Lọc theo tên album hoặc nghệ sĩ...' : 'Filter by album or artist...'}
-          value={searchInput}
-          onChange={setSearchInput}
-          maxLength={100}
-        />
-      </div>
 
       {isLoading ? (
         <div
@@ -156,22 +123,11 @@ export function AlbumsDirectoryPage({ onPlayAlbum }: AlbumsDirectoryPageProps) {
       ) : albums.length === 0 ? (
         <EmptyState
           icon={<Disc3 className="h-6 w-6" aria-hidden="true" />}
-          title={isVi ? 'Chưa tìm thấy album phù hợp' : 'No matching albums found'}
+          title={isVi ? 'Chưa có album công khai' : 'No public albums yet'}
           description={
-            debouncedQuery
-              ? isVi
-                ? 'Hãy thử xóa từ khóa lọc để xem toàn bộ album.'
-                : 'Try clearing the filter to browse all public albums.'
-              : isVi
-                ? 'Kho nhạc hiện chưa có album công khai nào.'
-                : 'There are currently no public albums available.'
-          }
-          action={
-            debouncedQuery ? (
-              <Button variant="secondary" onClick={() => setSearchInput('')}>
-                {isVi ? 'Xóa bộ lọc' : 'Clear filter'}
-              </Button>
-            ) : undefined
+            isVi
+              ? 'Kho nhạc hiện chưa có album công khai nào.'
+              : 'There are currently no public albums available.'
           }
         />
       ) : (

@@ -63,6 +63,12 @@ describe('A08 Artist detail page', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Luna Collective' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Explore albums|Xem album/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Explore albums|Xem album/i }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Velvet Nights' })).toHaveAttribute(
       'href',
       '/album/demo-album-001',
@@ -73,7 +79,7 @@ describe('A08 Artist detail page', () => {
     );
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
     expect(screen.getByText('Silver Rain')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
 
     // Image onError switches cleanly to original placeholder cover
     const artistCover = screen.getByRole('img', {

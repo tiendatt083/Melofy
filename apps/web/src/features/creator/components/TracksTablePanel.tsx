@@ -1,6 +1,6 @@
 import { CreatorTrackPatchSchema, type TrackDto } from '@melofy/shared';
-import { Edit3, Eye, EyeOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Edit3, Eye, EyeOff, ImagePlus, Music2, Pause, Play, Trash2 } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -14,7 +14,13 @@ import {
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { formatDuration, formatPlayCount } from '../../../shared/utils/format.js';
-import { deleteCreatorTrack, updateCreatorTrack } from '../services/creatorApi.js';
+import {
+  createSafeObjectUrl,
+  deleteCreatorTrack,
+  revokeSafeObjectUrl,
+  updateCreatorTrack,
+  validateCoverFile,
+} from '../services/creatorApi.js';
 
 export interface TracksTablePanelProps {
   tracks: readonly TrackDto[];
@@ -39,16 +45,66 @@ export function TracksTablePanel({
   const isVi = i18n.resolvedLanguage === 'vi';
   const [editingTrack, setEditingTrack] = useState<TrackDto | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editCoverFile, setEditCoverFile] = useState<File | null>(null);
+  const [editCoverPreviewUrl, setEditCoverPreviewUrl] = useState<string | null>(null);
+  const [editCoverError, setEditCoverError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<TrackDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      revokeSafeObjectUrl(editCoverPreviewUrl);
+    };
+  }, [editCoverPreviewUrl]);
+
+  const closeEditModal = () => {
+    if (isSaving) return;
+    setEditingTrack(null);
+    setEditCoverFile(null);
+    setEditCoverPreviewUrl((prev) => {
+      revokeSafeObjectUrl(prev);
+      return null;
+    });
+    setEditCoverError(null);
+    setEditError(null);
+  };
+
   const openEditModal = (track: TrackDto) => {
     setEditingTrack(track);
     setEditTitle(track.title);
+    setEditCoverFile(null);
+    setEditCoverPreviewUrl((prev) => {
+      revokeSafeObjectUrl(prev);
+      return null;
+    });
+    setEditCoverError(null);
     setEditError(null);
+  };
+
+  const handleEditCoverChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    if (!file) {
+      setEditCoverFile(null);
+      setEditCoverPreviewUrl(null);
+      setEditCoverError(null);
+      return;
+    }
+
+    const validation = validateCoverFile(file);
+    if (!validation.valid) {
+      setEditCoverFile(null);
+      setEditCoverPreviewUrl(null);
+      setEditCoverError(validation.error ?? 'Invalid cover image');
+      return;
+    }
+
+    setEditCoverError(null);
+    setEditCoverFile(file);
+    setEditCoverPreviewUrl(createSafeObjectUrl(file));
   };
 
   const handleSaveEdit = async (event: FormEvent<HTMLFormElement>) => {
@@ -63,14 +119,25 @@ export function TracksTablePanel({
       setEditError(parsed.error.issues[0]?.message ?? 'Invalid track update values.');
       return;
     }
+    if (editCoverError) {
+      return;
+    }
 
     setEditError(null);
     setIsSaving(true);
     try {
-      const updated = await updateCreatorTrack(editingTrack.id, parsed.data);
+      const updated = await updateCreatorTrack(editingTrack.id, {
+        ...parsed.data,
+        cover: editCoverFile,
+      });
       onUpdated(updated);
       notify.success(`Updated track "${updated.title}".`);
       setEditingTrack(null);
+      setEditCoverFile(null);
+      setEditCoverPreviewUrl((prev) => {
+        revokeSafeObjectUrl(prev);
+        return null;
+      });
     } catch (err) {
       setEditError(normalizeAxiosError(err).message);
     } finally {
@@ -164,6 +231,7 @@ export function TracksTablePanel({
                     <img
                       src={track.coverUrl}
                       alt={track.title}
+                      referrerPolicy="no-referrer"
                       className="h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
                     />
                   ) : (
@@ -231,12 +299,14 @@ export function TracksTablePanel({
 
       <Modal
         open={Boolean(editingTrack)}
-        onClose={() => (isSaving ? undefined : setEditingTrack(null))}
+        onClose={closeEditModal}
         title={isVi ? 'Chỉnh sửa bài hát' : 'Edit track'}
-        description={isVi ? 'Cập nhật tên bài hát.' : 'Update track title.'}
+        description={
+          isVi ? 'Cập nhật tên bài hát và ảnh bìa.' : 'Update track title and cover image.'
+        }
         footer={
           <>
-            <Button variant="secondary" onClick={() => setEditingTrack(null)} disabled={isSaving}>
+            <Button variant="secondary" onClick={closeEditModal} disabled={isSaving}>
               {isVi ? 'Hủy' : 'Cancel'}
             </Button>
             <Button type="submit" form="creator-edit-track-form" isLoading={isSaving}>
@@ -284,6 +354,50 @@ export function TracksTablePanel({
               disabled={isSaving}
               className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
             />
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-sm font-medium">
+              {isVi ? 'Ảnh bài hát' : 'Track cover image'}{' '}
+              <span className="text-xs font-normal text-[var(--melofy-muted)]">
+                {isVi ? '(tùy chọn · tối đa 2 MB)' : '(optional · max 2 MB)'}
+              </span>
+            </span>
+            <div className="flex items-center gap-3">
+              {(editCoverPreviewUrl ?? editingTrack?.coverUrl) ? (
+                <img
+                  src={(editCoverPreviewUrl ?? editingTrack?.coverUrl)!}
+                  alt={editingTrack?.title ?? 'Track cover preview'}
+                  referrerPolicy="no-referrer"
+                  className="h-16 w-16 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
+                />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] text-[var(--melofy-muted)]">
+                  <Music2 className="h-6 w-6" aria-hidden="true" />
+                </div>
+              )}
+
+              <label
+                htmlFor="edit-track-cover-input"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 py-2 text-xs font-medium hover:border-[var(--melofy-accent)]"
+              >
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isVi ? 'Đổi ảnh bài hát' : 'Choose track cover'}</span>
+              </label>
+              <input
+                id="edit-track-cover-input"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handleEditCoverChange}
+                disabled={isSaving}
+                className="sr-only"
+              />
+            </div>
+            {editCoverError ? (
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {editCoverError}
+              </p>
+            ) : null}
           </div>
         </form>
       </Modal>

@@ -15,11 +15,11 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
+  CollapsibleSearchInput,
   ConfirmDialog,
   EmptyState,
   ErrorState,
   IconButton,
-  SearchInput,
   Skeleton,
   TooltipIconButton,
   notify,
@@ -235,7 +235,9 @@ export function AlbumModerationTab({
                     ? ` · ${formatReleaseYear(activeAlbum.releaseDate)}`
                     : ''}
                   {` · ${albumDetail.tracks.length} ${isVi ? 'bài hát' : 'tracks'}`}
-                  {` · ${isVi ? 'Nguồn' : 'Owner'}: ${activeAlbum.ownerDisplayName ?? (isVi ? 'Hệ thống / Jamendo' : 'System / Jamendo')}`}
+                  {activeAlbum.ownerDisplayName
+                    ? ` · ${activeAlbum.ownerDisplayName}`
+                    : ''}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -375,18 +377,16 @@ export function AlbumModerationTab({
       aria-label={t('admin.albumsTitle')}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full max-w-md">
-          <SearchInput
-            label={isVi ? 'Tìm theo tên album hoặc nghệ sĩ' : 'Filter albums by title or artist'}
-            placeholder={
-              isVi ? 'Tìm theo tên album hoặc nghệ sĩ...' : 'Search album title or artist...'
-            }
-            value={searchInput}
-            onChange={setSearchInput}
-            maxLength={100}
-          />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <CollapsibleSearchInput
+          label={isVi ? 'Tìm theo tên album hoặc nghệ sĩ' : 'Filter albums by title or artist'}
+          placeholder={
+            isVi ? 'Tìm theo tên album hoặc nghệ sĩ...' : 'Search album title or artist...'
+          }
+          value={searchInput}
+          onChange={setSearchInput}
+          maxLength={100}
+        />
 
         <StatusFilterDropdown
           ariaLabel={
@@ -462,8 +462,8 @@ export function AlbumModerationTab({
                     <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
                       {artistLabel}
                       {year ? ` · ${year}` : ''} · {album.totalTracks ?? 0}{' '}
-                      {isVi ? 'bài hát' : 'tracks'} ·{' '}
-                      {album.ownerDisplayName ?? (isVi ? 'Hệ thống / Jamendo' : 'System / Jamendo')}
+                      {isVi ? 'bài hát' : 'tracks'}
+                      {album.ownerDisplayName ? ` · ${album.ownerDisplayName}` : ''}
                     </p>
                   </div>
                 </div>

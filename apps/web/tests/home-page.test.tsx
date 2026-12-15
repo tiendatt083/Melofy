@@ -55,8 +55,12 @@ describe('A06 Home page', () => {
     expect(screen.getByRole('heading', { name: 'Fresh picks' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Trending Top Chart' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Featured artists' })).toBeInTheDocument();
-    expect(screen.getByText('Catalog picks')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.queryByText(/Catalog picks|Tuyển chọn/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent('1,480');
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveAttribute(
+      'aria-label',
+      '1,480 plays',
+    );
 
     expect(screen.getByRole('link', { name: 'Explore collections' })).toHaveAttribute(
       'href',

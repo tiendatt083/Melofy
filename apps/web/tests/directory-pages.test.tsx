@@ -16,7 +16,7 @@ describe('Public /albums and /artists directory pages', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders all public albums, supports filtering by query, and triggers onPlayAlbum', async () => {
+  it('renders all public albums without filter box, subtitle, or back-home link, and triggers onPlayAlbum', async () => {
     const user = userEvent.setup();
     const onPlayAlbum = vi.fn();
 
@@ -30,17 +30,17 @@ describe('Public /albums and /artists directory pages', () => {
 
     expect(await screen.findByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Velvet Nights' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Daydream' })).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('searchbox', { name: 'Filter albums by title or artist' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back home' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Browse every public album on Melofy/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Play Velvet Nights' }));
     expect(onPlayAlbum).toHaveBeenCalledTimes(1);
     expect(onPlayAlbum.mock.calls[0]?.[0].id).toBe('demo-album-001');
-
-    const filterInput = screen.getByRole('searchbox', { name: 'Filter albums by title or artist' });
-    await user.type(filterInput, 'Daydream');
-    await waitFor(() => {
-      expect(screen.queryByRole('link', { name: 'Velvet Nights' })).not.toBeInTheDocument();
-    });
-    expect(screen.getByRole('link', { name: 'Daydream' })).toBeInTheDocument();
   });
 
   it('renders all public artists and filters by artist name', async () => {
@@ -61,7 +61,7 @@ describe('Public /albums and /artists directory pages', () => {
     await user.type(filterInput, 'Solstice');
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Luna Collective' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Solstice' })).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: 'Solstice' })).toBeInTheDocument();
   });
 });

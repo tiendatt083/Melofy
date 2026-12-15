@@ -1,8 +1,9 @@
 import type { TrackDto } from '@melofy/shared';
-import { Disc3, Music2, PlayCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Disc3, Music2, PlayCircle, Users } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorState, Skeleton, Tabs } from '../../../shared/components/index.js';
+import { useNavigate } from 'react-router-dom';
+import { ErrorState, Skeleton } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
 import { useAuth } from '../../auth/index.js';
 import { AdminArtistsDirectory } from '../components/AdminArtistsDirectory.js';
@@ -12,9 +13,11 @@ import { TracksTablePanel } from '../components/TracksTablePanel.js';
 import { UploadTrackForm } from '../components/UploadTrackForm.js';
 import { useCreatorStudio } from '../hooks/useCreatorStudio.js';
 
-export type StudioTab = 'artist' | 'albums' | 'upload' | 'tracks';
+export type StudioSection = 'artist' | 'albums' | 'upload' | 'tracks';
+export type StudioTab = StudioSection;
 
 export interface CreatorStudioPageProps {
+  section?: StudioSection;
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;
   onPlayTrack: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
@@ -29,11 +32,13 @@ export function CreatorStudioPage(props: CreatorStudioPageProps) {
 }
 
 function CreatorStudioWorkspace({
+  section = 'artist',
   activeTrackId,
   isPlayerPlaying = false,
   onPlayTrack,
 }: CreatorStudioPageProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const {
     artists,
     albums,
@@ -49,12 +54,21 @@ function CreatorStudioWorkspace({
     removeTrack,
   } = useCreatorStudio();
 
-  const [activeTab, setActiveTab] = useState<StudioTab>('artist');
-
   const totalPlays = useMemo(
     () => tracks.reduce((sum, track) => sum + track.playCount, 0),
     [tracks],
   );
+  const totalFollowers = useMemo(
+    () => artists.reduce((sum, artist) => sum + (artist.followerCount ?? 0), 0),
+    [artists],
+  );
+
+  const sectionTitles: Record<StudioSection, string> = {
+    artist: t('studio.tabArtist'),
+    albums: t('studio.tabAlbums'),
+    upload: t('studio.tabUpload'),
+    tracks: t('studio.tabTracks'),
+  };
 
   return (
     <div className="space-y-6">
@@ -62,35 +76,8 @@ function CreatorStudioWorkspace({
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--melofy-accent)]">
           {t('studio.eyebrow')}
         </p>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('studio.title')}</h1>
-        <p className="text-sm text-[var(--melofy-muted)]">{t('studio.subtitle')}</p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{sectionTitles[section]}</h1>
       </header>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
-            <Disc3 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>{t('studio.albums')}</span>
-          </div>
-          <p className="mt-1 text-xl font-bold tabular-nums">{albums.length}</p>
-        </div>
-
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
-            <Music2 className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>{t('studio.tracks')}</span>
-          </div>
-          <p className="mt-1 text-xl font-bold tabular-nums">{tracks.length}</p>
-        </div>
-
-        <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--melofy-muted)]">
-            <PlayCircle className="h-3.5 w-3.5 text-[var(--melofy-accent)]" aria-hidden="true" />
-            <span>{t('studio.totalPlays')}</span>
-          </div>
-          <p className="mt-1 text-xl font-bold tabular-nums">{formatPlayCount(totalPlays)}</p>
-        </div>
-      </div>
 
       {isLoading ? (
         <div
@@ -99,7 +86,7 @@ function CreatorStudioWorkspace({
           aria-busy="true"
           aria-label="Loading Creator Studio"
         >
-          <Skeleton className="h-11 w-full max-w-md" label="Loading studio navigation" />
+          <Skeleton className="h-24 w-full" label="Loading studio summary" />
           <Skeleton className="h-64 w-full" label="Loading studio workspace" />
         </div>
       ) : error ? (
@@ -109,43 +96,77 @@ function CreatorStudioWorkspace({
           onRetry={refetch}
         />
       ) : (
-        <div className="space-y-5">
-          <Tabs
-            ariaLabel="Creator Studio sections"
-            items={[
-              { value: 'artist', label: t('studio.tabArtist') },
-              { value: 'albums', label: t('studio.tabAlbums') },
-              { value: 'upload', label: t('studio.tabUpload') },
-              { value: 'tracks', label: t('studio.tabTracks') },
-            ]}
-            value={activeTab}
-            onChange={setActiveTab}
-          />
+        <div className="space-y-6">
+          {section === 'artist' ? (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { icon: Disc3, label: t('studio.albums'), value: albums.length.toLocaleString() },
+                  {
+                    icon: Music2,
+                    label: t('studio.tracks'),
+                    value: tracks.length.toLocaleString(),
+                  },
+                  {
+                    icon: PlayCircle,
+                    label: t('studio.totalPlays'),
+                    value: totalPlays.toLocaleString(),
+                    ariaLabel: formatPlayCount(totalPlays),
+                  },
+                  {
+                    icon: Users,
+                    label: t('studio.followers'),
+                    value: totalFollowers.toLocaleString(),
+                  },
+                ].map((stat) => {
+                  const Icon = stat.icon;
+                  return (
+                    <div
+                      key={stat.label}
+                      className="flex items-center justify-between gap-3 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-[var(--melofy-muted)]">
+                        <Icon
+                          className="h-4 w-4 shrink-0 text-[var(--melofy-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{stat.label}</span>
+                      </div>
+                      <p
+                        aria-label={stat.ariaLabel}
+                        className="shrink-0 text-lg font-bold tabular-nums text-[var(--melofy-text)]"
+                      >
+                        {stat.value}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
 
-          {activeTab === 'artist' ? (
-            <ArtistProfilePanel artists={artists} onSaved={upsertArtist} />
+              <ArtistProfilePanel artists={artists} onSaved={upsertArtist} />
+            </>
           ) : null}
 
-          {activeTab === 'albums' ? (
+          {section === 'albums' ? (
             <AlbumsPanel
               artists={artists}
               albums={albums}
               tracks={tracks}
               onSaved={upsertAlbum}
               onDeleted={removeAlbum}
-              onGoToArtist={() => setActiveTab('artist')}
+              onGoToArtist={() => void navigate('/studio')}
             />
           ) : null}
 
-          {activeTab === 'upload' ? (
+          {section === 'upload' ? (
             <UploadTrackForm
               albums={albums}
               onUploaded={addTrack}
-              onGoToAlbums={() => setActiveTab('albums')}
+              onGoToAlbums={() => void navigate('/studio/albums')}
             />
           ) : null}
 
-          {activeTab === 'tracks' ? (
+          {section === 'tracks' ? (
             <TracksTablePanel
               tracks={tracks}
               activeTrackId={activeTrackId}
@@ -153,7 +174,7 @@ function CreatorStudioWorkspace({
               onPlayTrack={onPlayTrack}
               onUpdated={updateTrackInList}
               onDeleted={removeTrack}
-              onGoToUpload={() => setActiveTab('upload')}
+              onGoToUpload={() => void navigate('/studio/upload')}
             />
           ) : null}
         </div>

@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { SearchInput } from '../../../shared/components/SearchInput.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import { isAbortError } from '../../../shared/services/index.js';
+import { cn } from '../../../shared/utils/cn.js';
 import { fetchHomeCatalog } from '../../home/services/homeApi.js';
 import { useOptionalPlayerActions } from '../../player/index.js';
 import { searchCatalog } from '../services/searchApi.js';
@@ -26,7 +27,55 @@ interface CatalogCache {
 
 const SUGGESTION_DEBOUNCE_MS = 220;
 
-export function QuickSearchBar() {
+export interface QuickSearchBarProps {
+  className?: string;
+}
+
+interface SuggestionArtworkProps {
+  kind: 'query' | 'track' | 'artist' | 'album';
+  coverUrl?: string | null;
+  playable?: boolean;
+}
+
+function SuggestionArtwork({ kind, coverUrl, playable = false }: SuggestionArtworkProps) {
+  const shapeClass = kind === 'artist' ? 'rounded-full' : 'rounded-md';
+
+  return (
+    <span
+      className={cn(
+        'relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)] shadow-sm',
+        shapeClass,
+      )}
+    >
+      {coverUrl ? (
+        <img
+          src={coverUrl}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover"
+        />
+      ) : kind === 'artist' ? (
+        <UserRound className="h-5 w-5" aria-hidden="true" />
+      ) : kind === 'album' ? (
+        <Disc3 className="h-5 w-5" aria-hidden="true" />
+      ) : kind === 'track' ? (
+        <Disc3 className="h-5 w-5" aria-hidden="true" />
+      ) : (
+        <Clock className="h-4 w-4" aria-hidden="true" />
+      )}
+      {playable && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+        >
+          <Play className="ml-0.5 h-4 w-4 fill-current" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function QuickSearchBar({ className }: QuickSearchBarProps = {}) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
   const navigate = useNavigate();
@@ -270,10 +319,10 @@ export function QuickSearchBar() {
 
   const formatEntrySubtitle = (entry: SearchHistoryEntry): string => {
     if (entry.kind === 'track') {
-      return `${isVi ? 'Bài hát' : 'Track'}${entry.subtitle ? ` · ${entry.subtitle}` : ''}`;
+      return `${isVi ? 'Bài hát' : 'Track'}${entry.subtitle ? ` • ${entry.subtitle}` : ''}`;
     }
     if (entry.kind === 'album') {
-      return `${isVi ? 'Album' : 'Album'}${entry.subtitle ? ` · ${entry.subtitle}` : ''}`;
+      return `${isVi ? 'Album' : 'Album'}${entry.subtitle ? ` • ${entry.subtitle}` : ''}`;
     }
     if (entry.kind === 'artist') {
       return isVi ? 'Nghệ sĩ' : 'Artist';
@@ -282,7 +331,10 @@ export function QuickSearchBar() {
   };
 
   return (
-    <div ref={containerRef} className="relative z-50 hidden w-full max-w-md md:block">
+    <div
+      ref={containerRef}
+      className={cn('relative z-50 hidden w-full max-w-lg md:block', className)}
+    >
       <form onSubmit={handleSubmit} role="search" aria-label={t('topbar.quickSearchLabel')}>
         <SearchInput
           value={value}
@@ -304,7 +356,7 @@ export function QuickSearchBar() {
           isLoading={isSuggesting}
           label={t('topbar.quickSearchLabel')}
           placeholder={t('topbar.quickSearchPlaceholder')}
-          inputClassName="rounded-full pr-10 shadow-sm focus:border-[var(--melofy-accent)] focus:shadow-[0_0_0_3px_var(--melofy-accent-soft)]"
+          inputClassName="rounded-full border-[var(--melofy-border)]/80 bg-[var(--melofy-surface-elevated)]/90 pr-10 shadow-sm focus:border-[var(--melofy-text)]/80 focus:bg-[var(--melofy-surface-elevated)] focus:shadow-[0_0_0_1px_rgba(255,255,255,0.28)]"
           aria-expanded={isOpen}
           aria-controls="quick-search-suggestions-panel"
           autoComplete="off"
@@ -316,12 +368,12 @@ export function QuickSearchBar() {
           id="quick-search-suggestions-panel"
           role="region"
           aria-label={isVi ? 'Lịch sử và gợi ý tìm kiếm' : 'Search history and suggestions'}
-          className="melofy-page-enter absolute left-0 right-0 top-full z-50 mt-2 max-h-[72vh] overflow-y-auto rounded-[var(--melofy-radius-lg)] border border-[var(--melofy-border)]/80 bg-[var(--melofy-surface-elevated)] p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+          className="melofy-page-enter absolute left-0 right-0 top-full z-50 mt-2 max-h-[72vh] overflow-y-auto rounded-2xl border border-[var(--melofy-border)]/70 bg-[var(--melofy-surface-elevated)] p-3 shadow-[0_24px_64px_rgba(0,0,0,0.72)]"
         >
           {trimmed.length === 0 ? (
-            <div className="space-y-2 p-1">
+            <div className="space-y-2">
               <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-sm font-bold text-[var(--melofy-text)]">
+                <span className="text-[15px] font-bold text-[var(--melofy-text)]">
                   {isVi ? 'Các tìm kiếm gần đây' : 'Recent searches'}
                 </span>
                 {history.length > 0 && (
@@ -337,11 +389,11 @@ export function QuickSearchBar() {
               </div>
 
               {history.length > 0 ? (
-                <ul className="space-y-1" aria-label={isVi ? 'Từ khóa đã tìm' : 'Search history'}>
+                <ul className="space-y-0.5" aria-label={isVi ? 'Từ khóa đã tìm' : 'Search history'}>
                   {history.map((entry) => (
                     <li
                       key={`${entry.kind}:${entry.id ?? entry.term}`}
-                      className="group flex items-center gap-2 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--melofy-surface-hover)]"
                     >
                       <button
                         type="button"
@@ -349,33 +401,11 @@ export function QuickSearchBar() {
                         onClick={() => handleSelectHistoryEntry(entry)}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        {entry.coverUrl ? (
-                          <img
-                            src={entry.coverUrl}
-                            alt=""
-                            className={
-                              entry.kind === 'artist'
-                                ? 'h-11 w-11 shrink-0 rounded-full object-cover shadow'
-                                : 'h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover shadow'
-                            }
-                          />
-                        ) : (
-                          <span
-                            className={
-                              entry.kind === 'artist'
-                                ? 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]'
-                                : 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]'
-                            }
-                          >
-                            {entry.kind === 'artist' ? (
-                              <UserRound className="h-4 w-4" aria-hidden="true" />
-                            ) : entry.kind === 'album' ? (
-                              <Disc3 className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Clock className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </span>
-                        )}
+                        <SuggestionArtwork
+                          kind={entry.kind}
+                          coverUrl={entry.coverUrl}
+                          playable={entry.kind === 'track' && Boolean(entry.track)}
+                        />
 
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
@@ -410,8 +440,8 @@ export function QuickSearchBar() {
               )}
 
               {quickDiscoverTracks.length > 0 && (
-                <div className="space-y-1.5 border-t border-[var(--melofy-border)]/70 pt-2.5">
-                  <span className="block px-2 text-xs font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
+                <div className="space-y-1 border-t border-[var(--melofy-border)]/60 pt-2.5">
+                  <span className="block px-2 text-xs font-bold text-[var(--melofy-muted)]">
                     {isVi ? 'Gợi ý phổ biến' : 'Popular picks'}
                   </span>
                   <ul className="space-y-0.5">
@@ -420,31 +450,17 @@ export function QuickSearchBar() {
                         <button
                           type="button"
                           onClick={() => handleSelectTrack(track)}
-                          className="group flex w-full items-center gap-3 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                          className="group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
                         >
-                          {track.coverUrl ? (
-                            <img
-                              src={track.coverUrl}
-                              alt=""
-                              className="h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]">
-                              <Disc3 className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                          )}
+                          <SuggestionArtwork kind="track" coverUrl={track.coverUrl} playable />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
                               {track.title}
                             </p>
                             <p className="truncate text-xs text-[var(--melofy-muted)]">
-                              {isVi ? 'Bài hát' : 'Track'} · {track.artistNames.join(', ')}
+                              {isVi ? 'Bài hát' : 'Track'} • {track.artistNames.join(', ')}
                             </p>
                           </div>
-                          <Play
-                            className="h-4 w-4 shrink-0 text-[var(--melofy-muted)] opacity-0 transition-opacity group-hover:opacity-100"
-                            aria-hidden="true"
-                          />
                         </button>
                       </li>
                     ))}
@@ -453,28 +469,32 @@ export function QuickSearchBar() {
               )}
             </div>
           ) : (
-            <div className="space-y-2 p-1">
+            <div className="space-y-2">
               {matchingHistory.length > 0 && (
                 <div className="space-y-0.5">
-                  <span className="block px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
-                    {isVi ? 'Tìm kiếm gần đây' : 'Recent'}
+                  <span className="block px-2 pt-1 text-xs font-bold text-[var(--melofy-muted)]">
+                    {isVi ? 'Các tìm kiếm gần đây' : 'Recent searches'}
                   </span>
-                  <ul>
+                  <ul className="space-y-0.5">
                     {matchingHistory.map((entry) => (
                       <li key={`${entry.kind}:${entry.id ?? entry.term}`}>
                         <button
                           type="button"
                           aria-label={entry.term}
                           onClick={() => handleSelectHistoryEntry(entry)}
-                          className="flex w-full items-center gap-3 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                          className="group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
                         >
-                          <Clock
-                            className="h-4 w-4 shrink-0 text-[var(--melofy-muted)]"
-                            aria-hidden="true"
+                          <SuggestionArtwork
+                            kind={entry.kind}
+                            coverUrl={entry.coverUrl}
+                            playable={entry.kind === 'track' && Boolean(entry.track)}
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-[var(--melofy-text)]">
+                            <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
                               {entry.term}
+                            </p>
+                            <p className="truncate text-xs text-[var(--melofy-muted)]">
+                              {formatEntrySubtitle(entry)}
                             </p>
                           </div>
                         </button>
@@ -486,40 +506,26 @@ export function QuickSearchBar() {
 
               {suggestedTracks.length > 0 && (
                 <div className="space-y-0.5">
-                  <span className="block px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
+                  <span className="block px-2 pt-1 text-xs font-bold text-[var(--melofy-muted)]">
                     {isVi ? 'Bài hát' : 'Tracks'}
                   </span>
-                  <ul>
+                  <ul className="space-y-0.5">
                     {suggestedTracks.map((track) => (
                       <li key={track.id}>
                         <button
                           type="button"
                           onClick={() => handleSelectTrack(track)}
-                          className="group flex w-full items-center gap-3 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                          className="group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
                         >
-                          {track.coverUrl ? (
-                            <img
-                              src={track.coverUrl}
-                              alt=""
-                              className="h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]">
-                              <Disc3 className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                          )}
+                          <SuggestionArtwork kind="track" coverUrl={track.coverUrl} playable />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
                               {track.title}
                             </p>
                             <p className="truncate text-xs text-[var(--melofy-muted)]">
-                              {isVi ? 'Bài hát' : 'Track'} · {track.artistNames.join(', ')}
+                              {isVi ? 'Bài hát' : 'Track'} • {track.artistNames.join(', ')}
                             </p>
                           </div>
-                          <Play
-                            className="h-4 w-4 shrink-0 text-[var(--melofy-muted)] opacity-0 transition-opacity group-hover:opacity-100"
-                            aria-hidden="true"
-                          />
                         </button>
                       </li>
                     ))}
@@ -529,29 +535,18 @@ export function QuickSearchBar() {
 
               {suggestedArtists.length > 0 && (
                 <div className="space-y-0.5">
-                  <span className="block px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
+                  <span className="block px-2 pt-1 text-xs font-bold text-[var(--melofy-muted)]">
                     {isVi ? 'Nghệ sĩ' : 'Artists'}
                   </span>
-                  <ul>
+                  <ul className="space-y-0.5">
                     {suggestedArtists.map((artist) => (
                       <li key={artist.id}>
                         <button
                           type="button"
                           onClick={() => handleSelectArtist(artist)}
-                          className="flex w-full items-center gap-3 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                          className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
                         >
-                          {artist.coverUrl ? (
-                            <img
-                              src={artist.coverUrl}
-                              alt=""
-                              referrerPolicy="no-referrer"
-                              className="h-11 w-11 shrink-0 rounded-full object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]">
-                              <UserRound className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                          )}
+                          <SuggestionArtwork kind="artist" coverUrl={artist.coverUrl} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
                               {artist.name}
@@ -569,34 +564,24 @@ export function QuickSearchBar() {
 
               {suggestedAlbums.length > 0 && (
                 <div className="space-y-0.5">
-                  <span className="block px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)]">
+                  <span className="block px-2 pt-1 text-xs font-bold text-[var(--melofy-muted)]">
                     {isVi ? 'Album' : 'Albums'}
                   </span>
-                  <ul>
+                  <ul className="space-y-0.5">
                     {suggestedAlbums.map((album) => (
                       <li key={album.id}>
                         <button
                           type="button"
                           onClick={() => handleSelectAlbum(album)}
-                          className="flex w-full items-center gap-3 rounded-[var(--melofy-radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                          className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--melofy-surface-hover)]"
                         >
-                          {album.coverUrl ? (
-                            <img
-                              src={album.coverUrl}
-                              alt=""
-                              className="h-11 w-11 shrink-0 rounded-[var(--melofy-radius-sm)] object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-surface-muted)] text-[var(--melofy-muted)]">
-                              <Disc3 className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                          )}
+                          <SuggestionArtwork kind="album" coverUrl={album.coverUrl} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
                               {album.title}
                             </p>
                             <p className="truncate text-xs text-[var(--melofy-muted)]">
-                              {isVi ? 'Album' : 'Album'} · {album.artistNames.join(', ')}
+                              {isVi ? 'Album' : 'Album'} • {album.artistNames.join(', ')}
                             </p>
                           </div>
                         </button>
@@ -607,7 +592,7 @@ export function QuickSearchBar() {
               )}
 
               {!isSuggesting && !hasCatalogMatches && matchingHistory.length === 0 && (
-                <p className="px-2.5 py-2 text-xs text-[var(--melofy-muted)]">
+                <p className="px-2 py-2 text-xs text-[var(--melofy-muted)]">
                   {trimmed.length < MELOFY_LIMITS.SEARCH_MIN_CHARS
                     ? isVi
                       ? 'Nhập thêm ký tự hoặc nhấn Enter để tìm kiếm.'
@@ -621,7 +606,7 @@ export function QuickSearchBar() {
               <button
                 type="button"
                 onClick={() => commitAndNavigateToSearch(trimmed)}
-                className="flex w-full items-center gap-2.5 rounded-[var(--melofy-radius-sm)] border-t border-[var(--melofy-border)]/70 px-2.5 py-2.5 text-left text-xs font-semibold text-[var(--melofy-accent)] transition-colors hover:bg-[var(--melofy-surface-hover)]"
+                className="flex w-full items-center gap-2.5 rounded-lg border-t border-[var(--melofy-border)]/60 px-2.5 py-2.5 text-left text-xs font-semibold text-[var(--melofy-accent)] transition-colors hover:bg-[var(--melofy-surface-hover)]"
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">

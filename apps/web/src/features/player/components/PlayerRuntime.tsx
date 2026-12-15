@@ -118,6 +118,7 @@ export function PlayerRuntime() {
   const overlapStateRef = useRef<ActiveOverlap | null>(null);
   const preactivatedNextQueueIdRef = useRef<string | null>(null);
   const preactivatedPositionMsRef = useRef<number | null>(null);
+  const pendingSeekOnReadyMsRef = useRef<number | null>(null);
   const recentAutoplayIdsRef = useRef<Set<string>>(new Set());
   const autoplayCandidateRef = useRef<{ seedKey: string; item: QueueItem } | null>(null);
   const autoplayPromiseRef = useRef<{
@@ -132,6 +133,8 @@ export function PlayerRuntime() {
   streakRef.current = streak;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
+  const positionMsRef = useRef(positionMs);
+  positionMsRef.current = positionMs;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
   const activeTrackRef = useRef(activeTrack);
@@ -575,11 +578,46 @@ export function PlayerRuntime() {
     [actions, ensureAutoplayCandidate, getDeck, getStandbyDeck, isJsdom, startOverlapFadeIn],
   );
 
+  const handleDeckLoadedMetadata = useCallback(
+    (deckIndex: 0 | 1) => {
+      if (deckIndex !== activeDeckIndexRef.current) {
+        return;
+      }
+      const audio = getDeck(deckIndex);
+      if (!audio) {
+        return;
+      }
+      const pendingMs = pendingSeekOnReadyMsRef.current;
+      if (pendingMs !== null && pendingMs > 0) {
+        pendingSeekOnReadyMsRef.current = null;
+        const maxSeconds =
+          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : pendingMs / 1000;
+        const targetSeconds = Math.min(maxSeconds, Math.max(0, pendingMs / 1000));
+        lastAudioTimeUpdateMsRef.current = Math.round(targetSeconds * 1000);
+        try {
+          audio.currentTime = targetSeconds;
+        } catch {
+          // Ignore if browser media element is not yet seekable
+        }
+      }
+    },
+    [getDeck],
+  );
+
   const handleDeckPlaying = useCallback((deckIndex: 0 | 1) => {
     if (deckIndex !== activeDeckIndexRef.current) {
       return;
     }
     const audio = deckIndex === 0 ? deck0Ref.current : deck1Ref.current;
+    if (audio && pendingSeekOnReadyMsRef.current !== null && audio.readyState >= 1) {
+      const targetSeconds = pendingSeekOnReadyMsRef.current / 1000;
+      pendingSeekOnReadyMsRef.current = null;
+      try {
+        audio.currentTime = targetSeconds;
+      } catch {
+        // Ignore seek errors before media is ready
+      }
+    }
     lastWallClockTickRef.current = monotonicNow();
     if (audio) {
       lastAudioTimeUpdateMsRef.current = Math.round(audio.currentTime * 1000);
@@ -848,11 +886,28 @@ export function PlayerRuntime() {
     }
 
     const currentSrcAttr = activeAudio.getAttribute('src');
+    const restoredPositionMs = positionMsRef.current;
     if (currentSrcAttr !== activeTrack.audioUrl) {
-      activeAudio.src = activeTrack.audioUrl;
+      if (restoredPositionMs > 0) {
+        lastAudioTimeUpdateMsRef.current = restoredPositionMs;
+        pendingSeekOnReadyMsRef.current = restoredPositionMs;
+        activeAudio.src = activeTrack.audioUrl;
+        try {
+          activeAudio.currentTime = restoredPositionMs / 1000;
+          if (activeAudio.readyState >= 1) {
+            pendingSeekOnReadyMsRef.current = null;
+          }
+        } catch {
+          // Wait for loadedmetadata before seeking
+        }
+      } else {
+        pendingSeekOnReadyMsRef.current = null;
+        activeAudio.src = activeTrack.audioUrl;
+      }
     } else {
+      pendingSeekOnReadyMsRef.current = null;
       try {
-        activeAudio.currentTime = 0;
+        activeAudio.currentTime = restoredPositionMs > 0 ? restoredPositionMs / 1000 : 0;
       } catch {
         // Ignore currentTime updates before media is seekable
       }
@@ -952,6 +1007,11 @@ export function PlayerRuntime() {
     const deltaFromAudio = Math.abs(positionMs - lastAudioTimeUpdateMsRef.current);
     if (deltaFromAudio > 600 || (positionMs === 0 && lastAudioTimeUpdateMsRef.current > 0)) {
       lastAudioTimeUpdateMsRef.current = positionMs;
+      if (audio.readyState < 1 && positionMs > 0) {
+        pendingSeekOnReadyMsRef.current = positionMs;
+      } else {
+        pendingSeekOnReadyMsRef.current = null;
+      }
       try {
         audio.currentTime = positionMs / 1000;
       } catch {
@@ -966,6 +1026,7 @@ export function PlayerRuntime() {
       preload="metadata"
       aria-hidden="true"
       className="hidden"
+      onLoadedMetadata={() => handleDeckLoadedMetadata(0)}
       onPlaying={() => handleDeckPlaying(0)}
       onPause={() => handleDeckPauseOrStall(0)}
       onWaiting={() => handleDeckPauseOrStall(0)}

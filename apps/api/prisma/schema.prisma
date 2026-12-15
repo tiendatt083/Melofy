@@ -75,6 +75,7 @@ model User {
   tracks            Track[]
   playlists         Playlist[]
   likedTracks       LikedTrack[]
+  followedArtists   ArtistFollow[]
   playbackHistory   PlaybackHistory[]
 
   @@index([role], map: "idx_users_role")
@@ -174,9 +175,10 @@ model Artist {
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner  User?         @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
-  albums AlbumArtist[]
-  tracks TrackArtist[]
+  owner     User?          @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  albums    AlbumArtist[]
+  tracks    TrackArtist[]
+  followers ArtistFollow[]
 
   @@index([status], map: "idx_artists_status")
   @@index([ownerUserId], map: "idx_artists_owner")
@@ -301,6 +303,21 @@ model LikedTrack {
   @@index([userId, likedAt(sort: Desc)], map: "idx_liked_tracks_user_liked")
   @@index([trackId], map: "idx_liked_tracks_track")
   @@map("liked_tracks")
+}
+
+model ArtistFollow {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  artistId   String   @map("artist_id") @db.VarChar(64)
+  followedAt DateTime @default(now()) @map("followed_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artist Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, artistId])
+  @@index([userId, followedAt(sort: Desc)], map: "idx_artist_follows_user_followed")
+  @@index([artistId], map: "idx_artist_follows_artist")
+  @@map("artist_follows")
 }
 
 model PlaybackHistory {

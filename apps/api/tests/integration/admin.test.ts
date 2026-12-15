@@ -202,12 +202,14 @@ describe('B20 admin', () => {
   it('manages USER/CREATOR roles with trackCount, locks ADMIN accounts, and blocks promoting to ADMIN', async () => {
     const user = await signIn(db, 'USER', 'Una');
     const otherAdmin = await signIn(db, 'ADMIN', 'Bea');
-    await createCatalog(db, 2, { ownerUserId: user.userId });
+    const { artist } = await createCatalog(db, 2, { ownerUserId: user.userId });
 
     const list = await as(app, admin, 'get', `${A}/users`);
     expect(list.body.data.find((u: { id: string }) => u.id === user.userId)).toMatchObject({
       role: 'USER',
+      artistName: artist.name,
       trackCount: 2,
+      albumCount: 1,
     });
     const promoted = await as(app, admin, 'patch', `${A}/users/${user.userId}/role`).send({
       role: 'CREATOR',

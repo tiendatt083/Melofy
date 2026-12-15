@@ -10,6 +10,7 @@ import {
   type AdminArtistDetailDto,
   type AdminArtistSummaryDto,
   type AdminTrackModerationDto,
+  type AdminUserDetailDto,
   type AdminUserDto,
   type CreatorRequestDto,
   type CreatorRequestStatus,
@@ -115,6 +116,13 @@ export function fetchAdminUsers(
   return api.getPaginated<AdminUserDto>(`/admin/users?limit=${limit}&offset=${offset}`, {
     signal,
   });
+}
+
+export function fetchAdminUserDetail(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<AdminUserDetailDto> {
+  return api.get<AdminUserDetailDto>(`/admin/users/${encodeURIComponent(userId)}`, { signal });
 }
 
 export function updateAdminUserRole(userId: string, role: UserRole): Promise<AdminUserDto> {

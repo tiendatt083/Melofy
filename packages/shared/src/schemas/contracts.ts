@@ -66,6 +66,7 @@ export const ArtistDtoSchema = z.object({
   coverUrl: SafeAssetOrHttpsUrlSchema.nullable(),
   status: TrackStatusSchema.optional(),
   ownerUserId: z.string().min(1).nullable().optional(),
+  followerCount: z.number().int().nonnegative().optional(),
 });
 
 export const RecommendedTrackItemDtoSchema = z.object({

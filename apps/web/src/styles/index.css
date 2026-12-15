@@ -85,29 +85,16 @@ h4 {
   outline-offset: 2px;
 }
 
-/* Slim, subtle scrollbars across desktop browsers */
+/* Hide visual scrollbars across browsers while keeping mouse/touch/keyboard scrolling */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(139, 92, 246, 0.25) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  background-color: rgba(161, 161, 179, 0.22);
-  transition: background-color 180ms ease;
-}
-
-*:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(167, 139, 250, 0.45);
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Smooth audio/volume range slider */
@@ -238,4 +225,23 @@ h4 {
 
 .melofy-playing-glow {
   animation: melofy-disc-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes melofy-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.melofy-vinyl-spin {
+  animation: melofy-vinyl-spin 16s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.melofy-vinyl-spin[data-playing='true'] {
+  animation-play-state: running;
 }

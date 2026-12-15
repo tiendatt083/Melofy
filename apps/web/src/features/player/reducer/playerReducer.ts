@@ -796,6 +796,17 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       };
     }
 
+    case 'HYDRATE_STATE': {
+      return {
+        ...INITIAL_PLAYER_STATE,
+        ...action.state,
+        isPlaying: false,
+        playbackSessionId: null,
+        accumulatedPlayedMs: 0,
+        lastCompletedSession: null,
+      };
+    }
+
     case 'RESET': {
       return {
         ...INITIAL_PLAYER_STATE,

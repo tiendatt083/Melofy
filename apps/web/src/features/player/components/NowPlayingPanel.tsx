@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { formatPlayCount } from '../../../shared/utils/format.js';
+import { cn } from '../../../shared/utils/cn.js';
 import { usePlayerActions, usePlayerState } from '../context/PlayerContext.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
@@ -33,6 +34,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
           <img
             src={activeTrack.coverUrl}
             alt=""
+            referrerPolicy="no-referrer"
             className="melofy-ambient-drift h-full w-full object-cover opacity-20 blur-3xl"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[var(--melofy-surface)]" />
@@ -58,16 +60,42 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
 
         {activeTrack ? (
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-[var(--melofy-radius-md)] bg-[var(--melofy-bg)] shadow-xl ring-1 ring-white/10">
-              <img
-                src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
-                alt={`${activeTrack.title} cover`}
-                onError={(event) => {
-                  if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
-                    event.currentTarget.src = PLACEHOLDER_COVER;
-                  }
-                }}
-                className="aspect-square w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+            <div className="relative mx-auto aspect-square w-full max-w-[252px] p-0.5">
+              <div
+                key={activeTrack.id}
+                data-testid="now-playing-disc"
+                data-playing={isPlaying ? 'true' : 'false'}
+                className={cn(
+                  'melofy-vinyl-spin relative h-full w-full rounded-full p-1.5 shadow-[0_18px_38px_rgba(0,0,0,0.55)] ring-1 ring-white/15',
+                  'bg-[repeating-radial-gradient(circle_at_center,rgba(15,15,22,0.98)_0px,rgba(15,15,22,0.98)_2px,rgba(36,36,48,0.96)_3px,rgba(18,18,26,0.98)_4px)]',
+                  isPlaying && 'melofy-playing-glow',
+                )}
+              >
+                <div className="relative h-full w-full overflow-hidden rounded-full bg-[var(--melofy-bg)] ring-1 ring-black/60">
+                  <img
+                    src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
+                    alt={`${activeTrack.title} cover`}
+                    referrerPolicy="no-referrer"
+                    onError={(event) => {
+                      if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
+                        event.currentTarget.src = PLACEHOLDER_COVER;
+                      }
+                    }}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 shadow-md backdrop-blur-[2px]"
+                >
+                  <span className="h-3 w-3 rounded-full border border-white/30 bg-[var(--melofy-surface)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.85)]" />
+                </span>
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0.5 rounded-full bg-[conic-gradient(from_35deg_at_50%_50%,transparent_0deg,rgba(255,255,255,0.12)_35deg,transparent_75deg,transparent_180deg,rgba(255,255,255,0.08)_215deg,transparent_255deg)]"
               />
             </div>
 
@@ -147,6 +175,7 @@ export function NowPlayingPanel({ onNavigate }: NowPlayingPanelProps) {
                     <img
                       src={item.track.coverUrl ?? PLACEHOLDER_COVER}
                       alt={`${item.track.title} cover`}
+                      referrerPolicy="no-referrer"
                       onError={(event) => {
                         if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
                           event.currentTarget.src = PLACEHOLDER_COVER;

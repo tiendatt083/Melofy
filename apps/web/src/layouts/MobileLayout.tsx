@@ -51,10 +51,10 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
           {allItems.map((item) => {
             const Icon = item.icon;
             return (
-              <li key={item.to}>
+              <li key={`${item.to}-${item.labelKey}`}>
                 <NavLink
                   to={item.to}
-                  end={item.to === '/'}
+                  end={item.to === '/' || item.to === '/studio'}
                   onClick={onClose}
                   className={({ isActive }) =>
                     cn(

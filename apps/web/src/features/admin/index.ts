@@ -10,6 +10,7 @@ export { useAdminAlbums, type AdminAlbumStatusFilter } from './hooks/useAdminAlb
 export { useAdminGovernance } from './hooks/useAdminGovernance.js';
 export { useAdminTracks, type AdminTrackStatusFilter } from './hooks/useAdminTracks.js';
 export { AdminConsolePage, type AdminSection, type AdminTab } from './pages/AdminConsolePage.js';
+export { AdminUserDetailPage } from './pages/AdminUserDetailPage.js';
 export {
   approveAdminCreatorRequest,
   deleteAdminAlbum,
@@ -21,6 +22,7 @@ export {
   fetchAdminArtists,
   fetchAdminCreatorRequests,
   fetchAdminTracks,
+  fetchAdminUserDetail,
   fetchAdminUsers,
   rejectAdminCreatorRequest,
   setAdminAlbumVisibility,

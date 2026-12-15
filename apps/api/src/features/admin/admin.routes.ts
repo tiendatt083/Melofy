@@ -137,6 +137,9 @@ export function createAdminRouter({ config, db, storage, logger }: FeatureDeps):
     const rows = await admin.listUsers(requireDb(db), { take: page.limit + 1, skip: page.offset });
     res.json(toPage(rows, page));
   };
+  const userDetail: RequestHandler = async (req, res) => {
+    res.json(ok(await admin.getUserDetail(requireDb(db), idOf(req))));
+  };
   const role: RequestHandler = async (req, res) => {
     const { role: next } = AdminUserRolePatchSchema.parse(req.body ?? {});
     res.json(ok(await admin.setRole(requireDb(db), sessionOf(res).userId, idOf(req), next)));
@@ -158,6 +161,7 @@ export function createAdminRouter({ config, db, storage, logger }: FeatureDeps):
   router.post('/creator-requests/:id/approve', guard.csrf, review('APPROVED'));
   router.post('/creator-requests/:id/reject', guard.csrf, review('REJECTED'));
   router.get('/users', users);
+  router.get('/users/:id', userDetail);
   router.patch('/users/:id/role', guard.csrf, role);
   return router;
 }

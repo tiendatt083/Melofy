@@ -1,6 +1,7 @@
 import type { ArtistDto } from '@melofy/shared';
+import { UserCheck, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '../../../shared/components/index.js';
+import { Badge, Button } from '../../../shared/components/index.js';
 import { formatPlayCount } from '../../../shared/utils/format.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
@@ -9,11 +10,26 @@ export interface ArtistHeaderProps {
   artist: ArtistDto;
   albumCount?: number;
   totalPlayCount?: number;
+  followerCount?: number;
+  isFollowing?: boolean;
+  isFollowPending?: boolean;
+  canFollow?: boolean;
+  onToggleFollow?: (artist: ArtistDto) => void;
 }
 
-export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeaderProps) {
+export function ArtistHeader({
+  artist,
+  albumCount,
+  totalPlayCount,
+  followerCount,
+  isFollowing = false,
+  isFollowPending = false,
+  canFollow = false,
+  onToggleFollow,
+}: ArtistHeaderProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
+  const resolvedFollowers = followerCount ?? artist.followerCount;
   return (
     <section
       aria-labelledby="artist-page-heading"
@@ -66,20 +82,63 @@ export function ArtistHeader({ artist, albumCount, totalPlayCount }: ArtistHeade
                 {totalPlayCount !== undefined && totalPlayCount > 0
                   ? ` · ${formatPlayCount(totalPlayCount)}`
                   : ''}
+                {resolvedFollowers !== undefined
+                  ? ` · ${resolvedFollowers.toLocaleString()} ${
+                      isVi ? 'người theo dõi' : resolvedFollowers === 1 ? 'follower' : 'followers'
+                    }`
+                  : ''}
                 )
               </span>
             )}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <a
-            href="#artist-discography"
-            className="inline-flex min-h-10 items-center justify-center rounded-[var(--melofy-radius-sm)] bg-[var(--melofy-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--melofy-primary-hover)]"
-          >
-            {t('artist.exploreAlbums')}
-          </a>
-        </div>
+        {canFollow && onToggleFollow && (
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={isFollowing ? 'secondary' : 'primary'}
+              isLoading={isFollowPending}
+              aria-pressed={isFollowing}
+              aria-label={
+                isFollowing
+                  ? isVi
+                    ? `Bỏ theo dõi ${artist.name}`
+                    : `Unfollow ${artist.name}`
+                  : isVi
+                    ? `Theo dõi ${artist.name}`
+                    : `Follow ${artist.name}`
+              }
+              onClick={() => onToggleFollow(artist)}
+              leftIcon={
+                isFollowing ? (
+                  <UserCheck className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />
+                ) : (
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+              className={
+                isFollowing
+                  ? 'group rounded-full border-[var(--melofy-accent)]/50 bg-[var(--melofy-accent-soft)] px-4 hover:border-red-500/60 hover:bg-red-500/10 hover:text-red-500'
+                  : 'rounded-full px-4 shadow-md shadow-[var(--melofy-primary)]/25'
+              }
+            >
+              {isFollowing ? (
+                <>
+                  <span className="group-hover:hidden">{isVi ? 'Đang theo dõi' : 'Following'}</span>
+                  <span className="hidden group-hover:inline">
+                    {isVi ? 'Bỏ theo dõi' : 'Unfollow'}
+                  </span>
+                </>
+              ) : isVi ? (
+                'Theo dõi'
+              ) : (
+                'Follow'
+              )}
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

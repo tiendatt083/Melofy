@@ -2,6 +2,7 @@ import type { ThemeMode } from '@melofy/shared';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import '../shared/i18n/i18n.js';
 import { AuthProvider } from '../features/auth/context/AuthContext.js';
+import { FollowedArtistsProvider } from '../features/library/context/FollowedArtistsContext.js';
 import { LikedSongsProvider } from '../features/library/context/LikedSongsContext.js';
 import {
   PlaybackPreferencesProvider,
@@ -146,13 +147,15 @@ export function AppProviders({
       <MusicStreakProvider>
         <PlaybackPreferencesProvider>
           <PlayerProvider initialState={initialPlayerState}>
-            <LikedSongsProvider>
-              <AddToPlaylistProvider>
-                <PlayerRuntime />
-                {children}
-                <ThemedToaster />
-              </AddToPlaylistProvider>
-            </LikedSongsProvider>
+            <FollowedArtistsProvider>
+              <LikedSongsProvider>
+                <AddToPlaylistProvider>
+                  <PlayerRuntime />
+                  {children}
+                  <ThemedToaster />
+                </AddToPlaylistProvider>
+              </LikedSongsProvider>
+            </FollowedArtistsProvider>
           </PlayerProvider>
         </PlaybackPreferencesProvider>
       </MusicStreakProvider>

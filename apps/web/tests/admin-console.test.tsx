@@ -76,9 +76,21 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
     const secondTrack = DEMO_TRACKS[1]!;
 
     expect(await screen.findByText(firstTrack.title, {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByTestId(`admin-track-plays-${firstTrack.id}`)).toHaveTextContent(
-      '1,480 plays',
+    expect(
+      screen.queryByRole('searchbox', { name: /Filter tracks by title, artist, or album/i }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: /Filter tracks by title, artist, or album/i }),
     );
+    expect(
+      screen.getByRole('searchbox', { name: /Filter tracks by title, artist, or album/i }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('searchbox', { name: /Filter tracks by title, artist, or album/i }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByTestId(`admin-track-plays-${firstTrack.id}`)).toHaveTextContent('1,480');
 
     // Hide first track
     await user.click(screen.getByRole('button', { name: `Hide ${firstTrack.title}` }));
@@ -169,7 +181,17 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
 
     // Navigate to Users page -> verify Amber Listener was promoted and update Harbor Beats role
     await user.click(within(sidebar).getByRole('link', { name: 'Users' }));
+    const usersSection = screen.getByRole('region', { name: 'Users & Roles' });
+    expect(within(usersSection).getByText('Artist name')).toBeInTheDocument();
+    expect(within(usersSection).getAllByText('Tracks').length).toBeGreaterThanOrEqual(1);
+    expect(within(usersSection).getAllByText('Albums').length).toBeGreaterThanOrEqual(1);
+    expect(within(usersSection).getAllByText('Role').length).toBeGreaterThanOrEqual(1);
+
     const amberRow = screen.getByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440001');
+    expect(within(amberRow).getByText('Amber Echoes')).toBeInTheDocument();
+    expect(within(amberRow).getByText('Amber Listener')).toBeInTheDocument();
+    expect(within(amberRow).getByText('2')).toBeInTheDocument();
+    expect(within(amberRow).getByText('1')).toBeInTheDocument();
     expect(within(amberRow).getByLabelText('Role for Amber Listener')).toHaveValue('CREATOR');
 
     // Change Harbor Beats role to CREATOR (only USER & CREATOR in dropdown; ADMIN omitted)
@@ -205,6 +227,22 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
     expect(
       screen.queryByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440002'),
     ).not.toBeInTheDocument();
+
+    // Clicking a user navigates to their detail page
+    await user.click(screen.getByRole('button', { name: /Filter users by role/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'All' }));
+    await user.click(
+      within(screen.getByTestId('admin-user-row-660e8400-e29b-41d4-a716-446655440001')).getByRole(
+        'link',
+        { name: /Amber Echoes/i },
+      ),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Amber Echoes', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Latest Creator Application')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Back to users/i }));
+    expect(await screen.findByRole('heading', { name: 'Users', level: 1 })).toBeInTheDocument();
   });
 
   it('moderates albums cleanly: lists albums, inspects album details & tracks, hides/restores, and deletes with ConfirmDialog', async () => {
@@ -226,6 +264,22 @@ describe('A23 Admin Moderation & RBAC UI (/admin)', () => {
     await user.click(albumNavLink);
 
     const row = await screen.findByTestId(`admin-album-row-${firstAlbum.id}`);
+    expect(
+      screen.queryByRole('searchbox', {
+        name: /Filter albums by title or artist|Tìm theo tên album hoặc nghệ sĩ/i,
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: /Filter albums by title or artist|Tìm theo tên album hoặc nghệ sĩ/i,
+      }),
+    );
+    expect(
+      screen.getByRole('searchbox', {
+        name: /Filter albums by title or artist|Tìm theo tên album hoặc nghệ sĩ/i,
+      }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
     expect(within(row).getByText(firstAlbum.title)).toBeInTheDocument();
 
     await user.click(

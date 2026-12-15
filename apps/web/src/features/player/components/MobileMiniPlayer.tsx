@@ -109,6 +109,7 @@ export function MobileMiniPlayer() {
               <img
                 src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
                 alt={`${activeTrack.title} cover`}
+                referrerPolicy="no-referrer"
                 onError={(event) => {
                   if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
                     event.currentTarget.src = PLACEHOLDER_COVER;
@@ -213,6 +214,7 @@ export function MobileMiniPlayer() {
                 <img
                   src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
                   alt={`${activeTrack.title} cover`}
+                  referrerPolicy="no-referrer"
                   onError={(event) => {
                     if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
                       event.currentTarget.src = PLACEHOLDER_COVER;

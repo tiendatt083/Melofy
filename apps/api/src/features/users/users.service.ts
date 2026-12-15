@@ -35,6 +35,13 @@ export async function updateUserAvatar(
         where: { ownerUserId: userId },
         data: { coverUrl: stored.url },
       });
+      await tx.track.updateMany({
+        where: {
+          ownerUserId: userId,
+          OR: [{ coverUrl: null }, ...(previousUrl ? [{ coverUrl: previousUrl }] : [])],
+        },
+        data: { coverUrl: stored.url },
+      });
       if (!previousUrl || previousUrl === stored.url) return null;
       const [users, artists, albums, tracks] = await Promise.all([
         tx.user.count({ where: { avatarUrl: previousUrl } }),

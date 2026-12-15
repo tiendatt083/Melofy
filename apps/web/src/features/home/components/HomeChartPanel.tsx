@@ -58,6 +58,7 @@ export function HomeChartPanel({ items, fallbackTracks, onPlayTrack }: HomeChart
           <img
             src={leader.track.coverUrl}
             alt=""
+            referrerPolicy="no-referrer"
             className="melofy-ambient-drift h-full w-full object-cover opacity-15 blur-3xl"
           />
           <div className="absolute inset-0 bg-gradient-to-br from-[var(--melofy-surface)]/80 via-[var(--melofy-surface)]/85 to-[var(--melofy-surface)]/95" />
@@ -107,6 +108,7 @@ export function HomeChartPanel({ items, fallbackTracks, onPlayTrack }: HomeChart
                   <img
                     src={leader.track.coverUrl}
                     alt=""
+                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : (
@@ -143,9 +145,7 @@ export function HomeChartPanel({ items, fallbackTracks, onPlayTrack }: HomeChart
                 aria-label={`${leader.plays} total plays`}
               >
                 <Headphones className="h-4 w-4 text-[var(--melofy-accent)]" aria-hidden="true" />
-                <span>
-                  {leader.plays.toLocaleString()} {isVi ? 'lượt nghe' : 'listeners'}
-                </span>
+                <span>{leader.plays.toLocaleString()}</span>
               </span>
 
               <button
@@ -188,6 +188,7 @@ export function HomeChartPanel({ items, fallbackTracks, onPlayTrack }: HomeChart
                         <img
                           src={entry.track.coverUrl}
                           alt=""
+                          referrerPolicy="no-referrer"
                           className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                         />
                       ) : (

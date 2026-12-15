@@ -22,6 +22,7 @@ import {
   type AdminArtistDetailDto,
   type AdminArtistSummaryDto,
   type AdminTrackModerationDto,
+  type AdminUserDetailDto,
   type AdminUserDto,
   type AlbumDto,
   type ArtistDto,
@@ -224,26 +225,32 @@ export async function installMockApiRoutes(
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         displayName: 'Melofy Admin',
+        artistName: null,
         avatarUrl: null,
         role: 'ADMIN',
         createdAt: '2026-12-01T00:00:00.000Z',
         trackCount: 0,
+        albumCount: 0,
       },
       {
         id: '660e8400-e29b-41d4-a716-446655440001',
         displayName: 'Amber Listener',
+        artistName: null,
         avatarUrl: null,
         role: 'USER',
         createdAt: '2026-12-02T00:00:00.000Z',
         trackCount: 0,
+        albumCount: 0,
       },
       {
         id: '660e8400-e29b-41d4-a716-446655440002',
         displayName: 'Harbor Beats',
+        artistName: null,
         avatarUrl: null,
         role: 'USER',
         createdAt: '2026-12-03T00:00:00.000Z',
         trackCount: 0,
+        albumCount: 0,
       },
     ]
   ).map((user) => ({ ...user }));
@@ -272,6 +279,12 @@ export async function installMockApiRoutes(
   let playlistCounter = 100;
   let itemCounter = 100;
   let likedCounter = 100;
+  let followCounter = 100;
+  const followedArtistEntries: Array<{
+    id: string;
+    followedAt: string;
+    artist: ArtistDto;
+  }> = [];
   const maxPlaylistsPerUser = options.maxPlaylistsPerUser ?? MELOFY_LIMITS.MAX_PLAYLISTS_PER_USER;
   const likedEntries: LikedTrackEntryDto[] = (options.initialLikedTrackIds ?? [])
     .map((trackId, index) => {
@@ -661,7 +674,9 @@ export async function installMockApiRoutes(
       const rest = path.slice('/music/artists/'.length);
       if (rest.endsWith('/albums')) {
         const artistId = decodeURIComponent(rest.slice(0, -'/albums'.length));
-        const artist = DEMO_ARTISTS.find((a) => a.id === artistId);
+        const artist =
+          creatorArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN') ??
+          adminArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN');
         if (!artist) {
           await json(404, {
             success: false,
@@ -685,7 +700,9 @@ export async function installMockApiRoutes(
         return;
       }
       const artistId = decodeURIComponent(rest);
-      const artist = DEMO_ARTISTS.find((a) => a.id === artistId);
+      const artist =
+        creatorArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN') ??
+        adminArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN');
       if (!artist) {
         await json(404, {
           success: false,
@@ -694,7 +711,16 @@ export async function installMockApiRoutes(
         });
         return;
       }
-      await json(200, { success: true, data: artist });
+      const followBonus = followedArtistEntries.some((entry) => entry.artist.id === artist.id)
+        ? 1
+        : 0;
+      await json(200, {
+        success: true,
+        data: {
+          ...artist,
+          followerCount: (artist.followerCount ?? 0) + followBonus,
+        },
+      });
       return;
     }
 
@@ -1092,6 +1118,107 @@ export async function installMockApiRoutes(
           likedEntries.splice(idx, 1);
         }
         await route.fulfill({ status: 204 });
+        return;
+      }
+    }
+
+    if (method === 'GET' && path === '/library/following') {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      const limit = Number(params.get('limit') ?? MELOFY_LIMITS.PAGINATION_DEFAULT_LIMIT);
+      const offset = Number(params.get('offset') ?? 0);
+      const pageData = paginate(followedArtistEntries, limit, offset);
+      await json(200, {
+        success: true,
+        data: pageData.items,
+        pagination: {
+          limit: pageData.limit,
+          offset: pageData.offset,
+          hasMore: pageData.hasMore,
+        },
+      });
+      return;
+    }
+
+    if (path.startsWith('/library/following/artists/')) {
+      if (!authenticatedUser) {
+        await json(401, {
+          success: false,
+          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+          requestId: 'req_e2e_401',
+        });
+        return;
+      }
+      const artistId = decodeURIComponent(path.slice('/library/following/artists/'.length));
+      const artist =
+        adminArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN') ??
+        creatorArtists.find((a) => a.id === artistId && a.status !== 'HIDDEN');
+      const existing = followedArtistEntries.find((entry) => entry.artist.id === artistId);
+
+      if (method === 'GET') {
+        await json(200, {
+          success: true,
+          data: {
+            following: Boolean(existing),
+            artistId,
+            followerCount: (artist?.followerCount ?? 0) + (existing ? 1 : 0),
+            followedAt: existing?.followedAt ?? null,
+          },
+        });
+        return;
+      }
+
+      if (method === 'PUT') {
+        if (!artist) {
+          await json(422, {
+            success: false,
+            error: { code: 'INVALID_ARTIST', message: 'Unknown artist' },
+            requestId: 'req_e2e_422',
+          });
+          return;
+        }
+        let target = existing;
+        if (!target) {
+          followCounter += 1;
+          target = {
+            id: `77777777-7777-4777-8777-${String(followCounter).padStart(12, '0')}`,
+            followedAt: new Date().toISOString(),
+            artist: { ...artist, followerCount: (artist.followerCount ?? 0) + 1 },
+          };
+          followedArtistEntries.unshift(target);
+        }
+        await json(200, {
+          success: true,
+          data: {
+            following: true,
+            artistId,
+            followerCount: (artist.followerCount ?? 0) + 1,
+            followedAt: target.followedAt,
+          },
+        });
+        return;
+      }
+
+      if (method === 'DELETE') {
+        const idx = followedArtistEntries.findIndex((entry) => entry.artist.id === artistId);
+        if (idx >= 0) {
+          followedArtistEntries.splice(idx, 1);
+        }
+        await json(200, {
+          success: true,
+          data: {
+            following: false,
+            artistId,
+            followerCount: artist?.followerCount ?? 0,
+            followedAt: null,
+          },
+        });
         return;
       }
     }
@@ -1500,7 +1627,9 @@ export async function installMockApiRoutes(
             title: createdTitle,
             artistIds: artist ? [artist.id] : [],
             artistNames: artist ? [artist.name] : [],
-            coverUrl: files.cover ? `/api/v1/media/covers/${files.cover.filename}` : null,
+            coverUrl: files.cover
+              ? `/api/v1/media/covers/${files.cover.filename}`
+              : (authenticatedUser?.avatarUrl ?? artist?.coverUrl ?? null),
             releaseDate: fields.releaseDate || null,
             totalTracks: assignedCount,
             ownerUserId: authenticatedUser.id,
@@ -1686,8 +1815,31 @@ export async function installMockApiRoutes(
             });
             return;
           }
-          const parsed = CreatorTrackPatchSchema.safeParse(request.postDataJSON());
-          if (!parsed.success) {
+          const contentType = request.headers()['content-type'] ?? '';
+          let titleCandidate: string | undefined;
+          let trackNumberCandidate: number | undefined;
+          let uploadedCoverFilename: string | undefined;
+
+          if (contentType.includes('multipart/form-data')) {
+            const { fields, files } = parseMultipartForm(contentType, request.postDataBuffer());
+            if (typeof fields.title === 'string' && fields.title.length > 0) {
+              titleCandidate = fields.title;
+            }
+            if (typeof fields.trackNumber === 'string' && fields.trackNumber.length > 0) {
+              trackNumberCandidate = Number(fields.trackNumber);
+            }
+            uploadedCoverFilename = files.cover?.filename;
+          } else {
+            const body = request.postDataJSON() as { title?: string; trackNumber?: number } | null;
+            titleCandidate = body?.title;
+            trackNumberCandidate = body?.trackNumber;
+          }
+
+          const parsed = CreatorTrackPatchSchema.safeParse({
+            ...(titleCandidate !== undefined ? { title: titleCandidate } : {}),
+            ...(trackNumberCandidate !== undefined ? { trackNumber: trackNumberCandidate } : {}),
+          });
+          if (!parsed.success && !uploadedCoverFilename) {
             await json(400, {
               success: false,
               error: { code: 'VALIDATION_ERROR', message: 'Invalid track update' },
@@ -1696,11 +1848,14 @@ export async function installMockApiRoutes(
             return;
           }
           const current = tracks[idx]!;
+          const nextTitle = parsed.success ? parsed.data.title : undefined;
+          const nextTrackNumber = parsed.success ? parsed.data.trackNumber : undefined;
           const updated: TrackDto = {
             ...current,
-            ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
-            ...(parsed.data.trackNumber !== undefined
-              ? { trackNumber: parsed.data.trackNumber }
+            ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+            ...(nextTrackNumber !== undefined ? { trackNumber: nextTrackNumber } : {}),
+            ...(uploadedCoverFilename
+              ? { coverUrl: `/api/v1/media/covers/${encodeURIComponent(uploadedCoverFilename)}` }
               : {}),
           };
           tracks[idx] = updated;
@@ -2188,6 +2343,31 @@ export async function installMockApiRoutes(
             hasMore: pageData.hasMore,
           },
         });
+        return;
+      }
+
+      if (method === 'GET' && path.startsWith('/admin/users/')) {
+        const userId = decodeURIComponent(path.slice('/admin/users/'.length));
+        const targetUser = adminUsers.find((u) => u.id === userId);
+        if (!targetUser) {
+          await json(404, {
+            success: false,
+            error: { code: 'USER_NOT_FOUND', message: 'User not found' },
+            requestId: 'req_e2e_404',
+          });
+          return;
+        }
+        const detail: AdminUserDetailDto = {
+          user: targetUser,
+          artists: [...creatorArtists, ...adminArtists].filter((a) => a.ownerUserId === userId),
+          albums: [...creatorAlbums, ...adminAlbums].filter((a) => a.ownerUserId === userId),
+          tracks: tracks.filter((t) => t.ownerUserId === userId),
+          playlistCount: playlists.length,
+          likedTrackCount: likedEntries.length,
+          followingCount: followedArtistEntries.length,
+          latestCreatorRequest: adminCreatorRequests.find((r) => r.userId === userId) ?? null,
+        };
+        await json(200, { success: true, data: detail });
         return;
       }
 

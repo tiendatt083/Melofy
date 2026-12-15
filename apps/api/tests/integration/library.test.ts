@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Express } from 'express';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { createCatalog, createTestDb, createTrack, resetDb } from './factories.js';
+import { createArtist, createCatalog, createTestDb, createTrack, resetDb } from './factories.js';
 import { type Actor, APP_URL, as, signIn, testApp } from './http.js';
 
 const db = createTestDb();
@@ -242,5 +242,111 @@ describe('B17 preferences', () => {
       const bad = await as(app, alice, 'patch', '/api/v1/preferences').send(body);
       expect(bad.status).toBe(400);
     }
+  });
+});
+
+describe('Artist follow / unfollow', () => {
+  const follow = (actor: Actor, id: string) =>
+    as(app, actor, 'put', `/api/v1/library/following/artists/${id}`);
+
+  it('requires a session and CSRF', async () => {
+    expect((await as(app, null, 'get', '/api/v1/library/following')).status).toBe(401);
+    const artist = await createArtist(db);
+    const noCsrf = await as(app, null, 'put', `/api/v1/library/following/artists/${artist.id}`)
+      .set('Cookie', alice.cookie)
+      .set('Origin', APP_URL);
+    expect(noCsrf.status).toBe(403);
+  });
+
+  it('PUT and DELETE are idempotent, concurrent PUT stores one row, and followerCount updates cleanly', async () => {
+    const artist = await createArtist(db, { name: 'Creator Nova' });
+
+    const results = await Promise.all([1, 2, 3].map(() => follow(alice, artist.id)));
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect(await db.artistFollow.count()).toBe(1);
+
+    const statusAlice = await as(
+      app,
+      alice,
+      'get',
+      `/api/v1/library/following/artists/${artist.id}`,
+    );
+    expect(statusAlice.status).toBe(200);
+    expect(statusAlice.body.data).toMatchObject({
+      following: true,
+      artistId: artist.id,
+      followerCount: 1,
+    });
+
+    const statusBob = await as(app, bob, 'get', `/api/v1/library/following/artists/${artist.id}`);
+    expect(statusBob.body.data).toMatchObject({
+      following: false,
+      artistId: artist.id,
+      followerCount: 1,
+    });
+
+    const publicArtist = await as(app, null, 'get', `/api/v1/music/artists/${artist.id}`);
+    expect(publicArtist.status).toBe(200);
+    expect(publicArtist.body.data.followerCount).toBe(1);
+
+    for (let i = 0; i < 2; i++) {
+      const del = await as(app, alice, 'delete', `/api/v1/library/following/artists/${artist.id}`);
+      expect(del.status).toBe(200);
+      expect(del.body.data).toMatchObject({
+        following: false,
+        artistId: artist.id,
+        followerCount: 0,
+      });
+    }
+    expect(await db.artistFollow.count()).toBe(0);
+  });
+
+  it('forbids self-following and rejects HIDDEN, missing, or oversized artist ids', async () => {
+    const creator = await signIn(db, 'CREATOR', 'Cleo');
+    const ownArtist = await createArtist(db, { name: 'Cleo Sound', ownerUserId: creator.userId });
+    const selfRes = await follow(creator, ownArtist.id);
+    expect(selfRes.status).toBe(409);
+    expect(selfRes.body.error.code).toBe('SELF_FOLLOW_FORBIDDEN');
+
+    const hiddenArtist = await db.artist.create({
+      data: { name: 'Hidden Band', status: 'HIDDEN' },
+      select: { id: true },
+    });
+    for (const badId of [hiddenArtist.id, 'missing', 'x'.repeat(65)]) {
+      const res = await follow(alice, badId);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('INVALID_ARTIST');
+    }
+  });
+
+  it('lists followed artists newest first, hides HIDDEN artists, isolates users, and paginates', async () => {
+    const a1 = await createArtist(db, { name: 'Alpha' });
+    const a2 = await createArtist(db, { name: 'Beta' });
+    const a3 = await createArtist(db, { name: 'Gamma' });
+
+    await db.artistFollow.createMany({
+      data: [
+        { userId: alice.userId, artistId: a1.id, followedAt: new Date(Date.UTC(2026, 0, 1)) },
+        { userId: alice.userId, artistId: a2.id, followedAt: new Date(Date.UTC(2026, 0, 2)) },
+        { userId: alice.userId, artistId: a3.id, followedAt: new Date(Date.UTC(2026, 0, 3)) },
+        { userId: bob.userId, artistId: a1.id, followedAt: new Date(Date.UTC(2026, 0, 4)) },
+      ],
+    });
+    await db.artist.update({ where: { id: a2.id }, data: { status: 'HIDDEN' } });
+
+    const res = await as(app, alice, 'get', '/api/v1/library/following?limit=1&offset=0');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.data.map((entry: { artist: { id: string } }) => entry.artist.id)).toEqual([
+      a3.id,
+    ]);
+    expect(res.body.pagination.hasMore).toBe(true);
+
+    const page2 = await as(app, alice, 'get', '/api/v1/library/following?limit=5&offset=1');
+    expect(page2.body.data.map((entry: { artist: { id: string } }) => entry.artist.id)).toEqual([
+      a1.id,
+    ]);
+    expect(page2.body.data[0].artist.followerCount).toBe(2);
+    expect(page2.body.pagination.hasMore).toBe(false);
   });
 });

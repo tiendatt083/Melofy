@@ -2,6 +2,10 @@ export { AlbumCard, type AlbumCardProps } from './AlbumCard.js';
 export { ArtistCard, type ArtistCardProps } from './ArtistCard.js';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge.js';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button.js';
+export {
+  CollapsibleSearchInput,
+  type CollapsibleSearchInputProps,
+} from './CollapsibleSearchInput.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog.js';
 export { Dropdown, type DropdownItem, type DropdownProps } from './Dropdown.js';
 export { EmptyState, type EmptyStateProps } from './EmptyState.js';
@@ -24,6 +28,7 @@ export {
   type TooltipIconButtonProps,
   type TooltipIconButtonSize,
   type TooltipIconButtonVariant,
+  type TooltipSide,
 } from './TooltipIconButton.js';
 export {
   TrackListHeader,

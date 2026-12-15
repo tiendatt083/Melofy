@@ -147,7 +147,7 @@ describe('A18 Liked Songs & reusable heart toggle', () => {
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
     expect(screen.getByText('Quiet Signals')).toBeInTheDocument();
     expect(screen.queryByText('Violet Dusk')).not.toBeInTheDocument();
-    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent('1,480 plays');
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
 
     await user.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('Violet Dusk')).toBeInTheDocument();

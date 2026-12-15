@@ -75,7 +75,7 @@ describe('i18n language switching (English & Vietnamese)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Album nổi bật' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Khám phá album' })).toBeInTheDocument();
-    expect(screen.getAllByText(/lượt nghe/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByLabelText(/lượt nghe/).length).toBeGreaterThanOrEqual(1);
     homeRender.unmount();
 
     const searchRender = render(

@@ -202,8 +202,8 @@ export function AdminArtistDetailPage({
 
                 <p className="text-xs text-[var(--melofy-muted)]">
                   {isVi
-                    ? `${detail.albums.length} album · ${detail.tracks.length} bài hát · Nguồn: ${detail.artist.ownerDisplayName ?? 'Hệ thống / Jamendo'}`
-                    : `${detail.albums.length} albums · ${detail.tracks.length} tracks · Source: ${detail.artist.ownerDisplayName ?? 'System / Jamendo'}`}
+                    ? `${detail.albums.length} album · ${detail.tracks.length} bài hát`
+                    : `${detail.albums.length} albums · ${detail.tracks.length} tracks`}
                 </p>
 
                 <p className="text-sm leading-relaxed text-[var(--melofy-muted)]">
@@ -333,6 +333,7 @@ export function AdminArtistDetailPage({
                           src={track.coverUrl ?? PLACEHOLDER_COVER}
                           alt={track.title}
                           loading="lazy"
+                          referrerPolicy="no-referrer"
                           onError={(event) => {
                             event.currentTarget.src = PLACEHOLDER_COVER;
                           }}

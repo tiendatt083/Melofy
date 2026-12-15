@@ -20,21 +20,32 @@ const creditSelect = {
 export const trackInclude = {
   album: { select: { title: true, coverUrl: true } },
   artists: creditSelect,
+  owner: { select: { avatarUrl: true } },
 } satisfies Prisma.TrackInclude;
 
 export const albumInclude = {
-  artists: creditSelect,
+  artists: {
+    orderBy: { position: 'asc' },
+    select: { artist: { select: { id: true, name: true, coverUrl: true } } },
+  },
+  owner: { select: { avatarUrl: true } },
   _count: { select: { tracks: { where: PUBLISHED } } },
 } satisfies Prisma.AlbumInclude;
 
 export const artistInclude = {
   owner: { select: { avatarUrl: true } },
+  _count: { select: { followers: true } },
 } satisfies Prisma.ArtistInclude;
 
 export type TrackRow = Prisma.TrackGetPayload<{ include: typeof trackInclude }>;
-export type AlbumRow = Prisma.AlbumGetPayload<{ include: typeof albumInclude }>;
+export type AlbumRow = Prisma.AlbumGetPayload<object> & {
+  artists: readonly { artist: { id: string; name: string; coverUrl?: string | null } }[];
+  owner?: { avatarUrl?: string | null } | null;
+  _count: { tracks: number };
+};
 export type ArtistRow = Prisma.ArtistGetPayload<object> & {
   owner?: { avatarUrl: string | null } | null;
+  _count?: { followers?: number; albums?: number; tracks?: number };
 };
 
 export function toTrackDto(row: TrackRow): TrackDto {
@@ -48,7 +59,7 @@ export function toTrackDto(row: TrackRow): TrackDto {
     trackNumber: row.trackNumber,
     durationMs: row.durationMs,
     audioUrl: row.audioUrl,
-    coverUrl: row.coverUrl ?? row.album?.coverUrl ?? null,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? row.album?.coverUrl ?? null,
     playCount: row.playCount,
     status: row.status,
     ownerUserId: row.ownerUserId,
@@ -62,7 +73,7 @@ export function toAlbumDto(row: AlbumRow): AlbumDto {
     title: row.title,
     artistIds: row.artists.map((credit) => credit.artist.id),
     artistNames: row.artists.map((credit) => credit.artist.name),
-    coverUrl: row.coverUrl,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? row.artists[0]?.artist.coverUrl ?? null,
     releaseDate: row.releaseDate ? row.releaseDate.toISOString().slice(0, 10) : null,
     totalTracks: row._count.tracks,
     status: row.status,
@@ -78,6 +89,7 @@ export function toArtistDto(row: ArtistRow): ArtistDto {
     coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? null,
     status: row.status,
     ownerUserId: row.ownerUserId,
+    ...(row._count?.followers !== undefined ? { followerCount: row._count.followers } : {}),
   };
 }
 

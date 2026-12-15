@@ -3,7 +3,7 @@ import { Heart, ListMusic, MoreHorizontal, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn.js';
-import { formatDuration, formatPlayCount } from '../utils/format.js';
+import { formatDuration, formatPlayCountNumber } from '../utils/format.js';
 import { Dropdown, type DropdownItem } from './Dropdown.js';
 import { IconButton } from './IconButton.js';
 
@@ -14,6 +14,7 @@ export interface TrackListHeaderProps {
   showPlayCount?: boolean;
   hasActions?: boolean;
   actionsLabel?: string;
+  leadingWidthClassName?: string;
   actionsWidthClassName?: string;
   className?: string;
 }
@@ -27,6 +28,7 @@ export function TrackListHeader({
   showPlayCount = true,
   hasActions = false,
   actionsLabel,
+  leadingWidthClassName,
   actionsWidthClassName,
   className,
 }: TrackListHeaderProps) {
@@ -36,20 +38,20 @@ export function TrackListHeader({
   return (
     <div
       className={cn(
-        'hidden items-center gap-3 border-x border-b border-x-transparent border-b-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex md:gap-4',
+        'hidden items-center gap-3 border-x border-b border-x-transparent border-b-[var(--melofy-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] md:flex md:gap-5 md:px-4',
         className,
       )}
     >
-      <span className="w-8 shrink-0 text-center">#</span>
-      <div className="flex min-w-0 flex-[2] items-center gap-3">
+      <span className={cn('shrink-0 text-center', leadingWidthClassName ?? 'w-8')}>#</span>
+      <div className="flex min-w-0 flex-[1.6] items-center gap-3">
         <span className="w-10 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{t('common.track')}</span>
       </div>
-      {showAlbum && <span className="min-w-0 flex-[1.1] truncate">{t('common.album')}</span>}
+      {showAlbum && <span className="min-w-0 flex-1 truncate">{t('common.album')}</span>}
       {showPlayCount && (
-        <span className="w-28 shrink-0 whitespace-nowrap text-center">{t('common.plays')}</span>
+        <span className="w-24 shrink-0 whitespace-nowrap text-center">{t('common.plays')}</span>
       )}
-      <span className="w-24 shrink-0 whitespace-nowrap text-center">{t('common.time')}</span>
+      <span className="w-20 shrink-0 whitespace-nowrap text-center">{t('common.time')}</span>
       {hasActions && (
         <span
           className={cn(
@@ -74,11 +76,14 @@ export interface TrackRowProps {
   showAlbum?: boolean;
   showPlayCount?: boolean;
   reserveActionSpace?: boolean;
+  leadingWidthClassName?: string;
   actionsWidthClassName?: string;
   onPlay?: (track: TrackDto) => void;
   onToggleLike?: (track: TrackDto) => void;
   onAddToPlaylist?: (track: TrackDto) => void;
   likeDisabled?: boolean;
+  subtitleExtra?: ReactNode;
+  leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
   actions?: readonly DropdownItem[];
   className?: string;
@@ -93,11 +98,14 @@ export function TrackRow({
   showAlbum = true,
   showPlayCount = true,
   reserveActionSpace = false,
+  leadingWidthClassName,
   actionsWidthClassName,
   onPlay,
   onToggleLike,
   onAddToPlaylist,
   likeDisabled = false,
+  subtitleExtra,
+  leadingSlot,
   trailingSlot,
   actions,
   className,
@@ -126,14 +134,19 @@ export function TrackRow({
     <div
       data-active={isActive ? 'true' : 'false'}
       className={cn(
-        'group flex items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 transition-all duration-200 md:gap-4',
+        'group flex items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 transition-all duration-200 md:gap-5 md:px-4',
         isActive
           ? 'border-[var(--melofy-accent)]/40 bg-gradient-to-r from-[var(--melofy-accent-soft)] to-transparent'
           : 'border-transparent hover:bg-[var(--melofy-surface-hover)]/80',
         className,
       )}
     >
-      <div className="flex w-8 shrink-0 items-center justify-center text-xs font-medium text-[var(--melofy-muted)]">
+      <div
+        className={cn(
+          'flex shrink-0 items-center justify-center text-xs font-medium text-[var(--melofy-muted)]',
+          leadingWidthClassName ?? 'w-8',
+        )}
+      >
         {isPlaying ? (
           <span
             role="img"
@@ -149,10 +162,10 @@ export function TrackRow({
             type="button"
             onClick={() => onPlay(track)}
             aria-label={`Play ${track.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--melofy-text)] transition-transform duration-150 hover:scale-105 hover:bg-[var(--melofy-surface)] active:scale-95"
+            className="inline-flex h-8 min-w-8 items-center justify-center rounded-full text-[var(--melofy-text)] transition-transform duration-150 hover:scale-105 hover:bg-[var(--melofy-surface)] active:scale-95"
           >
             <span className="group-hover:hidden group-focus-within:hidden">
-              {index !== undefined ? String(index + 1).padStart(2, '0') : '▶'}
+              {leadingSlot ?? (index !== undefined ? String(index + 1).padStart(2, '0') : '▶')}
             </span>
             <Play
               className="hidden h-3.5 w-3.5 fill-current group-hover:block group-focus-within:block"
@@ -160,11 +173,13 @@ export function TrackRow({
             />
           </button>
         ) : (
-          <span>{index !== undefined ? String(index + 1).padStart(2, '0') : '·'}</span>
+          <span>
+            {leadingSlot ?? (index !== undefined ? String(index + 1).padStart(2, '0') : '·')}
+          </span>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-[2] items-center gap-3">
+      <div className="flex min-w-0 flex-[1.6] items-center gap-3">
         <img
           src={track.coverUrl ?? PLACEHOLDER_COVER}
           alt={`${track.title} cover`}
@@ -186,11 +201,16 @@ export function TrackRow({
             {track.title}
           </p>
           <p className="truncate text-xs text-[var(--melofy-muted)]">{artistsLabel}</p>
+          {subtitleExtra ? (
+            <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--melofy-muted)]/85">
+              {subtitleExtra}
+            </p>
+          ) : null}
         </div>
       </div>
 
       {showAlbum && (
-        <p className="hidden min-w-0 flex-[1.1] truncate text-xs text-[var(--melofy-muted)] md:block">
+        <p className="hidden min-w-0 flex-1 truncate text-xs text-[var(--melofy-muted)] md:block">
           {track.albumTitle ?? '—'}
         </p>
       )}
@@ -198,13 +218,13 @@ export function TrackRow({
       {showPlayCount && (
         <span
           data-testid={`track-play-count-${track.id}`}
-          className="hidden w-28 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)] sm:block"
+          className="hidden w-24 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)] sm:block"
         >
-          {formatPlayCount(track.playCount)}
+          {formatPlayCountNumber(track.playCount)}
         </span>
       )}
 
-      <span className="w-24 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)]">
+      <span className="w-20 shrink-0 text-center tabular-nums text-xs text-[var(--melofy-muted)]">
         {formatDuration(track.durationMs)}
       </span>
 

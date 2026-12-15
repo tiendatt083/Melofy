@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import type { AdminSection } from '../features/admin/pages/AdminConsolePage.js';
+import type { StudioSection } from '../features/creator/pages/CreatorStudioPage.js';
 import { HomePage } from '../features/home/index.js';
 import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
 import {
@@ -74,6 +75,11 @@ const CreatorStudioPage = lazy(() =>
 const AdminConsolePage = lazy(() =>
   import('../features/admin/pages/AdminConsolePage.js').then((m) => ({
     default: m.AdminConsolePage,
+  })),
+);
+const AdminUserDetailPage = lazy(() =>
+  import('../features/admin/pages/AdminUserDetailPage.js').then((m) => ({
+    default: m.AdminUserDetailPage,
   })),
 );
 const LoginPage = lazy(() =>
@@ -155,6 +161,7 @@ function ConnectedArtistPage() {
       onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
       likedTrackIds={isAdmin ? undefined : likedTrackIds}
       onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+      canFollow={!isAdmin}
     />
   );
 }
@@ -257,11 +264,12 @@ function ConnectedTopMusicPage() {
   );
 }
 
-function ConnectedCreatorStudioPage() {
+function ConnectedCreatorStudioPage({ section = 'artist' }: { section?: StudioSection }) {
   const { playTrack } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
   return (
     <CreatorStudioPage
+      section={section}
       onPlayTrack={playTrack}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
@@ -294,6 +302,18 @@ function ConnectedAdminConsolePage({ section }: { section: AdminSection }) {
   );
 }
 
+function ConnectedAdminUserDetailPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <AdminUserDetailPage
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -317,7 +337,23 @@ export function AppRoutes() {
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
-            <Route path="/studio" element={<ConnectedCreatorStudioPage />} />
+            <Route path="/studio" element={<ConnectedCreatorStudioPage section="artist" />} />
+          </Route>
+
+          <Route element={<RoleGuard allowedRoles={['CREATOR']} />}>
+            <Route path="/studio/artist" element={<Navigate to="/studio" replace />} />
+            <Route
+              path="/studio/albums"
+              element={<ConnectedCreatorStudioPage section="albums" />}
+            />
+            <Route
+              path="/studio/upload"
+              element={<ConnectedCreatorStudioPage section="upload" />}
+            />
+            <Route
+              path="/studio/tracks"
+              element={<ConnectedCreatorStudioPage section="tracks" />}
+            />
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
@@ -330,6 +366,7 @@ export function AppRoutes() {
               element={<ConnectedAdminConsolePage section="creatorRequests" />}
             />
             <Route path="/admin/users" element={<ConnectedAdminConsolePage section="users" />} />
+            <Route path="/admin/users/:id" element={<ConnectedAdminUserDetailPage />} />
           </Route>
         </Route>
       </Route>

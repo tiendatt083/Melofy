@@ -252,13 +252,19 @@ describe('B19 creator studio', () => {
     expect(await db.artist.count()).toBe(0);
   });
 
-  it('uses account Google avatar for artist profile and syncs artist & account avatars on upload', async () => {
+  it('uses account Google avatar for artist and track defaults and syncs avatars on upload', async () => {
     const googleAvatar = 'https://lh3.googleusercontent.com/test-avatar';
     await db.user.update({ where: { id: creator.userId }, data: { avatarUrl: googleAvatar } });
 
     const created = await as(app, creator, 'post', `${C}/artists`).send({ name: 'Google Avatar' });
     expect(created.status).toBe(201);
     expect(created.body.data.coverUrl).toBe(googleAvatar);
+
+    const uploadedTrack = await as(app, creator, 'post', `${C}/tracks`)
+      .field('title', 'Google Avatar Single')
+      .attach('audio', MP3, { filename: 'g.mp3', contentType: 'audio/mpeg' });
+    expect(uploadedTrack.status).toBe(201);
+    expect(uploadedTrack.body.data.coverUrl).toBe(googleAvatar);
 
     const updatedAvatar = await as(app, creator, 'patch', '/api/v1/users/me/avatar').attach(
       'avatar',
@@ -274,5 +280,13 @@ describe('B19 creator studio', () => {
     );
     expect(refreshedPublic.status).toBe(200);
     expect(refreshedPublic.body.data.artist.coverUrl).toBe(updatedAvatar.body.data.avatarUrl);
+    const refreshedTrack = await as(
+      app,
+      null,
+      'get',
+      `/api/v1/music/tracks/${uploadedTrack.body.data.id}`,
+    );
+    expect(refreshedTrack.status).toBe(200);
+    expect(refreshedTrack.body.data.coverUrl).toBe(updatedAvatar.body.data.avatarUrl);
   });
 });

@@ -4,6 +4,7 @@ import type {
   AdminArtistDetailDto,
   AdminArtistSummaryDto,
   AdminTrackModerationDto,
+  AdminUserDetailDto,
   AlbumDto,
   ApiError,
   ArtistDto,
@@ -557,7 +558,8 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     const rest = path.slice('/music/artists/'.length);
     if (rest.endsWith('/albums')) {
       const id = decodeURIComponent(rest.slice(0, -'/albums'.length));
-      const artist = findDemoArtistById(id);
+      const artist =
+        state.artists.find((a) => a.id === id && a.status !== 'HIDDEN') ?? findDemoArtistById(id);
       if (!artist) {
         throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
       }
@@ -565,7 +567,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       if (!paging) {
         throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
       }
-      const albums = DEMO_ALBUMS.filter((a) => a.artistIds.includes(artist.id));
+      const albums = state.albums.filter(
+        (a) => a.status !== 'HIDDEN' && a.artistIds.includes(artist.id),
+      );
       const page = paginate(albums, paging.limit, paging.offset);
       return buildSuccessResponse(config, 200, {
         success: true,
@@ -574,11 +578,21 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
       });
     }
     const id = decodeURIComponent(rest);
-    const artist = findDemoArtistById(id);
+    const artist =
+      state.artists.find((a) => a.id === id && a.status !== 'HIDDEN') ?? findDemoArtistById(id);
     if (!artist) {
       throw buildErrorResponse(config, 404, 'ARTIST_NOT_FOUND', 'Artist not found');
     }
-    return buildSuccessResponse(config, 200, { success: true, data: artist });
+    const followBonus = state.followedArtists.filter(
+      (entry) => entry.artist.id === artist.id,
+    ).length;
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: {
+        ...artist,
+        followerCount: (artist.followerCount ?? 0) + followBonus,
+      },
+    });
   }
 
   if (method === 'GET' && path === '/music/albums') {
@@ -948,6 +962,86 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
     }
   }
 
+  // --- Followed Artists ---
+  if (method === 'GET' && path === '/library/following') {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    const paging = parseLimitOffset(params);
+    if (!paging) throw buildErrorResponse(config, 400, 'VALIDATION_ERROR', 'Invalid pagination');
+    const page = paginate(state.followedArtists, paging.limit, paging.offset);
+    return buildSuccessResponse(config, 200, {
+      success: true,
+      data: page.items,
+      pagination: { limit: page.limit, offset: page.offset, hasMore: page.hasMore },
+    });
+  }
+
+  if (path.startsWith('/library/following/artists/')) {
+    const authErr = requireAuth(config, method);
+    if (authErr) throw authErr;
+    const artistId = decodeURIComponent(path.slice('/library/following/artists/'.length));
+    const artist =
+      state.artists.find((a) => a.id === artistId && a.status !== 'HIDDEN') ??
+      findDemoArtistById(artistId);
+    const baseFollowers = artist?.followerCount ?? 0;
+
+    if (method === 'GET') {
+      const entry = state.followedArtists.find((item) => item.artist.id === artistId);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: {
+          following: Boolean(entry),
+          artistId,
+          followerCount: artist ? baseFollowers + (entry ? 1 : 0) : 0,
+          followedAt: entry?.followedAt ?? null,
+        },
+      });
+    }
+    if (method === 'PUT') {
+      if (!artist) {
+        throw buildErrorResponse(config, 422, 'INVALID_ARTIST', 'Unknown artist');
+      }
+      if (artist.ownerUserId && artist.ownerUserId === state.authenticatedUser?.id) {
+        throw buildErrorResponse(
+          config,
+          409,
+          'SELF_FOLLOW_FORBIDDEN',
+          'You cannot follow your own artist profile',
+        );
+      }
+      let entry = state.followedArtists.find((item) => item.artist.id === artistId);
+      if (!entry) {
+        entry = {
+          id: nextMockUuid(),
+          followedAt: new Date().toISOString(),
+          artist: { ...artist, followerCount: baseFollowers + 1 },
+        };
+        state.followedArtists.unshift(entry);
+      }
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: {
+          following: true,
+          artistId,
+          followerCount: baseFollowers + 1,
+          followedAt: entry.followedAt,
+        },
+      });
+    }
+    if (method === 'DELETE') {
+      state.followedArtists = state.followedArtists.filter((item) => item.artist.id !== artistId);
+      return buildSuccessResponse(config, 200, {
+        success: true,
+        data: {
+          following: false,
+          artistId,
+          followerCount: baseFollowers,
+          followedAt: null,
+        },
+      });
+    }
+  }
+
   // --- History ---
   if (path === '/history') {
     const authErr = requireAuth(config, method);
@@ -1309,7 +1403,9 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           title: parsed.data.title,
           artistIds: [artist.id],
           artistNames: [artist.name],
-          coverUrl: cover ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}` : null,
+          coverUrl: cover
+            ? `/api/v1/media/covers/${encodeURIComponent(cover.name)}`
+            : (state.authenticatedUser?.avatarUrl ?? artist.coverUrl ?? null),
           releaseDate: parsed.data.releaseDate ?? null,
           totalTracks: assignedCount,
           ownerUserId: state.authenticatedUser!.id,
@@ -1486,8 +1582,17 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         if (role !== 'CREATOR') {
           throw buildErrorResponse(config, 403, 'FORBIDDEN', 'Creator role required');
         }
-        const parsed = CreatorTrackPatchSchema.safeParse(parsedBody);
-        if (!parsed.success) {
+        const fields =
+          parsedBody instanceof FormData
+            ? readFormFields(parsedBody)
+            : ((parsedBody ?? {}) as Record<string, unknown>);
+        const cover =
+          parsedBody instanceof FormData && fields.cover instanceof File ? fields.cover : null;
+        const parsed = CreatorTrackPatchSchema.safeParse({
+          ...(typeof fields.title === 'string' ? { title: fields.title } : {}),
+          ...(typeof fields.trackNumber === 'number' ? { trackNumber: fields.trackNumber } : {}),
+        });
+        if (!parsed.success && !cover) {
           throw buildErrorResponse(
             config,
             400,
@@ -1496,12 +1601,13 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
           );
         }
         const target = state.tracks[idx]!;
+        const nextTitle = parsed.success ? parsed.data.title : undefined;
+        const nextTrackNumber = parsed.success ? parsed.data.trackNumber : undefined;
         const updated: TrackDto = {
           ...target,
-          ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
-          ...(parsed.data.trackNumber !== undefined
-            ? { trackNumber: parsed.data.trackNumber }
-            : {}),
+          ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+          ...(nextTrackNumber !== undefined ? { trackNumber: nextTrackNumber } : {}),
+          ...(cover ? { coverUrl: `/api/v1/media/covers/${encodeURIComponent(cover.name)}` } : {}),
         };
         state.tracks[idx] = updated;
         return buildSuccessResponse(config, 200, { success: true, data: updated });
@@ -1837,6 +1943,29 @@ export const contractMockAdapter: AxiosAdapter = async (config) => {
         data: paged.items,
         pagination: { limit: paged.limit, offset: paged.offset, hasMore: paged.hasMore },
       });
+    }
+
+    if (method === 'GET' && path.startsWith('/admin/users/')) {
+      const userId = decodeURIComponent(path.slice('/admin/users/'.length));
+      const targetUser = state.adminUsers.find((u) => u.id === userId);
+      if (!targetUser) {
+        throw buildErrorResponse(config, 404, 'USER_NOT_FOUND', 'User not found');
+      }
+      const ownedArtists = state.artists.filter((a) => a.ownerUserId === userId);
+      const ownedAlbums = state.albums.filter((a) => a.ownerUserId === userId);
+      const ownedTracks = state.tracks.filter((t) => t.ownerUserId === userId);
+      const latestReq = state.adminCreatorRequests.find((r) => r.userId === userId) ?? null;
+      const detail: AdminUserDetailDto = {
+        user: targetUser,
+        artists: ownedArtists,
+        albums: ownedAlbums,
+        tracks: ownedTracks,
+        playlistCount: state.playlists.length,
+        likedTrackCount: state.liked.length,
+        followingCount: state.followedArtists.length,
+        latestCreatorRequest: latestReq,
+      };
+      return buildSuccessResponse(config, 200, { success: true, data: detail });
     }
 
     if (method === 'PATCH' && path.startsWith('/admin/users/') && path.endsWith('/role')) {

@@ -117,6 +117,7 @@ export interface ArtistDto {
   coverUrl: string | null;
   status?: TrackStatus;
   ownerUserId?: string | null;
+  followerCount?: number;
 }
 
 export interface HomeHeroDto {
@@ -216,6 +217,19 @@ export interface LikedTrackEntryDto {
   track: TrackDto;
 }
 
+export interface ArtistFollowStateDto {
+  following: boolean;
+  artistId: string;
+  followerCount: number;
+  followedAt: string | null;
+}
+
+export interface FollowedArtistEntryDto {
+  id: string;
+  followedAt: string;
+  artist: ArtistDto;
+}
+
 export interface PlaybackHistoryItemDto {
   id: string;
   trackId: string;
@@ -268,8 +282,21 @@ export interface AdminAlbumDetailDto {
 export interface AdminUserDto {
   id: string;
   displayName: string;
+  artistName?: string | null;
   avatarUrl: string | null;
   role: UserRole;
   createdAt: string;
   trackCount: number;
+  albumCount: number;
+}
+
+export interface AdminUserDetailDto {
+  user: AdminUserDto;
+  artists: ArtistDto[];
+  albums: AlbumDto[];
+  tracks: TrackDto[];
+  playlistCount: number;
+  likedTrackCount: number;
+  followingCount: number;
+  latestCreatorRequest: CreatorRequestDto | null;
 }

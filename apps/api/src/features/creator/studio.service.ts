@@ -155,6 +155,16 @@ export async function updateArtist(
           where: { id: current.ownerUserId },
           data: { avatarUrl: nextCoverUrl },
         });
+        const matchedCovers = [current.coverUrl, previousOwnerAvatar].filter((url): url is string =>
+          Boolean(url),
+        );
+        await tx.track.updateMany({
+          where: {
+            ownerUserId: current.ownerUserId,
+            OR: [{ coverUrl: null }, ...matchedCovers.map((url) => ({ coverUrl: url }))],
+          },
+          data: { coverUrl: nextCoverUrl },
+        });
       }
       const replaced = nextCoverUrl
         ? await collectDeletableMedia(tx, [], [current.coverUrl, previousOwnerAvatar])
@@ -477,16 +487,32 @@ export async function uploadTrack(
   );
 }
 
-/** Title and number only: `status` belongs to Admin moderation and is never writable here. */
+/** Title, trackNumber, and optional cover image: `status` belongs to Admin moderation. */
 export async function updateTrack(
   db: Database,
+  media: MediaContext,
   actor: Actor,
   id: string,
   input: { title?: string; trackNumber?: number },
+  cover?: MediaUpload,
 ): Promise<TrackDto> {
-  const { count } = await db.track.updateMany({ where: { id, ...scope(actor) }, data: input });
-  if (count === 0) throw notFound.track();
-  return toTrackDto(await db.track.findUniqueOrThrow({ where: { id }, include: trackInclude }));
+  return withMedia(media, [cover], (urls) =>
+    db.$transaction(async (tx) => {
+      const current = await tx.track.findFirst({ where: { id, ...scope(actor) } });
+      if (!current) throw notFound.track();
+      const nextCoverUrl = urls[0];
+      const row = await tx.track.update({
+        where: { id },
+        data: { ...input, ...(nextCoverUrl ? { coverUrl: nextCoverUrl } : {}) },
+        include: trackInclude,
+      });
+      const replaced =
+        nextCoverUrl && current.coverUrl && current.coverUrl !== nextCoverUrl
+          ? await collectDeletableMedia(tx, [], [current.coverUrl])
+          : [];
+      return { result: toTrackDto(row), replaced };
+    }),
+  );
 }
 
 export async function deleteTrack(

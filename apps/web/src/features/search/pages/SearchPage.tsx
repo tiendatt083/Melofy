@@ -382,6 +382,7 @@ export function SearchPage({
                             src={track.coverUrl ?? '/assets/covers/melofy-placeholder.svg'}
                             alt={`${track.title} cover`}
                             loading="lazy"
+                            referrerPolicy="no-referrer"
                             onError={(event) => {
                               event.currentTarget.src = '/assets/covers/melofy-placeholder.svg';
                             }}

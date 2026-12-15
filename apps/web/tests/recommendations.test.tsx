@@ -90,6 +90,7 @@ describe('A26 Home "Recommended for you"', () => {
     expect(within(section).getByText('#')).toBeInTheDocument();
     expect(within(section).getByText('Track')).toBeInTheDocument();
     expect(within(section).getByText('Album')).toBeInTheDocument();
+    expect(within(section).getByText('Plays')).toBeInTheDocument();
     expect(within(section).getByText('Time')).toBeInTheDocument();
     expect(within(section).getAllByText('Popular on Melofy').length).toBeGreaterThan(0);
     expect(within(section).queryByText(/%/)).not.toBeInTheDocument();

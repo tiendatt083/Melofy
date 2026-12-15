@@ -140,6 +140,10 @@ export type PlayerAction =
       shuffledOrder?: readonly string[];
     }
   | {
+      type: 'HYDRATE_STATE';
+      state: Partial<PlayerState>;
+    }
+  | {
       type: 'RESET';
     };
 

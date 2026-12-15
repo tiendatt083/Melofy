@@ -388,7 +388,7 @@ describe('A02 Design system & reusable components', () => {
       'href',
       '/artist/demo-artist-001',
     );
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.getByTestId(`track-play-count-${SAMPLE_TRACK.id}`)).toHaveTextContent(/^1,480$/);
 
     const artistImg = screen.getByAltText('Luna Collective');
     expect(artistImg).toHaveAttribute('src', '/assets/covers/melofy-placeholder.svg');

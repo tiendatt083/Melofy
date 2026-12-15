@@ -102,7 +102,6 @@ export function TopMusicPage({
 
   const chartType = parseChartType(searchParams.get('type'));
   const timeRange = parseTimeRange(searchParams.get('range'));
-  const topActionsWidthClass = onToggleLikeTrack ? 'w-[128px]' : 'w-[96px]';
 
   const {
     tracks,
@@ -172,7 +171,6 @@ export function TopMusicPage({
         as="h1"
         eyebrow={t('top.eyebrow')}
         title={t('top.title')}
-        subtitle={t('top.subtitle')}
         action={
           chartType === 'tracks' && trackDtos.length > 0 && onPlayAll ? (
             <TooltipIconButton
@@ -243,7 +241,7 @@ export function TopMusicPage({
             <TrackListHeader
               hasActions
               actionsLabel={t('common.actions')}
-              actionsWidthClassName={topActionsWidthClass}
+              leadingWidthClassName="w-11"
             />
 
             <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
@@ -277,17 +275,8 @@ export function TopMusicPage({
                     index={item.rank - 1}
                     showAlbum
                     reserveActionSpace
-                    actionsWidthClassName={topActionsWidthClass}
-                    isActive={isCurrent}
-                    isPlaying={isCurrent && isPlayerPlaying}
-                    isLiked={likedTrackIds?.has(item.track.id) ?? false}
-                    onPlay={
-                      onPlayTrack ? (selected) => onPlayTrack(selected, trackDtos) : undefined
-                    }
-                    onToggleLike={onToggleLikeTrack}
-                    onAddToPlaylist={onAddTrackToPlaylist}
-                    actions={extraActions.length > 0 ? extraActions : undefined}
-                    trailingSlot={
+                    leadingWidthClassName="w-11"
+                    leadingSlot={
                       <span
                         title={
                           item.periodPlayCount !== item.track.playCount
@@ -298,6 +287,15 @@ export function TopMusicPage({
                         <Badge tone={item.rank <= 3 ? 'accent' : 'neutral'}>#{item.rank}</Badge>
                       </span>
                     }
+                    isActive={isCurrent}
+                    isPlaying={isCurrent && isPlayerPlaying}
+                    isLiked={likedTrackIds?.has(item.track.id) ?? false}
+                    onPlay={
+                      onPlayTrack ? (selected) => onPlayTrack(selected, trackDtos) : undefined
+                    }
+                    onToggleLike={onToggleLikeTrack}
+                    onAddToPlaylist={onAddTrackToPlaylist}
+                    actions={extraActions.length > 0 ? extraActions : undefined}
                   />
                 );
               })}

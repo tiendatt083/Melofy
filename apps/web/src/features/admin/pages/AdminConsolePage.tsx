@@ -47,10 +47,9 @@ export function AdminConsolePage({
     loadUsers: section === 'users',
   });
 
-  const sectionHeader: Record<AdminSection, { title: string; subtitle: string }> = {
+  const sectionHeader: Record<AdminSection, { title: string; subtitle?: string }> = {
     tracks: {
       title: t('admin.moderationTitle'),
-      subtitle: t('admin.moderationDesc'),
     },
     albums: {
       title: t('admin.albumsTitle'),
@@ -76,7 +75,9 @@ export function AdminConsolePage({
             {t('admin.eyebrow')}
           </p>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{currentHeader.title}</h1>
-          <p className="text-sm text-[var(--melofy-muted)]">{currentHeader.subtitle}</p>
+          {currentHeader.subtitle ? (
+            <p className="text-sm text-[var(--melofy-muted)]">{currentHeader.subtitle}</p>
+          ) : null}
         </div>
 
         <Badge tone="accent">

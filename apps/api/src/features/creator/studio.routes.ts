@@ -1,8 +1,4 @@
-import {
-  CreatorAlbumUpsertSchema,
-  CreatorArtistUpsertSchema,
-  CreatorTrackPatchSchema,
-} from '@melofy/shared';
+import { CreatorAlbumUpsertSchema, CreatorArtistUpsertSchema } from '@melofy/shared';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/app-error.js';
@@ -57,6 +53,12 @@ const trackCreate = z
     trackNumber: positiveInt.optional(),
     // ponytail: accepted for the contract, but the duration decoded from the file wins.
     durationMs: positiveInt.optional(),
+  })
+  .strict();
+const trackPatch = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    trackNumber: positiveInt.optional(),
   })
   .strict();
 
@@ -157,8 +159,12 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     res.status(201).json(ok(track));
   };
   const updateTrack: RequestHandler = async (req, res) => {
-    const input = CreatorTrackPatchSchema.parse(req.body ?? {});
-    res.json(ok(await studio.updateTrack(requireDb(db), actorOf(res), idOf(req), input)));
+    const input = trackPatch.parse(req.body ?? {});
+    const cover = coverOf(req);
+    if (Object.keys(input).length === 0 && !cover) throw noChanges();
+    res.json(
+      ok(await studio.updateTrack(requireDb(db), media, actorOf(res), idOf(req), input, cover)),
+    );
   };
 
   const cover = parseUpload(['cover']);
@@ -180,7 +186,7 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     parseUpload(['audio', 'cover']),
     uploadTrack,
   );
-  router.patch('/tracks/:id', creatorOnly, guard.csrf, updateTrack);
+  router.patch('/tracks/:id', creatorOnly, guard.uploadCsrf, cover, updateTrack);
   router.delete('/tracks/:id', guard.csrf, remove(studio.deleteTrack));
   return router;
 }

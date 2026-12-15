@@ -15,11 +15,11 @@ import { cn } from '../shared/utils/cn.js';
 function SidebarLink({ item }: { item: NavItem }) {
   const { t } = useTranslation();
   const Icon = item.icon;
-  const label = t(item.labelKey);
+  const label = t(item.labelKey, { defaultValue: item.label });
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/'}
+      end={item.to === '/' || item.to === '/studio'}
       title={label}
       aria-label={label}
       className={({ isActive }) =>
@@ -104,7 +104,7 @@ export function Sidebar() {
             </p>
             <ul className="space-y-1">
               {visibleRoleItems.map((item) => (
-                <li key={item.to}>
+                <li key={`${item.to}-${item.labelKey}`}>
                   <SidebarLink item={item} />
                 </li>
               ))}

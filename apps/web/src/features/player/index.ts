@@ -57,6 +57,14 @@ export {
   type HistoryCreatePayload,
 } from './services/historyApi.js';
 export {
+  MAX_PERSISTED_QUEUE_ITEMS,
+  PLAYBACK_STORAGE_KEY_PREFIX,
+  getPlaybackStorageKey,
+  loadPersistedPlayerState,
+  parsePersistedPlayerState,
+  savePersistedPlayerState,
+} from './services/playbackStorage.js';
+export {
   DEFAULT_PLAYER_VOLUME,
   INITIAL_PLAYER_STATE,
   PREVIOUS_RESTART_THRESHOLD_MS,

@@ -94,7 +94,7 @@ describe('A19 Recently Played', () => {
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Dec 1, 2026' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent('1,480 plays');
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
 
     await user.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByRole('heading', { name: 'Dec 1, 2026' })).toBeInTheDocument();

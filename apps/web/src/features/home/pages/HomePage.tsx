@@ -1,12 +1,20 @@
 import type { AlbumDto, TrackDto } from '@melofy/shared';
-import { Compass, Disc3, Heart, ListMusic, MoreHorizontal, Play, Sparkles } from 'lucide-react';
+import {
+  Compass,
+  Disc3,
+  Headphones,
+  Heart,
+  ListMusic,
+  MoreHorizontal,
+  Play,
+  Sparkles,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   AlbumCard,
   AlbumCardSkeleton,
   ArtistCard,
-  Badge,
   Button,
   Dropdown,
   EmptyState,
@@ -20,7 +28,7 @@ import {
 } from '../../../shared/components/index.js';
 import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
 import { cn } from '../../../shared/utils/cn.js';
-import { formatDuration, formatPlayCount } from '../../../shared/utils/format.js';
+import { formatPlayCount } from '../../../shared/utils/format.js';
 import {
   fetchForYou,
   RecommendationSection,
@@ -193,7 +201,12 @@ export function HomePage({
                 >
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden bg-[var(--melofy-surface-muted)]">
                     {track.coverUrl ? (
-                      <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={track.coverUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       <Disc3 className="h-5 w-5 text-[var(--melofy-muted)]" aria-hidden="true" />
                     )}
@@ -223,7 +236,6 @@ export function HomePage({
         <RecommendationSection
           headingId="home-recommended-for-you"
           title="Recommended for you"
-          subtitle="Based on what you and other listeners like, add to playlists and play."
           state={forYou}
           onPlay={onPlayTrack}
         />
@@ -255,11 +267,7 @@ export function HomePage({
       {tracks.length > 0 && (
         <>
           <section aria-labelledby="home-fresh-picks" className="space-y-4">
-            <SectionHeader
-              headingId="home-fresh-picks"
-              title={t('home.freshPicks')}
-              action={<Badge tone="demo">{t('home.catalogPicks')}</Badge>}
-            />
+            <SectionHeader headingId="home-fresh-picks" title={t('home.freshPicks')} />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {tracks.map((track, index) => {
@@ -287,6 +295,7 @@ export function HomePage({
                         src={track.coverUrl ?? '/assets/covers/melofy-placeholder.svg'}
                         alt={`${track.title} cover`}
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                         onError={(event) => {
                           event.currentTarget.src = '/assets/covers/melofy-placeholder.svg';
                         }}
@@ -309,8 +318,6 @@ export function HomePage({
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--melofy-muted)]">
                         <span className="tabular-nums">#{String(index + 1).padStart(2, '0')}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{formatDuration(track.durationMs)}</span>
                       </div>
 
                       <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
@@ -319,9 +326,11 @@ export function HomePage({
                       <p className="truncate text-xs text-[var(--melofy-muted)]">{artistsLabel}</p>
                       <p
                         data-testid={`track-play-count-${track.id}`}
-                        className="truncate text-[11px] tabular-nums text-[var(--melofy-muted)]/85"
+                        aria-label={formatPlayCount(track.playCount)}
+                        className="inline-flex items-center gap-1 truncate text-[11px] tabular-nums text-[var(--melofy-muted)]/85"
                       >
-                        {formatPlayCount(track.playCount)}
+                        <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{track.playCount.toLocaleString()}</span>
                       </p>
                     </div>
 
