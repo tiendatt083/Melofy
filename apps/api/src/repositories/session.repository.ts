@@ -1,7 +1,7 @@
 import type { UserRole } from '@melofy/shared';
 import type { DbClient } from '../db/prisma.js';
 
-interface SessionRecord {
+export interface SessionRecord {
   id: string;
   userId: string;
   expiresAt: Date;

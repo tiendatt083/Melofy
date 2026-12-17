@@ -13,7 +13,7 @@ export function createPreferencesRouter({ config, db }: FeatureDeps): Router {
     const row = await requireDb(db).userPreferences.findUnique({
       where: { userId: sessionOf(res).userId },
     });
-    // Missing row reads as the schema default; PATCH creates it.
+    // ponytail: a missing row reads as the schema default; PATCH creates it.
     const dto: PreferencesDto = row
       ? { theme: row.theme, updatedAt: row.updatedAt.toISOString() }
       : { theme: 'SYSTEM' };

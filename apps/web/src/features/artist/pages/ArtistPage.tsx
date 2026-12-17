@@ -1,4 +1,4 @@
-import type { AlbumDto, TrackDto } from '@melofy/shared';
+import type { AlbumDto, ArtistDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -20,13 +20,14 @@ import { useOptionalFollowedArtists } from '../../library/index.js';
 import { ArtistHeader } from '../components/ArtistHeader.js';
 import { useArtistDetail } from '../hooks/useArtistDetail.js';
 
-interface ArtistPageProps {
+export interface ArtistPageProps {
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onPlayAlbum?: (album: AlbumDto) => void;
   onAddTrackToPlaylist?: (track: TrackDto) => void;
   likedTrackIds?: ReadonlySet<string>;
   onToggleLikeTrack?: (track: TrackDto) => void;
   canFollow?: boolean;
+  onToggleFollowArtist?: (artist: ArtistDto) => void;
 }
 
 function ArtistSkeleton() {
@@ -70,6 +71,7 @@ export function ArtistPage({
   likedTrackIds,
   onToggleLikeTrack,
   canFollow = true,
+  onToggleFollowArtist,
 }: ArtistPageProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
@@ -154,7 +156,7 @@ export function ArtistPage({
     Boolean(user?.id) &&
     Boolean(artist.ownerUserId) &&
     artist.ownerUserId === user?.id;
-  const followHandler = followedCtx?.toggleFollow;
+  const followHandler = onToggleFollowArtist ?? followedCtx?.toggleFollow;
   const showFollowButton = canFollow && !isOwnArtist && Boolean(followHandler);
 
   return (

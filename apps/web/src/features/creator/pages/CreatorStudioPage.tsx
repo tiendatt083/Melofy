@@ -14,8 +14,9 @@ import { UploadTrackForm } from '../components/UploadTrackForm.js';
 import { useCreatorStudio } from '../hooks/useCreatorStudio.js';
 
 export type StudioSection = 'artist' | 'albums' | 'upload' | 'tracks';
+export type StudioTab = StudioSection;
 
-interface CreatorStudioPageProps {
+export interface CreatorStudioPageProps {
   section?: StudioSection;
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;

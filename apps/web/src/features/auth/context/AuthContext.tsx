@@ -259,7 +259,7 @@ export function useAuth(): AuthContextValue {
 }
 
 /**
- * Optional read hook safe even when mounted under `<AuthSessionProvider>`.
+ * Optional read hook safe even in tests that inject a lightweight `<AuthSessionProvider>`.
  */
 export function useOptionalAuth(): AuthContextValue | null {
   return useContext(AuthContext);

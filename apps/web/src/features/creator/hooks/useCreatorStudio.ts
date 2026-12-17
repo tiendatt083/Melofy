@@ -11,7 +11,7 @@ import {
   fetchCreatorTracks,
 } from '../services/creatorApi.js';
 
-interface UseCreatorStudioResult {
+export interface UseCreatorStudioResult {
   artists: ArtistDto[];
   albums: AlbumDto[];
   tracks: TrackDto[];
@@ -19,6 +19,7 @@ interface UseCreatorStudioResult {
   error: ApiClientError | null;
   refetch: () => void;
   upsertArtist: (artist: ArtistDto) => void;
+  removeArtist: (artistId: string) => void;
   upsertAlbum: (album: AlbumDto) => void;
   removeAlbum: (albumId: string) => void;
   addTrack: (track: TrackDto) => void;
@@ -95,6 +96,21 @@ export function useCreatorStudio(): UseCreatorStudioResult {
           : album,
       ),
     );
+  }, []);
+
+  const removeArtist = useCallback((artistId: string) => {
+    setArtists((prev) => prev.filter((item) => item.id !== artistId));
+    setAlbums((prev) => {
+      const removedAlbumIds = new Set(
+        prev.filter((album) => album.artistIds.includes(artistId)).map((album) => album.id),
+      );
+      if (removedAlbumIds.size > 0) {
+        setTracks((prevTracks) =>
+          prevTracks.filter((track) => !(track.albumId && removedAlbumIds.has(track.albumId))),
+        );
+      }
+      return prev.filter((album) => !album.artistIds.includes(artistId));
+    });
   }, []);
 
   const upsertAlbum = useCallback(
@@ -202,6 +218,7 @@ export function useCreatorStudio(): UseCreatorStudioResult {
     error,
     refetch,
     upsertArtist,
+    removeArtist,
     upsertAlbum,
     removeAlbum,
     addTrack,

@@ -37,13 +37,13 @@ export const artistInclude = {
   _count: { select: { followers: true } },
 } satisfies Prisma.ArtistInclude;
 
-type TrackRow = Prisma.TrackGetPayload<{ include: typeof trackInclude }>;
-type AlbumRow = Prisma.AlbumGetPayload<object> & {
+export type TrackRow = Prisma.TrackGetPayload<{ include: typeof trackInclude }>;
+export type AlbumRow = Prisma.AlbumGetPayload<object> & {
   artists: readonly { artist: { id: string; name: string; coverUrl?: string | null } }[];
   owner?: { avatarUrl?: string | null } | null;
   _count: { tracks: number };
 };
-type ArtistRow = Prisma.ArtistGetPayload<object> & {
+export type ArtistRow = Prisma.ArtistGetPayload<object> & {
   owner?: { avatarUrl: string | null } | null;
   _count?: { followers?: number; albums?: number; tracks?: number };
 };
@@ -174,16 +174,19 @@ export async function findTracksInOrder(db: DbClient, ids: string[]): Promise<Tr
 }
 
 /** Artists ranked by the summed play count of their PUBLISHED tracks (all time). */
-export async function topArtistIdsAllTime(db: DbClient, slice: Slice): Promise<string[]> {
-  const rows = await db.$queryRaw<{ artist_id: string }[]>`
-    SELECT ta.artist_id
+export async function topArtistIdsAllTime(
+  db: DbClient,
+  slice: Slice,
+): Promise<{ artistId: string; plays: number }[]> {
+  const rows = await db.$queryRaw<{ artist_id: string; plays: bigint }[]>`
+    SELECT ta.artist_id, SUM(t.play_count)::bigint AS plays
     FROM track_artists ta
     JOIN tracks t ON t.id = ta.track_id AND t.status = 'PUBLISHED'
     JOIN artists a ON a.id = ta.artist_id AND a.status = 'PUBLISHED'
     GROUP BY ta.artist_id, a.name
-    ORDER BY SUM(t.play_count) DESC, a.name ASC, ta.artist_id ASC
+    ORDER BY plays DESC, a.name ASC, ta.artist_id ASC
     LIMIT ${slice.take} OFFSET ${slice.skip}`;
-  return rows.map((row) => row.artist_id);
+  return rows.map((row) => ({ artistId: row.artist_id, plays: Number(row.plays) }));
 }
 
 /** Album with the most plays across its PUBLISHED tracks (Home hero). */

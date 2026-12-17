@@ -1,6 +1,7 @@
 import { sanitizeReturnTo } from '@melofy/shared';
 
 export type OAuthProviderSlug = 'google';
+export type OAuthIntent = 'login';
 
 export interface SanitizedOAuthErrorInfo {
   code: string;

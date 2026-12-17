@@ -9,12 +9,15 @@ const TOKEN_EXCHANGE_TIMEOUT_MS = 10_000;
 
 const tokenResponseSchema = z.object({ id_token: z.string().min(1) });
 
+/** Network edge of the Google OIDC flow; tests replace it with a local signer. */
 export interface GoogleOidcClient {
+  /** Exchanges the authorization code (with its PKCE verifier) for a raw ID token. */
   exchangeCode(input: {
     code: string;
     codeVerifier: string;
     config: GoogleOAuthConfig;
   }): Promise<string>;
+  /** Google's signing keys, used by `jwtVerify`. */
   keys: JWTVerifyGetKey;
 }
 

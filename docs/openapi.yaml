@@ -1,0 +1,2880 @@
+openapi: 3.0.3
+info:
+  title: Melofy API
+  version: 2.1.0
+  description: >
+    Contract v2.0.0 (CR-001) REST API for Melofy — self-hosted audio streaming,
+    4-role RBAC (Guest, USER, CREATOR, ADMIN), playlists, likes, playback history,
+    and Guest + User play counting. v2.1.0 (CR-002) adds listening-based track
+    recommendations (additive).
+servers:
+  - url: /api/v1
+    description: Same-origin API prefix (Vite proxy locally, Vercel rewrite in production)
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Users
+  - name: Music
+  - name: Media
+  - name: Playlists
+  - name: Library
+  - name: History
+  - name: Recommendations
+  - name: Preferences
+  - name: Creator
+  - name: Admin
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Service health and readiness probe
+      responses:
+        '200':
+          description: Service ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSuccessResponse'
+              example:
+                success: true
+                data:
+                  status: ok
+                  readiness:
+                    catalog: ready
+                    database: ready
+                  timestamp: '2026-12-04T00:00:00.000Z'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/providers:
+    get:
+      tags: [Auth]
+      summary: Public feature flags for available authentication providers
+      responses:
+        '200':
+          description: Provider availability flags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvidersSuccessResponse'
+              example:
+                success: true
+                data:
+                  googleEnabled: false
+                  devDemoAuthEnabled: false
+
+  /auth/google:
+    get:
+      tags: [Auth]
+      summary: Start Google OIDC login flow
+      parameters:
+        - $ref: '#/components/parameters/ReturnToQuery'
+      responses:
+        '302':
+          description: Redirect to Google OIDC authorization endpoint
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '503':
+          $ref: '#/components/responses/FeatureDisabled'
+
+  /auth/google/callback:
+    get:
+      tags: [Auth]
+      summary: Handle Google OIDC callback and redirect to /auth/result
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to frontend /auth/result without tokens in URL
+          headers:
+            Location:
+              schema:
+                type: string
+
+  /auth/dev-demo:
+    post:
+      tags: [Auth]
+      summary: Local/test-only seeded demo sign-in (disabled in production)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                userSlot:
+                  type: string
+                  enum: [primary, secondary]
+                  default: primary
+      responses:
+        '200':
+          description: Authenticated test session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user, connected providers, preferences and CSRF token
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+              example:
+                success: true
+                data:
+                  id: '550e8400-e29b-41d4-a716-446655440000'
+                  displayName: 'Melofy Demo User'
+                  avatarUrl: null
+                  role: 'USER'
+                  creatorRequestStatus: null
+                  providers: ['GOOGLE']
+                  connected:
+                    google: true
+                  preferences:
+                    theme: 'SYSTEM'
+                  csrfToken: 'csrf_sample_session_token'
+                  lastAuthenticatedAt: '2026-12-04T00:00:00.000Z'
+                  reauthRequiredForDelete: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current session and clear cookie
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Current user profile (same payload as GET /auth/me)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Users]
+      summary: Permanently delete authenticated account and cascade all owned records
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [confirmText]
+              properties:
+                confirmText:
+                  type: string
+                  enum: ['DELETE']
+      responses:
+        '204':
+          description: Account deleted and session cleared
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /music/home:
+    get:
+      tags: [Music]
+      summary: Get curated Home discovery sections from PUBLISHED catalog tracks, albums, and artists
+      responses:
+        '200':
+          description: Home catalog sections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeSuccessResponse'
+
+  /music/search:
+    get:
+      tags: [Music]
+      summary: Search PUBLISHED tracks, artists, and albums
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/SearchType'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - $ref: '#/components/parameters/OffsetQuery'
+        - name: tracksOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: artistsOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: albumsOffset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Grouped search results containing only requested groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /music/tracks/{id}:
+    get:
+      tags: [Music]
+      summary: Get track detail by ID (PUBLISHED for public; HIDDEN hidden unless owner/ADMIN)
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '200':
+          description: Track DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/tracks/{id}/play:
+    post:
+      tags: [Music]
+      summary: Record a guest/anonymous play event (session-deduped & rate-limited) and increment playCount
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [playbackSessionId]
+              properties:
+                playbackSessionId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Playback session already counted (deduplicated; counted=false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPlaySuccessResponse'
+        '201':
+          description: New playback session counted and playCount incremented (counted=true)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPlaySuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /music/tracks/{id}/similar:
+    get:
+      tags: [Music, Recommendations]
+      summary: Tracks similar to a PUBLISHED track, based on co-listening (public, rate-limited)
+      description: >-
+        Item-based collaborative filtering over likes, playlist adds and signed-in playback history
+        (Guest plays excluded). A co_listened pair needs at least 2 distinct users, so the result never
+        exposes one user's activity. Filled with same_album, then same_artist, then popular tracks.
+        Never contains the seed track, HIDDEN tracks or duplicates. Missing or HIDDEN seed returns 404
+        for every role.
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/RecommendationLimitQuery'
+      responses:
+        '200':
+          description: Recommended tracks, best first (not paginated)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /music/artists/{id}:
+    get:
+      tags: [Music]
+      summary: Get artist detail by ID
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '200':
+          description: Artist DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/artists/{id}/albums:
+    get:
+      tags: [Music]
+      summary: Get paginated albums for an artist
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Album DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/artists/{id}/tracks:
+    get:
+      tags: [Music]
+      summary: Get paginated PUBLISHED tracks credited to an artist (most played first)
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Track DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/albums/{id}:
+    get:
+      tags: [Music]
+      summary: Get album detail by ID
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '200':
+          description: Album DTO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/albums/{id}/tracks:
+    get:
+      tags: [Music]
+      summary: Get paginated PUBLISHED tracks for an album (ordered by trackNumber ASC)
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated Track DTOs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPageSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /music/top/{type}:
+    get:
+      tags: [Music]
+      summary: Get public Top Tracks or Top Artists ranked by real DB play counts
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/TopItemType'
+        - name: timeRange
+          in: query
+          schema:
+            $ref: '#/components/schemas/TopTimeRange'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated top items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopPageSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /media/seed/{file}:
+    get:
+      tags: [Media]
+      summary: Stream seeded audio asset with HTTP Range support (200 or 206)
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Full audio stream
+        '206':
+          description: Partial byte-range audio stream
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
+
+  /media/uploads/{kind}/{file}:
+    get:
+      tags: [Media]
+      summary: Stream a Creator-uploaded object from local storage (STORAGE_DRIVER=local) with HTTP Range support
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [audio, covers]
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f-]{36}\.(mp3|ogg|wav|jpg|png|webp)$'
+      responses:
+        '200':
+          description: Full media stream
+        '206':
+          description: Partial byte-range media stream
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
+
+  /media/tracks/{id}:
+    get:
+      tags: [Media]
+      summary: Stream a PUBLISHED track's audio by id (HIDDEN or missing is 404)
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '200':
+          description: Full audio stream (local or seed storage)
+        '206':
+          description: Partial byte-range audio stream
+        '302':
+          description: Redirect to the https object URL (S3 / R2 / Supabase storage)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          description: Requested range not satisfiable
+
+  /playlists:
+    get:
+      tags: [Playlists]
+      summary: List playlists owned by authenticated user
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated playlist summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistSummaryPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Playlists]
+      summary: Create a new demo playlist (max 100 per user)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+      responses:
+        '201':
+          description: Playlist created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /playlists/{id}:
+    get:
+      tags: [Playlists]
+      summary: Get owner-scoped playlist detail with ordered tracks
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Playlists]
+      summary: Update playlist name or description with optimistic locking
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Updated playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Playlists]
+      summary: Delete owner-scoped playlist
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '204':
+          description: Playlist deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /playlists/{id}/tracks:
+    post:
+      tags: [Playlists]
+      summary: Add a PUBLISHED track to playlist (max 200 tracks, no duplicates)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trackId, version]
+              properties:
+                trackId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '201':
+          description: Track added and updated playlist returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /playlists/{id}/tracks/{itemId}:
+    delete:
+      tags: [Playlists]
+      summary: Remove a track item from playlist and compact positions
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '204':
+          description: Item removed and positions compacted
+          headers:
+            X-Playlist-Version:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /playlists/{id}/tracks/reorder:
+    patch:
+      tags: [Playlists]
+      summary: Reorder all playlist items atomically by exact itemId permutation
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds, version]
+              properties:
+                itemIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                version:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Reordered playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaylistDetailSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /library/liked:
+    get:
+      tags: [Library]
+      summary: List liked PUBLISHED tracks ordered newest first
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated liked tracks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /library/liked/tracks/{trackId}:
+    get:
+      tags: [Library]
+      summary: Check whether a track is liked by current user
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '200':
+          description: Like status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedStatusSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Library]
+      summary: Idempotently like a PUBLISHED track
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '200':
+          description: Track liked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedMutationSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Library]
+      summary: Idempotently unlike a track
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TrackIdPath'
+      responses:
+        '204':
+          description: Track unliked (or already absent)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /recommendations/for-you:
+    get:
+      tags: [Recommendations]
+      summary: Personal track recommendations from the signed-in user's likes, playlists and history
+      description: >-
+        Never returns a track the user liked, has in one of their playlists, or played in the last 7
+        days, so the list may be shorter than limit. A co_listened pair needs at least 2 users besides
+        the requester. A user with no activity receives popular tracks only. Read-only, so no CSRF
+        header. Sent with Cache-Control no-store.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RecommendationLimitQuery'
+      responses:
+        '200':
+          description: Recommended tracks, best first (not paginated)
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /history:
+    get:
+      tags: [History]
+      summary: List user playback history newest first
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated playback history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [History]
+      summary: Record a qualifying playback session (idempotent per playbackSessionId; increments track playCount on creation)
+      description: >-
+        422 THRESHOLD_NOT_MET when listenedMs < min(10000, durationMs); 400 VALIDATION_ERROR when
+        listenedMs > durationMs + 5000; 422 INVALID_TRACK for a missing or HIDDEN track; 409
+        PLAYBACK_SESSION_CONFLICT when the session id was already used for another track.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trackId, playbackSessionId, listenedMs]
+              properties:
+                trackId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                playbackSessionId:
+                  type: string
+                  format: uuid
+                listenedMs:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Idempotent retry returned existing history entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryItemSuccessResponse'
+        '201':
+          description: History entry created and track playCount incremented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryItemSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [History]
+      summary: Clear all playback history for current user
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: History cleared
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /preferences:
+    get:
+      tags: [Preferences]
+      summary: Get user theme preference
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: User preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Preferences]
+      summary: Update user theme preference
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [theme]
+              properties:
+                theme:
+                  $ref: '#/components/schemas/ThemeMode'
+      responses:
+        '200':
+          description: Updated user preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /creator-requests:
+    post:
+      tags: [Creator]
+      summary: Submit a USER -> CREATOR upgrade request
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatorRequestCreateDto'
+      responses:
+        '201':
+          description: Creator request created (PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorRequestSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /creator-requests/me:
+    get:
+      tags: [Creator]
+      summary: Get current user's latest Creator upgrade request
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Latest request or null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorRequestNullableSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /creator/artists:
+    get:
+      tags: [Creator]
+      summary: List artist profiles owned by the current Creator (or all for Admin)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Creator artist list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Creator]
+      summary: Create an artist profile (multipart optional cover image)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                bio:
+                  type: string
+                cover:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Artist created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+  /creator/artists/{id}:
+    patch:
+      tags: [Creator]
+      summary: Update an owned artist profile
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                bio:
+                  type: string
+                cover:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Artist updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+    delete:
+      tags: [Creator]
+      summary: Delete an owned artist profile
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '204':
+          description: Artist deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /creator/albums:
+    get:
+      tags: [Creator]
+      summary: List albums owned by the current Creator (or all for Admin)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Creator album list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Creator]
+      summary: Create an album owned by the Creator (multipart optional cover)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, artistId]
+              properties:
+                title:
+                  type: string
+                artistId:
+                  type: string
+                releaseDate:
+                  type: string
+                cover:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Album created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+  /creator/albums/{id}:
+    patch:
+      tags: [Creator]
+      summary: Update an owned album
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                releaseDate:
+                  type: string
+                cover:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Album updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+    delete:
+      tags: [Creator]
+      summary: Delete an owned album
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '204':
+          description: Album deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /creator/tracks:
+    get:
+      tags: [Creator]
+      summary: List tracks owned by the current Creator, PUBLISHED and HIDDEN (or all for Admin)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Creator track list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Creator]
+      summary: Upload audio + metadata (immediately published as PUBLISHED)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, albumId, audio]
+              properties:
+                title:
+                  type: string
+                albumId:
+                  type: string
+                trackNumber:
+                  type: integer
+                  minimum: 1
+                durationMs:
+                  type: integer
+                  minimum: 1
+                audio:
+                  type: string
+                  format: binary
+                cover:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Track uploaded and published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+  /creator/tracks/{id}:
+    patch:
+      tags: [Creator]
+      summary: Update an owned track title or trackNumber
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatorTrackPatchDto'
+      responses:
+        '200':
+          description: Track updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Creator]
+      summary: Delete an owned track and remove stored media
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '204':
+          description: Track deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/tracks:
+    get:
+      tags: [Admin]
+      summary: List all tracks (PUBLISHED and HIDDEN) for Admin moderation
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/TrackStatus'
+      responses:
+        '200':
+          description: Moderated track list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTrackPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/tracks/{id}/visibility:
+    patch:
+      tags: [Admin]
+      summary: Toggle track visibility between PUBLISHED and HIDDEN
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTrackVisibilityDto'
+      responses:
+        '200':
+          description: Visibility updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/tracks/{id}:
+    delete:
+      tags: [Admin]
+      summary: Permanently delete any track and clean up storage/cascade relations
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EntityIdPath'
+      responses:
+        '204':
+          description: Track deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/creator-requests:
+    get:
+      tags: [Admin]
+      summary: List Creator upgrade requests
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/CreatorRequestStatus'
+      responses:
+        '200':
+          description: Creator requests page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorRequestPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/creator-requests/{id}/approve:
+    post:
+      tags: [Admin]
+      summary: Approve a PENDING Creator request and promote user role to CREATOR
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatorRequestReviewDto'
+      responses:
+        '200':
+          description: Request approved and user promoted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorRequestSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/creator-requests/{id}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject a PENDING Creator request
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatorRequestReviewDto'
+      responses:
+        '200':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorRequestSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List user accounts and RBAC roles
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Paginated admin user summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPageSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{id}/role:
+    patch:
+      tags: [Admin]
+      summary: Assign USER, CREATOR, or ADMIN role (self-demotion rejected)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserRolePatchDto'
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: melofy_sid
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+
+  parameters:
+    ReturnToQuery:
+      name: returnTo
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    RecommendationLimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 20
+        default: 10
+    OffsetQuery:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    EntityIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    UuidPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TrackIdPath:
+      name: trackId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+
+  responses:
+    ValidationError:
+      description: >-
+        Request validation failed (VALIDATION_ERROR), or an uploaded file failed MIME, magic-byte or
+        duration checks (INVALID_MEDIA_FILE)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Validation failed
+              details:
+                - path: name
+                  message: String must contain at least 1 character(s)
+            requestId: req_val_01
+    Unauthorized:
+      description: Missing, expired or revoked session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: UNAUTHORIZED
+              message: Authentication required
+            requestId: req_unauth_01
+    CsrfInvalid:
+      description: Missing or invalid CSRF token or origin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: CSRF_INVALID
+              message: Invalid CSRF token
+            requestId: req_csrf_01
+    Forbidden:
+      description: Access forbidden (insufficient RBAC role, ownership mismatch, or re-auth required)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: FORBIDDEN
+              message: Insufficient permissions for this resource
+            requestId: req_forb_01
+    NotFound:
+      description: Resource not found or owned by another user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: Resource not found
+            requestId: req_notfound_01
+    Conflict:
+      description: Version conflict, duplicate track, or state conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VERSION_CONFLICT
+              message: Resource version conflict; please refresh and retry
+            requestId: req_conflict_01
+    UnprocessableEntity:
+      description: Domain constraint violated (limits, invalid/hidden track, invalid media file, threshold)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INVALID_TRACK
+              message: Unknown or unavailable track identifier
+            requestId: req_domain_01
+    RateLimited:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: RATE_LIMITED
+              message: Too many requests
+              retryAfter: 30
+            requestId: req_rate_01
+    UpstreamError:
+      description: Upstream Google OAuth or storage provider error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: UPSTREAM_ERROR
+              message: Upstream provider failed
+            requestId: req_up_01
+    FeatureDisabled:
+      description: Optional provider feature flag disabled
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: FEATURE_DISABLED
+              message: This integration is disabled
+            requestId: req_flag_01
+    ServiceUnavailable:
+      description: Service or database unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Database readiness check failed
+            requestId: req_503_01
+    PayloadTooLarge:
+      description: JSON body exceeds the body-size limit, or an upload exceeds 15 MiB audio / 2 MiB cover (CR-001)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body is too large
+            requestId: req_413_01
+    InternalError:
+      description: Unexpected server failure with a generic message only (CR-001)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_ERROR
+              message: An unexpected error occurred
+            requestId: req_500_01
+
+  schemas:
+    AuthProvider:
+      type: string
+      enum: [GOOGLE]
+    UserRole:
+      type: string
+      enum: [USER, CREATOR, ADMIN]
+    TrackStatus:
+      type: string
+      enum: [PUBLISHED, HIDDEN]
+    CreatorRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+    ThemeMode:
+      type: string
+      enum: [LIGHT, DARK, SYSTEM]
+    SearchType:
+      type: string
+      enum: [all, track, artist, album]
+      default: all
+    TopItemType:
+      type: string
+      enum: [tracks, artists]
+    TopTimeRange:
+      type: string
+      enum: [short_term, medium_term, long_term]
+      default: medium_term
+    RecommendationReason:
+      type: string
+      enum: [co_listened, same_album, same_artist, popular]
+
+    PaginationMeta:
+      type: object
+      required: [limit, offset, hasMore]
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+        offset:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+
+    ErrorDetail:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [success, error, requestId]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            retryAfter:
+              type: integer
+              minimum: 0
+        requestId:
+          type: string
+
+    HealthDto:
+      type: object
+      required: [status, readiness, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        readiness:
+          type: object
+          required: [catalog, database]
+          properties:
+            catalog:
+              type: string
+              enum: [ready]
+            database:
+              type: string
+              enum: [ready, unconfigured, unavailable]
+            storage:
+              type: string
+              enum: [ready, unavailable]
+        timestamp:
+          type: string
+          format: date-time
+
+    AuthProvidersDto:
+      type: object
+      required: [googleEnabled, devDemoAuthEnabled]
+      properties:
+        googleEnabled:
+          type: boolean
+        devDemoAuthEnabled:
+          type: boolean
+
+    PreferencesDto:
+      type: object
+      required: [theme]
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeMode'
+        updatedAt:
+          type: string
+          format: date-time
+
+    AuthMeDto:
+      type: object
+      required:
+        - id
+        - displayName
+        - avatarUrl
+        - role
+        - creatorRequestStatus
+        - providers
+        - connected
+        - preferences
+        - csrfToken
+        - lastAuthenticatedAt
+        - reauthRequiredForDelete
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/UserRole'
+        creatorRequestStatus:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CreatorRequestStatus'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProvider'
+        connected:
+          type: object
+          required: [google]
+          properties:
+            google:
+              type: boolean
+        preferences:
+          type: object
+          required: [theme]
+          properties:
+            theme:
+              $ref: '#/components/schemas/ThemeMode'
+        csrfToken:
+          type: string
+        lastAuthenticatedAt:
+          type: string
+          format: date-time
+        reauthRequiredForDelete:
+          type: boolean
+
+    TrackDto:
+      type: object
+      required:
+        - id
+        - title
+        - artistIds
+        - artistNames
+        - albumId
+        - albumTitle
+        - trackNumber
+        - durationMs
+        - audioUrl
+        - coverUrl
+        - playCount
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        artistIds:
+          type: array
+          items:
+            type: string
+        artistNames:
+          type: array
+          items:
+            type: string
+        albumId:
+          type: string
+        albumTitle:
+          type: string
+        trackNumber:
+          type: integer
+          minimum: 1
+        durationMs:
+          type: integer
+          minimum: 1
+        audioUrl:
+          type: string
+          nullable: true
+        coverUrl:
+          type: string
+          nullable: true
+        playCount:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/TrackStatus'
+        ownerUserId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AlbumDto:
+      type: object
+      required: [id, title, artistIds, artistNames, coverUrl, releaseDate, totalTracks]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        artistIds:
+          type: array
+          items:
+            type: string
+        artistNames:
+          type: array
+          items:
+            type: string
+        coverUrl:
+          type: string
+          nullable: true
+        releaseDate:
+          type: string
+          nullable: true
+        totalTracks:
+          type: integer
+          nullable: true
+        ownerUserId:
+          type: string
+          nullable: true
+
+    ArtistDto:
+      type: object
+      required: [id, name, coverUrl]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        coverUrl:
+          type: string
+          nullable: true
+        ownerUserId:
+          type: string
+          nullable: true
+
+    HomeHeroDto:
+      type: object
+      required: [eyebrow, title, subtitle, ctaLabel, ctaHref, featuredAlbumId]
+      properties:
+        eyebrow:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+        ctaLabel:
+          type: string
+        ctaHref:
+          type: string
+        featuredAlbumId:
+          type: string
+
+    HomeResponseDto:
+      type: object
+      required: [hero, sections]
+      properties:
+        hero:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeHeroDto'
+        sections:
+          type: object
+          required: [discoverAlbums, freshPicks, featuredArtists]
+          properties:
+            discoverAlbums:
+              type: array
+              items:
+                $ref: '#/components/schemas/AlbumDto'
+            freshPicks:
+              type: array
+              items:
+                $ref: '#/components/schemas/TrackDto'
+            featuredArtists:
+              type: array
+              items:
+                $ref: '#/components/schemas/ArtistDto'
+
+    SearchTrackGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchArtistGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtistDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchAlbumGroup:
+      type: object
+      required: [items, limit, offset, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumDto'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    SearchResponseDto:
+      type: object
+      required: [query, type]
+      properties:
+        query:
+          type: string
+        type:
+          $ref: '#/components/schemas/SearchType'
+        tracks:
+          $ref: '#/components/schemas/SearchTrackGroup'
+        artists:
+          $ref: '#/components/schemas/SearchArtistGroup'
+        albums:
+          $ref: '#/components/schemas/SearchAlbumGroup'
+
+    TopItemDto:
+      type: object
+      required: [rank, timeRange]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+        timeRange:
+          $ref: '#/components/schemas/TopTimeRange'
+        periodPlayCount:
+          type: integer
+          minimum: 0
+        totalPlayCount:
+          type: integer
+          minimum: 0
+        track:
+          $ref: '#/components/schemas/TrackDto'
+        artist:
+          $ref: '#/components/schemas/ArtistDto'
+
+    GuestPlayResultDto:
+      type: object
+      required: [trackId, counted, playCount]
+      properties:
+        trackId:
+          type: string
+        counted:
+          type: boolean
+        playCount:
+          type: integer
+          minimum: 0
+
+    RecommendedTrackItemDto:
+      type: object
+      required: [track, reason, score]
+      properties:
+        track:
+          $ref: '#/components/schemas/TrackDto'
+        reason:
+          $ref: '#/components/schemas/RecommendationReason'
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Cosine similarity for co_listened (weighted mean over the user's seed tracks for
+            for-you); 0 for fallback reasons. Ordering hint only, never a percentage.
+
+    CreatorRequestCreateDto:
+      type: object
+      additionalProperties: false
+      required: [stageName, bio]
+      properties:
+        stageName:
+          type: string
+          minLength: 2
+          maxLength: 80
+        bio:
+          type: string
+          minLength: 10
+          maxLength: 500
+        portfolioUrl:
+          type: string
+          format: uri
+          nullable: true
+
+    CreatorRequestReviewDto:
+      type: object
+      additionalProperties: false
+      properties:
+        reviewNote:
+          type: string
+          maxLength: 300
+          nullable: true
+
+    CreatorRequestDto:
+      type: object
+      required: [id, userId, stageName, bio, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userDisplayName:
+          type: string
+        stageName:
+          type: string
+        bio:
+          type: string
+        portfolioUrl:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/CreatorRequestStatus'
+        reviewedByUserId:
+          type: string
+          nullable: true
+        reviewNote:
+          type: string
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreatorTrackPatchDto:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        trackNumber:
+          type: integer
+          minimum: 1
+
+    AdminTrackVisibilityDto:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/TrackStatus'
+
+    AdminTrackModerationDto:
+      allOf:
+        - $ref: '#/components/schemas/TrackDto'
+        - type: object
+          properties:
+            ownerDisplayName:
+              type: string
+              nullable: true
+
+    AdminUserRolePatchDto:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    AdminUserDto:
+      type: object
+      required: [id, displayName, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/UserRole'
+        createdAt:
+          type: string
+          format: date-time
+
+    PlaylistSummaryDto:
+      type: object
+      required: [id, name, description, trackCount, coverUrl, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        trackCount:
+          type: integer
+          minimum: 0
+        coverUrl:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PlaylistTrackItemDto:
+      type: object
+      required: [itemId, position, addedAt, track]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        addedAt:
+          type: string
+          format: date-time
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    PlaylistDetailDto:
+      type: object
+      required: [id, name, description, version, createdAt, updatedAt, tracks]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaylistTrackItemDto'
+
+    LikedTrackEntryDto:
+      type: object
+      required: [id, likedAt, track]
+      properties:
+        id:
+          type: string
+          format: uuid
+        likedAt:
+          type: string
+          format: date-time
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    PlaybackHistoryItemDto:
+      type: object
+      required: [id, trackId, playbackSessionId, playedAt, listenedMs, track]
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackId:
+          type: string
+        playbackSessionId:
+          type: string
+          format: uuid
+        playedAt:
+          type: string
+          format: date-time
+        listenedMs:
+          type: integer
+          minimum: 0
+        track:
+          $ref: '#/components/schemas/TrackDto'
+
+    HealthSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/HealthDto'
+
+    AuthProvidersSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AuthProvidersDto'
+
+    AuthMeSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AuthMeDto'
+
+    GuestPlaySuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/GuestPlayResultDto'
+
+    RecommendationListSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/RecommendedTrackItemDto'
+
+    ArtistPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtistDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    CreatorRequestSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/CreatorRequestDto'
+
+    CreatorRequestNullableSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CreatorRequestDto'
+
+    CreatorRequestPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreatorRequestDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AdminTrackPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTrackModerationDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AdminUserSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AdminUserDto'
+
+    AdminUserPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    HomeSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/HomeResponseDto'
+
+    SearchSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/SearchResponseDto'
+
+    TrackSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/TrackDto'
+
+    ArtistSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/ArtistDto'
+
+    AlbumSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AlbumDto'
+
+    TrackPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AlbumPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    TopPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopItemDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PlaylistSummaryPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaylistSummaryDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PlaylistDetailSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PlaylistDetailDto'
+
+    LikedPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LikedTrackEntryDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    LikedStatusSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [liked]
+          properties:
+            liked:
+              type: boolean
+
+    LikedMutationSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [liked, trackId, likedAt]
+          properties:
+            liked:
+              type: boolean
+            trackId:
+              type: string
+            likedAt:
+              type: string
+              format: date-time
+
+    HistoryPageSuccessResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaybackHistoryItemDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    HistoryItemSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PlaybackHistoryItemDto'
+
+    PreferencesSuccessResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PreferencesDto'

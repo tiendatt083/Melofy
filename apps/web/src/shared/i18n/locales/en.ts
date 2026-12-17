@@ -31,6 +31,7 @@ export const en = {
     recentlyPlayed: 'Recently Played',
     queue: 'Queue',
     creator: 'Creator',
+    creatorStudio: 'Creator Studio',
     studioArtist: 'Artist Profile',
     studioAlbums: 'Albums',
     studioUpload: 'Upload Track',
@@ -43,11 +44,13 @@ export const en = {
     settings: 'Settings',
     navigationTitle: 'Navigation',
     navigationDesc: 'Explore Melofy catalog and workspace routes.',
+    rolePrefix: 'Role',
     guest: 'Guest',
   },
   topbar: {
     quickSearchLabel: 'Quick search tracks, albums, and artists',
     quickSearchPlaceholder: 'What do you want to play?',
+    demoMode: 'Demo Mode',
     signIn: 'Sign in',
     signOut: 'Sign out',
   },
@@ -65,6 +68,7 @@ export const en = {
     idleSubtitle: 'Select a track to start listening',
     miniIdleTitle: 'Audio player idle',
     miniIdleSubtitle: 'Select a track to play',
+    audioReady: 'Audio Ready',
     queue: 'Queue',
   },
   home: {
@@ -81,9 +85,12 @@ export const en = {
     viewAll: 'View all →',
     recentlyPlayed: 'Recently played',
     freshPicks: 'Fresh picks',
+    catalogPicks: 'Catalog picks',
     featuredArtists: 'Featured artists',
     noCatalogTitle: 'No catalog items available',
     noCatalogDesc: 'The Melofy catalog returned no albums, tracks, or artists.',
+    historyEmptyTitle: 'Your listening history is waiting',
+    historyEmptyDesc: 'Play a track for at least 10 seconds to save your recent listening.',
     exploreCatalog: 'Explore catalog',
   },
   search: {
@@ -100,14 +107,17 @@ export const en = {
   },
   artist: {
     defaultBio: "Explore the artist's albums and tracks.",
+    exploreAlbums: 'Explore albums',
     discography: 'Discography',
     noAlbumsTitle: 'No albums available',
     noAlbumsDesc: 'This artist does not have any albums listed yet.',
+    tracksHeading: 'Tracks',
   },
   album: {
     typeEyebrow: 'Album',
     badge: 'Audio Album',
     playAlbum: 'Play album',
+    addAlbumToPlaylist: 'Add album to playlist',
     trackList: 'Track list',
     noTracksTitle: 'No tracks available',
     noTracksDesc: 'This album currently has no listed tracks.',
@@ -181,6 +191,7 @@ export const en = {
     emptyTitle: 'Nothing queued yet',
     emptyDesc: 'Add a track from the catalog to start listening.',
     nowPlaying: 'Now playing',
+    audioQueue: 'Audio Queue',
     upNext: 'Up next',
     clearAll: 'Clear all',
     clearUpcoming: 'Clear upcoming',
@@ -200,26 +211,33 @@ export const en = {
     backHome: 'Back home',
     guestNote:
       'Public tracks and charts are available to browse as a Guest. Google sign-in activates when OAuth credentials are configured on the server.',
+    externalBlocked:
+      'External redirect target was blocked for safety. Returning home after sign-in.',
   },
   auth: {
     forbiddenCode: '403 Forbidden',
     accessDeniedTitle: 'Access denied',
     accessDeniedDesc: 'does not have permission to view this page.',
+    checkingPermissions: 'Checking permissions',
   },
   settings: {
     eyebrow: 'Your Music Space',
     title: 'Settings',
     subtitle: 'Manage your profile, theme, language preferences, Creator status, and account.',
     profileTitle: 'Profile',
+    profileDesc: 'Your Melofy identity, role permissions, and sign-in provider.',
     googleConnected: 'Google account connected',
     demoSession: 'Dev demo session',
     appearanceTitle: 'Appearance',
+    appearanceDesc:
+      'Choose your preferred theme. Changes sync to your account and persist offline.',
     themeAria: 'Choose appearance theme',
     themeDark: 'Dark',
     themeLight: 'Light',
     themeSystem: 'System',
     themeSaving: 'Saving theme preference...',
     languageTitle: 'Language',
+    languageDesc: 'Switch interface language between English and Vietnamese.',
     languageAria: 'Choose display language',
     languageEnglish: 'English',
     languageVietnamese: 'Tiếng Việt',
@@ -242,7 +260,22 @@ export const en = {
       'Tell Admins what original or royalty-free music you plan to publish (min 10 characters).',
     creatorPortfolio: 'Portfolio URL',
     creatorSubmit: 'Submit Creator application',
+    privacyTitle: 'Privacy & account',
+    privacyDesc:
+      'Sessions are secured via HttpOnly cookies and CSRF protection. Signing out clears local playback queue and session tokens.',
     signOut: 'Sign out',
+    dangerTitle: 'Danger zone',
+    dangerDesc:
+      'Permanently remove your account, personal playlists, liked tracks, and listening history.',
+    deleteAccount: 'Delete account',
+    deleteModalTitle: 'Delete account',
+    deleteModalDesc:
+      'This permanently removes your Melofy account, personal playlists, liked songs, and listening history. Uploaded tracks remain subject to platform moderation policy.',
+    deleteConfirmButton: 'Permanently delete account',
+    deleteTypePrefix: 'Type',
+    deleteTypeSuffix: 'to confirm',
+    deleteSignInAgain: 'Sign in again',
+    deleteReauthPrompt: 'Please sign in again to confirm account deletion',
   },
   studio: {
     eyebrow: 'Creator Studio',
@@ -265,7 +298,11 @@ export const en = {
     subtitle: 'Moderate catalog tracks, approve Creator applications, and govern user RBAC roles.',
     tabTracks: 'Track Moderation',
     tabAlbums: 'Album Moderation',
+    tabCreatorRequests: 'Creator Requests',
+    tabUsers: 'Users',
     moderationTitle: 'Track Moderation',
+    moderationDesc:
+      'Hide policy-violating tracks from public discovery, restore hidden tracks, or remove tracks permanently.',
     albumsTitle: 'Album Moderation',
     albumsDesc:
       'Inspect album details and tracks, hide or restore albums from public discovery, or delete permanently.',
@@ -287,6 +324,7 @@ export const en = {
     buttonTooltip: 'Music streak: {{count}} days ({{seconds}}/{{target}}s today)',
     modalTitle: 'Music Streak',
     modalDesc: 'Listen to real audio for at least 60 seconds each day to extend your streak.',
+    currentLabel: 'Current streak',
     longestLabel: 'Longest streak',
     daysCount: '{{count}} days',
     statusCompleted: "You completed today's listening goal!",
@@ -328,13 +366,18 @@ export const en = {
     },
   },
   playback: {
+    sectionTitle: 'Automix',
+    sectionDesc: 'Configure seamless transitions and crossfade timing between songs.',
     automixTitle: 'Automix',
+    automixDesc: 'Allow smooth transitions between songs in playlists and your play queue.',
     crossfadeTitle: 'Transition duration',
+    crossfadeDesc: 'Fade out the ending track while fading in the next track seamlessly.',
+    crossfadeOff: 'Off',
     secondsValue: '{{count}}s',
   },
 } as const;
 
-type TranslationKeys<T> = {
+export type TranslationKeys<T> = {
   readonly [K in keyof T]: T[K] extends string ? string : TranslationKeys<T[K]>;
 };
 

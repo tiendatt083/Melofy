@@ -8,7 +8,7 @@ import { findPlaylistDetail } from '../../repositories/playlist.repository.js';
 const POSITION_SHIFT = 1_000_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function playlistNotFound(): AppError {
+export function playlistNotFound(): AppError {
   return new AppError(404, 'PLAYLIST_NOT_FOUND', 'Playlist not found');
 }
 
@@ -20,7 +20,7 @@ function versionConflict(): AppError {
   );
 }
 
-function isUuid(value: string): boolean {
+export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 

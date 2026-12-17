@@ -18,7 +18,7 @@ import {
   updateAdminUserRole,
 } from '../services/adminApi.js';
 
-interface UseAdminGovernanceOptions {
+export interface UseAdminGovernanceOptions {
   loadRequests?: boolean;
   loadUsers?: boolean;
 }

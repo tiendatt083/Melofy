@@ -24,6 +24,7 @@ export { LibraryPage, type LibraryPageProps } from './pages/LibraryPage.js';
 export { LikedSongsPage, type LikedSongsPageProps } from './pages/LikedSongsPage.js';
 export {
   DEFAULT_FOLLOWING_PAGE_LIMIT,
+  fetchArtistFollowStatus,
   fetchFollowedArtistsPage,
   followArtist,
   unfollowArtist,

@@ -3,7 +3,7 @@ import type { TrackDto } from '@melofy/shared';
 const MAX_SEARCH_HISTORY_ITEMS = 8;
 const MAX_TERM_LENGTH = 100;
 
-type SearchHistoryEntryKind = 'query' | 'track' | 'artist' | 'album';
+export type SearchHistoryEntryKind = 'query' | 'track' | 'artist' | 'album';
 
 export interface SearchHistoryEntry {
   kind: SearchHistoryEntryKind;
@@ -14,7 +14,7 @@ export interface SearchHistoryEntry {
   track?: TrackDto;
 }
 
-function getSearchHistoryStorageKey(userId?: string | null): string {
+export function getSearchHistoryStorageKey(userId?: string | null): string {
   return `melofy_search_history_${userId && userId.trim().length > 0 ? userId : 'guest'}`;
 }
 

@@ -16,7 +16,7 @@ import {
   unauthorized,
 } from './session.service.js';
 
-type DevDemoSlot = keyof typeof DEV_DEMO_USERS;
+export type DevDemoSlot = keyof typeof DEV_DEMO_USERS;
 
 /** Defense in depth: config validation already rejects DEV_DEMO_AUTH in production. */
 export function isDevDemoAuthEnabled(config: AppConfig): boolean {

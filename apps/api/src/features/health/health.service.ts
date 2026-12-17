@@ -1,5 +1,6 @@
 import type { HealthDto } from '@melofy/shared';
 
+/** Resolves true when the database answers. Wired in B03; `null` means no database configured. */
 export type DatabaseProbe = () => Promise<boolean>;
 
 async function isDatabaseReady(probe: DatabaseProbe): Promise<boolean> {
@@ -10,7 +11,11 @@ async function isDatabaseReady(probe: DatabaseProbe): Promise<boolean> {
   }
 }
 
-/** Liveness is implied by answering at all; readiness reports database connectivity. */
+/**
+ * Liveness is implied by answering at all; readiness reports each dependency.
+ * The demo catalog is bundled in-process, so it is always ready and the API stays
+ * useful (`degraded`) even when the database is down.
+ */
 export async function getHealth(
   databaseProbe: DatabaseProbe | null,
   now: Date = new Date(),

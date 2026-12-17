@@ -1,6 +1,6 @@
 import { THEME_MODES, type ThemeMode } from '@melofy/shared';
 
-const THEME_STORAGE_KEY = 'melofy_theme';
+export const THEME_STORAGE_KEY = 'melofy_theme';
 export type ResolvedTheme = 'light' | 'dark';
 
 export function parseThemeMode(raw: unknown): ThemeMode {

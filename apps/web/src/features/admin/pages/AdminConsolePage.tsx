@@ -10,8 +10,9 @@ import { UsersRolesSection } from '../components/UsersRolesSection.js';
 import { useAdminGovernance } from '../hooks/useAdminGovernance.js';
 
 export type AdminSection = 'tracks' | 'albums' | 'creatorRequests' | 'users';
+export type AdminTab = AdminSection;
 
-interface AdminConsolePageProps {
+export interface AdminConsolePageProps {
   section?: AdminSection;
   activeTrackId?: string | null;
   isPlayerPlaying?: boolean;

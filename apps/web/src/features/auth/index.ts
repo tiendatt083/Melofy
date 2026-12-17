@@ -19,6 +19,7 @@ export {
   getSanitizedOAuthError,
   isProtectedAppPath,
   stripSensitiveQueryParams,
+  type OAuthIntent,
   type OAuthProviderSlug,
   type SanitizedOAuthErrorInfo,
 } from './types/auth.types.js';

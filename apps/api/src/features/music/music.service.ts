@@ -56,7 +56,7 @@ export function trackNotFound(): AppError {
 }
 
 export async function getHome(db: DbClient): Promise<HomeResponseDto> {
-  const [discoverAlbums, freshPicks, topArtistIds, heroAlbumId] = await Promise.all([
+  const [discoverAlbums, freshPicks, topArtists, heroAlbumId] = await Promise.all([
     findAlbums(db, PUBLIC_ALBUM, ALBUM_ORDER, { take: HOME_ALBUMS, skip: 0 }),
     findTracks(db, PUBLISHED, [{ createdAt: 'desc' }, ...POPULAR_TRACK_ORDER], {
       take: HOME_TRACKS,
@@ -65,7 +65,10 @@ export async function getHome(db: DbClient): Promise<HomeResponseDto> {
     topArtistIdsAllTime(db, { take: HOME_ARTISTS, skip: 0 }),
     mostPlayedAlbumId(db),
   ]);
-  const featuredArtists = await findArtistsInOrder(db, topArtistIds);
+  const featuredArtists = await findArtistsInOrder(
+    db,
+    topArtists.map((row) => row.artistId),
+  );
   const heroAlbum = heroAlbumId ? await findAlbumById(db, heroAlbumId) : null;
   return {
     hero: heroAlbum
@@ -96,7 +99,7 @@ export async function getTrack(
   return track;
 }
 
-// Per-process key; IPv4 space is small, so a plain hash would be reversible. Hashes
+// ponytail: per-process key; IPv4 space is small, so a plain hash would be reversible. Hashes
 // are not comparable across restarts; use a configured secret if abuse analytics ever need that.
 const IP_HASH_KEY = randomBytes(32);
 

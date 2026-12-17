@@ -16,12 +16,13 @@ import {
 import { AlbumHeader } from '../components/AlbumHeader.js';
 import { useAlbumDetail } from '../hooks/useAlbumDetail.js';
 
-interface AlbumPageProps {
+export interface AlbumPageProps {
   onPlayAlbum?: (tracks: readonly TrackDto[], album: AlbumDto) => void;
   onPlayTrack?: (track: TrackDto, queueContext?: readonly TrackDto[]) => void;
   onToggleLikeTrack?: (track: TrackDto) => void;
   likedTrackIds?: ReadonlySet<string>;
   onAddTrackToPlaylist?: (track: TrackDto) => void;
+  onAddAlbumToPlaylist?: (album: AlbumDto, tracks: readonly TrackDto[]) => void;
 }
 
 function AlbumSkeleton() {
@@ -55,6 +56,7 @@ export function AlbumPage({
   onToggleLikeTrack,
   likedTrackIds,
   onAddTrackToPlaylist,
+  onAddAlbumToPlaylist,
 }: AlbumPageProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
@@ -141,6 +143,7 @@ export function AlbumPage({
         hasMoreTracks={hasMoreTracks}
         totalDurationMs={totalDurationMs}
         onPlayAlbum={onPlayAlbum}
+        onAddAlbumToPlaylist={onAddAlbumToPlaylist}
       />
 
       <section aria-labelledby="album-tracklist-heading" className="space-y-3">

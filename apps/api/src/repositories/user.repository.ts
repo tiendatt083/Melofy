@@ -2,7 +2,7 @@ import type { AuthProvider, CreatorRequestStatus, ThemeMode, UserRole } from '@m
 import { isUniqueViolation } from '../db/errors.js';
 import type { Database, DbClient } from '../db/prisma.js';
 
-interface UserRecord {
+export interface UserRecord {
   id: string;
   displayName: string;
   avatarUrl: string | null;

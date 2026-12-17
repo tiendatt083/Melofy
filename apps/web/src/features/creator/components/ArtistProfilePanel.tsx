@@ -13,7 +13,7 @@ import {
   validateCoverFile,
 } from '../services/creatorApi.js';
 
-interface ArtistProfilePanelProps {
+export interface ArtistProfilePanelProps {
   artists: readonly ArtistDto[];
   onSaved: (artist: ArtistDto) => void;
 }

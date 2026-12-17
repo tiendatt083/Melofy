@@ -1,7 +1,7 @@
 import { isUniqueViolation } from '../db/errors.js';
 import type { Database, DbClient } from '../db/prisma.js';
 
-interface NewOAuthTransaction {
+export interface NewOAuthTransaction {
   stateHash: string;
   codeVerifierEncrypted: string;
   nonce: string;
@@ -10,7 +10,7 @@ interface NewOAuthTransaction {
   expiresAt: Date;
 }
 
-interface ConsumedOAuthTransaction {
+export interface ConsumedOAuthTransaction {
   codeVerifierEncrypted: string;
   nonce: string | null;
   returnTo: string;
@@ -21,7 +21,7 @@ export async function insertGoogleLoginTransaction(
   data: NewOAuthTransaction,
   now = new Date(),
 ): Promise<void> {
-  // Expired rows are swept on each new login; move to a cron if login volume grows.
+  // ponytail: expired rows are swept on each new login; move to a cron if login volume grows.
   await db.oAuthTransaction.deleteMany({ where: { expiresAt: { lte: now } } });
   await db.oAuthTransaction.create({ data: { ...data, provider: 'GOOGLE', intent: 'LOGIN' } });
 }

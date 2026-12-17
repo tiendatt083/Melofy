@@ -24,6 +24,16 @@ export async function fetchFollowedArtistsPage(
   });
 }
 
+export async function fetchArtistFollowStatus(
+  artistId: string,
+  signal?: AbortSignal,
+): Promise<ArtistFollowStateDto> {
+  return api.get<ArtistFollowStateDto>(
+    `/library/following/artists/${encodeURIComponent(artistId)}`,
+    { signal, skipAuthRedirect: true },
+  );
+}
+
 export async function followArtist(artistId: string): Promise<ArtistFollowStateDto> {
   return api.put<ArtistFollowStateDto>(
     `/library/following/artists/${encodeURIComponent(artistId)}`,

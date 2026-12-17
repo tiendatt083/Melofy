@@ -24,9 +24,9 @@ function GoogleMark() {
 }
 
 /**
- * Login page:
+ * Login page matching `mockups/12-login.png`:
  * - Server-driven Google provider availability (never fabricated)
- * - Optional local Dev Demo sign-in when `devDemoAuthEnabled` is true
+ * - Optional local/test-only Dev Demo sign-in when `devDemoAuthEnabled` is true
  * - Guest browse navigation + strict `returnTo` open-redirect sanitization
  */
 export function LoginPage() {
