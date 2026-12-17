@@ -18,13 +18,13 @@ services:
         value: production
       # Browser -> Vercel rewrite -> Render proxy -> API
       - key: TRUST_PROXY
-        value: "2"
+        value: '2'
       - key: DEV_DEMO_AUTH
-        value: "false"
+        value: 'false'
       - key: APP_URL # https://<your-app>.vercel.app
         sync: false
       - key: ENABLE_GOOGLE_AUTH
-        value: "true"
+        value: 'true'
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
@@ -55,4 +55,4 @@ databases:
     plan: free
     region: singapore
     databaseName: melofy
-    postgresMajorVersion: "17"
+    postgresMajorVersion: '17'
