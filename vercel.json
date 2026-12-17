@@ -4,7 +4,7 @@
   "buildCommand": "npm run build -w @melofy/shared && npm run build -w @melofy/web",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://melofy-api-f9wu.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://melofy-zgwn.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
