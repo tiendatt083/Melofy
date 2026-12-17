@@ -1,24 +1,15 @@
-import {
-  CreatorAlbumUpsertSchema,
-  CreatorArtistUpsertSchema,
-  CreatorTrackPatchSchema,
-  type AdminArtistDetailDto,
-  type AlbumDto,
-  type TrackDto,
-} from '@melofy/shared';
-import { ArrowLeft, Disc3, Edit3, Eye, EyeOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import type { AdminArtistDetailDto, TrackDto } from '@melofy/shared';
+import { ArrowLeft, Disc3, Eye, EyeOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlbumCard,
   Badge,
-  Button,
   ConfirmDialog,
   EmptyState,
   ErrorState,
   IconButton,
-  Modal,
   Skeleton,
   TooltipIconButton,
   notify,
@@ -30,12 +21,6 @@ import {
   fetchAdminArtistDetail,
   setAdminArtistVisibility,
 } from '../../admin/index.js';
-import {
-  updateCreatorAlbum,
-  updateCreatorArtist,
-  updateCreatorTrack,
-  validateCoverFile,
-} from '../services/creatorApi.js';
 
 const PLACEHOLDER_COVER = '/assets/covers/melofy-placeholder.svg';
 
@@ -62,29 +47,6 @@ export function AdminArtistDetailPage({
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
-
-  // Edit artist modal state
-  const [isEditArtistOpen, setIsEditArtistOpen] = useState(false);
-  const [artistName, setArtistName] = useState('');
-  const [artistBio, setArtistBio] = useState('');
-  const [artistCoverFile, setArtistCoverFile] = useState<File | null>(null);
-  const [artistEditError, setArtistEditError] = useState<string | null>(null);
-  const [isSavingArtist, setIsSavingArtist] = useState(false);
-
-  // Edit album modal state
-  const [editingAlbum, setEditingAlbum] = useState<AlbumDto | null>(null);
-  const [albumTitle, setAlbumTitle] = useState('');
-  const [albumReleaseDate, setAlbumReleaseDate] = useState('');
-  const [albumCoverFile, setAlbumCoverFile] = useState<File | null>(null);
-  const [albumEditError, setAlbumEditError] = useState<string | null>(null);
-  const [isSavingAlbum, setIsSavingAlbum] = useState(false);
-
-  // Edit track modal state
-  const [editingTrack, setEditingTrack] = useState<TrackDto | null>(null);
-  const [trackTitle, setTrackTitle] = useState('');
-  const [trackNumber, setTrackNumber] = useState('');
-  const [trackEditError, setTrackEditError] = useState<string | null>(null);
-  const [isSavingTrack, setIsSavingTrack] = useState(false);
 
   const loadDetail = useCallback(() => {
     setReloadTick((prev) => prev + 1);
@@ -124,165 +86,6 @@ export function AdminArtistDetailPage({
 
     return () => controller.abort();
   }, [id, isVi, reloadTick]);
-
-  const openEditArtist = () => {
-    if (!detail) return;
-    setArtistName(detail.artist.name);
-    setArtistBio(detail.artist.bio ?? '');
-    setArtistCoverFile(null);
-    setArtistEditError(null);
-    setIsEditArtistOpen(true);
-  };
-
-  const handleSaveArtist = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!detail) return;
-
-    const parsed = CreatorArtistUpsertSchema.safeParse({
-      name: artistName,
-      bio: artistBio.trim().length > 0 ? artistBio.trim() : null,
-    });
-    if (!parsed.success) {
-      setArtistEditError(parsed.error.issues[0]?.message ?? 'Invalid artist details.');
-      return;
-    }
-
-    const coverCheck = validateCoverFile(artistCoverFile);
-    if (!coverCheck.valid) {
-      setArtistEditError(coverCheck.error ?? 'Invalid cover image.');
-      return;
-    }
-
-    setIsSavingArtist(true);
-    setArtistEditError(null);
-    try {
-      const updated = await updateCreatorArtist(detail.artist.id, {
-        name: parsed.data.name,
-        bio: parsed.data.bio ?? '',
-        cover: artistCoverFile,
-      });
-      setDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              artist: {
-                ...prev.artist,
-                ...updated,
-              },
-            }
-          : prev,
-      );
-      setIsEditArtistOpen(false);
-      notify.success(
-        isVi ? `Đã cập nhật hồ sơ nghệ sĩ "${updated.name}".` : `Updated artist "${updated.name}".`,
-      );
-    } catch (err) {
-      setArtistEditError(normalizeAxiosError(err).message);
-    } finally {
-      setIsSavingArtist(false);
-    }
-  };
-
-  const openEditAlbum = (album: AlbumDto) => {
-    setEditingAlbum(album);
-    setAlbumTitle(album.title);
-    setAlbumReleaseDate(album.releaseDate ? album.releaseDate.slice(0, 10) : '');
-    setAlbumCoverFile(null);
-    setAlbumEditError(null);
-  };
-
-  const handleSaveAlbum = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editingAlbum) return;
-
-    const parsed = CreatorAlbumUpsertSchema.safeParse({
-      title: albumTitle,
-      releaseDate: albumReleaseDate.trim().length > 0 ? albumReleaseDate.trim() : null,
-    });
-    if (!parsed.success) {
-      setAlbumEditError(parsed.error.issues[0]?.message ?? 'Invalid album details.');
-      return;
-    }
-
-    const coverCheck = validateCoverFile(albumCoverFile);
-    if (!coverCheck.valid) {
-      setAlbumEditError(coverCheck.error ?? 'Invalid cover image.');
-      return;
-    }
-
-    setIsSavingAlbum(true);
-    setAlbumEditError(null);
-    try {
-      const updated = await updateCreatorAlbum(editingAlbum.id, {
-        title: parsed.data.title,
-        releaseDate: parsed.data.releaseDate ?? '',
-        cover: albumCoverFile,
-      });
-      setDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              albums: prev.albums.map((a) => (a.id === updated.id ? updated : a)),
-              tracks: prev.tracks.map((t) =>
-                t.albumId === updated.id ? { ...t, albumTitle: updated.title } : t,
-              ),
-            }
-          : prev,
-      );
-      setEditingAlbum(null);
-      notify.success(
-        isVi ? `Đã cập nhật album "${updated.title}".` : `Updated album "${updated.title}".`,
-      );
-    } catch (err) {
-      setAlbumEditError(normalizeAxiosError(err).message);
-    } finally {
-      setIsSavingAlbum(false);
-    }
-  };
-
-  const openEditTrack = (track: TrackDto) => {
-    setEditingTrack(track);
-    setTrackTitle(track.title);
-    setTrackNumber(String(track.trackNumber));
-    setTrackEditError(null);
-  };
-
-  const handleSaveTrack = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editingTrack) return;
-
-    const parsedNum = Number(trackNumber.trim());
-    const parsed = CreatorTrackPatchSchema.safeParse({
-      title: trackTitle,
-      ...(trackNumber.trim().length > 0 ? { trackNumber: parsedNum } : {}),
-    });
-    if (!parsed.success) {
-      setTrackEditError(parsed.error.issues[0]?.message ?? 'Invalid track details.');
-      return;
-    }
-
-    setIsSavingTrack(true);
-    setTrackEditError(null);
-    try {
-      const updated = await updateCreatorTrack(editingTrack.id, parsed.data);
-      setDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              tracks: prev.tracks.map((t) => (t.id === updated.id ? updated : t)),
-            }
-          : prev,
-      );
-      setEditingTrack(null);
-      notify.success(
-        isVi ? `Đã cập nhật bài hát "${updated.title}".` : `Updated track "${updated.title}".`,
-      );
-    } catch (err) {
-      setTrackEditError(normalizeAxiosError(err).message);
-    } finally {
-      setIsSavingTrack(false);
-    }
-  };
 
   const handleToggleVisibility = async () => {
     if (!detail) return;
@@ -370,6 +173,7 @@ export function AdminArtistDetailPage({
               <img
                 src={detail.artist.coverUrl ?? PLACEHOLDER_COVER}
                 alt={detail.artist.name}
+                referrerPolicy="no-referrer"
                 onError={(event) => {
                   event.currentTarget.src = PLACEHOLDER_COVER;
                 }}
@@ -398,8 +202,8 @@ export function AdminArtistDetailPage({
 
                 <p className="text-xs text-[var(--melofy-muted)]">
                   {isVi
-                    ? `${detail.albums.length} album · ${detail.tracks.length} bài hát · Nguồn: ${detail.artist.ownerDisplayName ?? 'Hệ thống / Jamendo'}`
-                    : `${detail.albums.length} albums · ${detail.tracks.length} tracks · Source: ${detail.artist.ownerDisplayName ?? 'System / Jamendo'}`}
+                    ? `${detail.albums.length} album · ${detail.tracks.length} bài hát`
+                    : `${detail.albums.length} albums · ${detail.tracks.length} tracks`}
                 </p>
 
                 <p className="text-sm leading-relaxed text-[var(--melofy-muted)]">
@@ -415,15 +219,6 @@ export function AdminArtistDetailPage({
                     variant="secondary"
                     size="md"
                     tooltipAlign="left"
-                    label={isVi ? 'Chỉnh sửa nghệ sĩ' : 'Edit artist'}
-                    onClick={openEditArtist}
-                    disabled={isTogglingVisibility || isDeleting}
-                    icon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
-                  />
-
-                  <TooltipIconButton
-                    variant="secondary"
-                    size="md"
                     label={
                       detail.artist.status === 'HIDDEN'
                         ? isVi
@@ -481,22 +276,7 @@ export function AdminArtistDetailPage({
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {detail.albums.map((album) => (
-                  <div key={album.id} className="group relative flex flex-col gap-2">
-                    <AlbumCard album={album} />
-                    <div className="flex justify-end">
-                      <TooltipIconButton
-                        variant="secondary"
-                        size="sm"
-                        tooltipAlign="right"
-                        label={
-                          isVi ? `Chỉnh sửa album ${album.title}` : `Edit album ${album.title}`
-                        }
-                        tooltip={isVi ? 'Chỉnh sửa album' : 'Edit album'}
-                        onClick={() => openEditAlbum(album)}
-                        icon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
-                      />
-                    </div>
-                  </div>
+                  <AlbumCard key={album.id} album={album} />
                 ))}
               </div>
             )}
@@ -553,6 +333,7 @@ export function AdminArtistDetailPage({
                           src={track.coverUrl ?? PLACEHOLDER_COVER}
                           alt={track.title}
                           loading="lazy"
+                          referrerPolicy="no-referrer"
                           onError={(event) => {
                             event.currentTarget.src = PLACEHOLDER_COVER;
                           }}
@@ -580,17 +361,6 @@ export function AdminArtistDetailPage({
                           </p>
                         </div>
                       </div>
-
-                      <div className="flex shrink-0 items-center justify-end">
-                        <TooltipIconButton
-                          variant="secondary"
-                          size="sm"
-                          tooltipAlign="right"
-                          label={isVi ? 'Chỉnh sửa' : 'Edit'}
-                          onClick={() => openEditTrack(track)}
-                          icon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
-                        />
-                      </div>
                     </div>
                   );
                 })}
@@ -599,188 +369,6 @@ export function AdminArtistDetailPage({
           </section>
         </>
       )}
-
-      <Modal
-        open={isEditArtistOpen}
-        onClose={() => setIsEditArtistOpen(false)}
-        title={isVi ? 'Chỉnh sửa hồ sơ nghệ sĩ' : 'Edit artist profile'}
-      >
-        <form onSubmit={(event) => void handleSaveArtist(event)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-artist-name" className="text-sm font-medium">
-              {isVi ? 'Tên nghệ sĩ' : 'Artist name'}
-            </label>
-            <input
-              id="admin-edit-artist-name"
-              type="text"
-              required
-              maxLength={80}
-              value={artistName}
-              onChange={(event) => setArtistName(event.target.value)}
-              className="h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-artist-bio" className="text-sm font-medium">
-              {isVi ? 'Tiểu sử' : 'Biography'}
-            </label>
-            <textarea
-              id="admin-edit-artist-bio"
-              rows={3}
-              maxLength={500}
-              value={artistBio}
-              onChange={(event) => setArtistBio(event.target.value)}
-              className="w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] p-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-artist-cover" className="text-sm font-medium">
-              {isVi ? 'Ảnh bìa mới (tùy chọn, <= 2 MB)' : 'New cover image (optional, <= 2 MB)'}
-            </label>
-            <input
-              id="admin-edit-artist-cover"
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={(event) => setArtistCoverFile(event.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-[var(--melofy-muted)] file:mr-3 file:rounded-[var(--melofy-radius-sm)] file:border file:border-[var(--melofy-border)] file:bg-[var(--melofy-surface)] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[var(--melofy-text)]"
-            />
-          </div>
-
-          {artistEditError ? (
-            <p role="alert" className="text-sm text-[var(--melofy-danger)]">
-              {artistEditError}
-            </p>
-          ) : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setIsEditArtistOpen(false)}>
-              {isVi ? 'Hủy' : 'Cancel'}
-            </Button>
-            <Button type="submit" isLoading={isSavingArtist}>
-              {isVi ? 'Lưu nghệ sĩ' : 'Save artist'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        open={Boolean(editingAlbum)}
-        onClose={() => setEditingAlbum(null)}
-        title={isVi ? 'Chỉnh sửa album' : 'Edit album'}
-      >
-        <form onSubmit={(event) => void handleSaveAlbum(event)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-album-title" className="text-sm font-medium">
-              {isVi ? 'Tên album' : 'Album title'}
-            </label>
-            <input
-              id="admin-edit-album-title"
-              type="text"
-              required
-              maxLength={120}
-              value={albumTitle}
-              onChange={(event) => setAlbumTitle(event.target.value)}
-              className="h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-album-date" className="text-sm font-medium">
-              {isVi ? 'Ngày phát hành (YYYY-MM-DD)' : 'Release date (YYYY-MM-DD)'}
-            </label>
-            <input
-              id="admin-edit-album-date"
-              type="date"
-              value={albumReleaseDate}
-              onChange={(event) => setAlbumReleaseDate(event.target.value)}
-              className="h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-album-cover" className="text-sm font-medium">
-              {isVi ? 'Ảnh bìa mới (tùy chọn, <= 2 MB)' : 'New cover image (optional, <= 2 MB)'}
-            </label>
-            <input
-              id="admin-edit-album-cover"
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={(event) => setAlbumCoverFile(event.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-[var(--melofy-muted)] file:mr-3 file:rounded-[var(--melofy-radius-sm)] file:border file:border-[var(--melofy-border)] file:bg-[var(--melofy-surface)] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[var(--melofy-text)]"
-            />
-          </div>
-
-          {albumEditError ? (
-            <p role="alert" className="text-sm text-[var(--melofy-danger)]">
-              {albumEditError}
-            </p>
-          ) : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditingAlbum(null)}>
-              {isVi ? 'Hủy' : 'Cancel'}
-            </Button>
-            <Button type="submit" isLoading={isSavingAlbum}>
-              {isVi ? 'Lưu album' : 'Save album'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        open={Boolean(editingTrack)}
-        onClose={() => setEditingTrack(null)}
-        title={isVi ? 'Chỉnh sửa bài hát' : 'Edit track'}
-      >
-        <form onSubmit={(event) => void handleSaveTrack(event)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-track-title" className="text-sm font-medium">
-              {isVi ? 'Tên bài hát' : 'Track title'}
-            </label>
-            <input
-              id="admin-edit-track-title"
-              type="text"
-              required
-              maxLength={120}
-              value={trackTitle}
-              onChange={(event) => setTrackTitle(event.target.value)}
-              className="h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="admin-edit-track-number" className="text-sm font-medium">
-              {isVi ? 'Số thứ tự trong album' : 'Track number'}
-            </label>
-            <input
-              id="admin-edit-track-number"
-              type="number"
-              min={1}
-              step={1}
-              value={trackNumber}
-              onChange={(event) => setTrackNumber(event.target.value)}
-              className="h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
-            />
-          </div>
-
-          {trackEditError ? (
-            <p role="alert" className="text-sm text-[var(--melofy-danger)]">
-              {trackEditError}
-            </p>
-          ) : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditingTrack(null)}>
-              {isVi ? 'Hủy' : 'Cancel'}
-            </Button>
-            <Button type="submit" isLoading={isSavingTrack}>
-              {isVi ? 'Lưu bài hát' : 'Save track'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
 
       <ConfirmDialog
         open={isDeleteOpen}

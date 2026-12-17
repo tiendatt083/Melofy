@@ -2,14 +2,13 @@ import type { AdminUserDto, UserRole } from '@melofy/shared';
 import { ChevronDown, ListFilter, Mic2, Shield, User, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge,
   Dropdown,
   EmptyState,
   ErrorState,
   Skeleton,
   notify,
-  type BadgeTone,
   type DropdownItem,
 } from '../../../shared/components/index.js';
 import { normalizeAxiosError, type ApiClientError } from '../../../shared/services/index.js';
@@ -27,12 +26,8 @@ export interface UsersRolesSectionProps {
 }
 
 const ROLE_OPTIONS: readonly UserRole[] = ['USER', 'CREATOR'];
-
-const ROLE_BADGE_TONE: Record<UserRole, BadgeTone> = {
-  USER: 'neutral',
-  CREATOR: 'demo',
-  ADMIN: 'accent',
-};
+const USER_TABLE_GRID =
+  'sm:grid sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_10rem] sm:items-center sm:gap-3';
 
 export function UsersRolesSection({
   currentAdminId,
@@ -45,6 +40,7 @@ export function UsersRolesSection({
 }: UsersRolesSectionProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
+  const navigate = useNavigate();
   const [roleFilter, setRoleFilter] = useState<AdminUserRoleFilter>('ALL');
   const [roleError, setRoleError] = useState<string | null>(null);
 
@@ -107,20 +103,15 @@ export function UsersRolesSection({
 
   return (
     <section
-      aria-labelledby="admin-users-heading"
+      aria-label={isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="admin-users-heading" className="text-lg font-semibold">
-            {isVi ? 'Người dùng & Vai trò' : 'Users & Roles'}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            {isVi
-              ? 'Phân quyền giữa USER và CREATOR. Tài khoản ADMIN được khóa cố định và luôn hiển thị đầu danh sách.'
-              : 'Manage permissions between USER and CREATOR accounts. ADMIN accounts remain locked and pinned at the top.'}
-          </p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-[var(--melofy-muted)]">
+          {isVi
+            ? `${visibleUsers.length} tài khoản`
+            : `${visibleUsers.length} account${visibleUsers.length === 1 ? '' : 's'}`}
+        </p>
 
         <Dropdown
           triggerLabel={isVi ? 'Lọc người dùng theo vai trò' : 'Filter users by role'}
@@ -170,50 +161,86 @@ export function UsersRolesSection({
         />
       ) : (
         <div className="space-y-2.5">
+          <div
+            className={`hidden border-b border-[var(--melofy-border)]/70 px-4 pb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--melofy-muted)] ${USER_TABLE_GRID}`}
+          >
+            <span>{isVi ? 'Tên nghệ sĩ' : 'Artist name'}</span>
+            <span className="text-center">{isVi ? 'Bài hát' : 'Tracks'}</span>
+            <span className="text-center">{isVi ? 'Album' : 'Albums'}</span>
+            <span className="text-right">{isVi ? 'Quyền' : 'Role'}</span>
+          </div>
+
           {visibleUsers.map((user) => {
             const isSelf = currentAdminId === user.id;
             const isPending = pendingUserIds.has(user.id);
+            const primaryName = user.artistName?.trim() || user.displayName;
+            const showAccountSubname = Boolean(
+              user.artistName?.trim() && user.artistName.trim() !== user.displayName,
+            );
+            const albumCount = user.albumCount ?? 0;
+            const detailHref = `/admin/users/${encodeURIComponent(user.id)}`;
 
             return (
               <div
                 key={user.id}
                 data-testid={`admin-user-row-${user.id}`}
-                className="flex flex-col gap-3 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest('a, select, option, label, button')) {
+                    void navigate(detailHref);
+                  }
+                }}
+                className={`group/row flex cursor-pointer flex-col gap-3 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-4 py-3 transition-colors hover:border-[var(--melofy-accent)]/55 hover:bg-[var(--melofy-surface-hover)]/60 ${USER_TABLE_GRID}`}
               >
-                <div className="min-w-0 flex-1 space-y-1">
+                <Link
+                  to={detailHref}
+                  className="min-w-0 rounded-[var(--melofy-radius-xs)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-accent)]"
+                >
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-[var(--melofy-text)]">
-                      {user.displayName}
+                    <p className="truncate text-sm font-semibold text-[var(--melofy-text)] transition-colors group-hover/row:text-[var(--melofy-accent)]">
+                      {primaryName}
                     </p>
                     {isSelf ? (
                       <span className="text-xs font-medium text-[var(--melofy-accent)]">
                         {isVi ? '(Bạn)' : '(You)'}
                       </span>
                     ) : null}
-                    <Badge tone={ROLE_BADGE_TONE[user.role]}>
-                      <Shield className="h-3 w-3" aria-hidden="true" />
-                      <span>{user.role}</span>
-                    </Badge>
                   </div>
-                  <p className="text-xs text-[var(--melofy-muted)]">
-                    {isVi
-                      ? `${user.trackCount} bài hát đã tải lên`
-                      : `${user.trackCount} uploaded track${user.trackCount === 1 ? '' : 's'}`}
-                    {user.role === 'ADMIN'
-                      ? isVi
-                        ? ' · Quyền quản trị cố định'
-                        : ' · Locked Admin role'
-                      : ''}
-                  </p>
+                  {showAccountSubname ? (
+                    <p className="mt-0.5 truncate text-xs text-[var(--melofy-muted)]">
+                      {user.displayName}
+                    </p>
+                  ) : null}
+                </Link>
+
+                <div className="flex items-center justify-between text-sm sm:justify-center">
+                  <span className="text-xs text-[var(--melofy-muted)] sm:hidden">
+                    {isVi ? 'Bài hát' : 'Tracks'}
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--melofy-text)]">
+                    {user.trackCount}
+                  </span>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex items-center justify-between text-sm sm:justify-center">
+                  <span className="text-xs text-[var(--melofy-muted)] sm:hidden">
+                    {isVi ? 'Album' : 'Albums'}
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--melofy-text)]">
+                    {albumCount}
+                  </span>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+                  <span className="text-xs text-[var(--melofy-muted)] sm:hidden">
+                    {isVi ? 'Quyền' : 'Role'}
+                  </span>
                   {user.role === 'ADMIN' ? (
                     <span
                       aria-label={`Locked ADMIN role for ${user.displayName}`}
-                      className="inline-flex h-9 items-center rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 text-xs font-medium text-[var(--melofy-muted)]"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-accent)]/35 bg-[var(--melofy-accent-soft)] px-3 text-xs font-semibold text-[var(--melofy-accent)]"
                     >
-                      {isVi ? 'ADMIN (Cố định)' : 'ADMIN (Locked)'}
+                      <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isVi ? 'ADMIN (Cố định)' : 'ADMIN (Locked)'}</span>
                     </span>
                   ) : (
                     <>

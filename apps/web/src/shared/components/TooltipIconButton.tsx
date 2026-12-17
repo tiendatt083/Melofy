@@ -5,6 +5,7 @@ import { cn } from '../utils/cn.js';
 export type TooltipIconButtonVariant = 'primary' | 'secondary' | 'danger';
 export type TooltipIconButtonSize = 'sm' | 'md' | 'lg';
 export type TooltipAlign = 'center' | 'left' | 'right';
+export type TooltipSide = 'top' | 'bottom';
 
 export interface TooltipIconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -16,6 +17,7 @@ export interface TooltipIconButtonProps extends Omit<
   variant?: TooltipIconButtonVariant;
   size?: TooltipIconButtonSize;
   tooltipAlign?: TooltipAlign;
+  tooltipSide?: TooltipSide;
   isLoading?: boolean;
 }
 
@@ -40,6 +42,11 @@ const TOOLTIP_ALIGN_CLASSES: Record<TooltipAlign, string> = {
   right: 'right-0',
 };
 
+const TOOLTIP_SIDE_CLASSES: Record<TooltipSide, string> = {
+  top: 'bottom-full mb-2',
+  bottom: 'top-full mt-2',
+};
+
 /**
  * Circular icon action button with a crisp hover/focus floating tooltip pill.
  */
@@ -50,6 +57,7 @@ export function TooltipIconButton({
   variant = 'secondary',
   size = 'md',
   tooltipAlign = 'center',
+  tooltipSide = 'top',
   isLoading = false,
   disabled,
   type = 'button',
@@ -81,7 +89,8 @@ export function TooltipIconButton({
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute bottom-full z-20 mb-2 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100',
+          'pointer-events-none absolute z-30 scale-95 whitespace-nowrap rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--melofy-text)] opacity-0 shadow-md transition-all duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100',
+          TOOLTIP_SIDE_CLASSES[tooltipSide],
           TOOLTIP_ALIGN_CLASSES[tooltipAlign],
         )}
       >

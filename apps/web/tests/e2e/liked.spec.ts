@@ -36,7 +36,7 @@ test.describe('A18 Liked Songs E2E', () => {
     await expect(page.getByRole('heading', { name: 'Liked Songs' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Favorites' })).toBeVisible();
     await expect(page.getByText(/3 saved tracks/)).toBeVisible();
-    await expect(page.getByTestId('track-play-count-demo-track-001')).toContainText('1,480 plays');
+    await expect(page.getByTestId('track-play-count-demo-track-001')).toHaveText(/^1,480$/);
 
     // Play all starts real <audio> playback and syncs PlayerBar heart button
     await page.getByRole('button', { name: 'Play all' }).click();

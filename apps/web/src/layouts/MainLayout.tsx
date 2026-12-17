@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { NowPlayingPanel, PlayerBar } from '../features/player/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
 import { RouteSkeleton } from '../shared/components/Skeleton.js';
@@ -13,6 +13,7 @@ export interface MainLayoutProps {
 }
 
 export function MainLayout({ children }: MainLayoutProps) {
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const drawerPanelRef = useRef<HTMLDivElement>(null);
@@ -57,16 +58,20 @@ export function MainLayout({ children }: MainLayoutProps) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8"
+            className="min-w-0 flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_rgba(124,58,237,0.08),_transparent_58%)] px-4 py-5 sm:px-6 lg:px-8"
           >
-            <Suspense fallback={<RouteSkeleton />}>{children ?? <Outlet />}</Suspense>
+            <Suspense fallback={<RouteSkeleton />}>
+              <div key={location.pathname} className="melofy-page-enter">
+                {children ?? <Outlet />}
+              </div>
+            </Suspense>
           </main>
         </div>
 
         <aside
           aria-label="Now Playing panel"
           data-testid="now-playing-panel"
-          className="hidden w-[300px] shrink-0 border-l border-[var(--melofy-border)] bg-[var(--melofy-surface)] xl:flex xl:flex-col"
+          className="hidden w-[300px] shrink-0 border-l border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/75 backdrop-blur-md xl:flex xl:flex-col"
         >
           <NowPlayingPanel />
         </aside>

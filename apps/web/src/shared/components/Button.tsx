@@ -16,7 +16,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--melofy-primary)] text-white hover:bg-[var(--melofy-primary-hover)] border border-transparent',
+    'bg-[var(--melofy-primary)] text-white hover:bg-[var(--melofy-primary-hover)] border border-transparent shadow-sm hover:shadow-[0_8px_20px_-6px_rgba(124,58,237,0.5)]',
   secondary:
     'bg-[var(--melofy-surface)] text-[var(--melofy-text)] border border-[var(--melofy-border)] hover:bg-[var(--melofy-surface-hover)] hover:border-[var(--melofy-accent)]',
   ghost:
@@ -51,7 +51,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={isLoading || undefined}
       className={cn(
-        'inline-flex items-center justify-center rounded-[var(--melofy-radius-sm)] font-medium transition-colors duration-150',
+        'inline-flex items-center justify-center rounded-[var(--melofy-radius-sm)] font-medium transition-all duration-200 active:scale-[0.98]',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

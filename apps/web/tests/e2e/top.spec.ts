@@ -26,7 +26,7 @@ test.describe('A20 Top Tracks & Top Artists E2E', () => {
 
     await expect(page.getByRole('heading', { name: 'Top Music' })).toBeVisible();
     await expect(page.getByText('#1').first()).toBeVisible();
-    await expect(page.getByTestId('track-play-count-demo-track-001')).toContainText('1,480 plays');
+    await expect(page.getByTestId('track-play-count-demo-track-001')).toHaveText(/^1,480$/);
 
     // Start <audio> playback from Top Tracks
     await page.getByRole('button', { name: 'Play top tracks' }).click();

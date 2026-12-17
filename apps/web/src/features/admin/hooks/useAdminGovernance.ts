@@ -18,12 +18,18 @@ import {
   updateAdminUserRole,
 } from '../services/adminApi.js';
 
-export function useAdminGovernance() {
+export interface UseAdminGovernanceOptions {
+  loadRequests?: boolean;
+  loadUsers?: boolean;
+}
+
+export function useAdminGovernance(options: UseAdminGovernanceOptions = {}) {
+  const { loadRequests = true, loadUsers = true } = options;
   const [requestStatus, setRequestStatus] = useState<CreatorRequestStatus>('PENDING');
   const [requests, setRequests] = useState<CreatorRequestDto[]>([]);
   const [users, setUsers] = useState<AdminUserDto[]>([]);
-  const [isLoadingRequests, setIsLoadingRequests] = useState(true);
-  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [isLoadingRequests, setIsLoadingRequests] = useState(loadRequests);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(loadUsers);
   const [requestsError, setRequestsError] = useState<ApiClientError | null>(null);
   const [usersError, setUsersError] = useState<ApiClientError | null>(null);
   const [pendingRequestIds, setPendingRequestIds] = useState<Set<string>>(() => new Set());
@@ -35,6 +41,10 @@ export function useAdminGovernance() {
   }, []);
 
   useEffect(() => {
+    if (!loadRequests) {
+      setIsLoadingRequests(false);
+      return;
+    }
     const controller = new AbortController();
     setIsLoadingRequests(true);
     setRequestsError(null);
@@ -65,9 +75,13 @@ export function useAdminGovernance() {
     return () => {
       controller.abort();
     };
-  }, [refreshTick, requestStatus]);
+  }, [loadRequests, refreshTick, requestStatus]);
 
   useEffect(() => {
+    if (!loadUsers) {
+      setIsLoadingUsers(false);
+      return;
+    }
     const controller = new AbortController();
     setIsLoadingUsers(true);
     setUsersError(null);
@@ -95,7 +109,7 @@ export function useAdminGovernance() {
     return () => {
       controller.abort();
     };
-  }, [refreshTick]);
+  }, [loadUsers, refreshTick]);
 
   const reviewRequest = useCallback(
     async (requestId: string, decision: 'APPROVED' | 'REJECTED', reviewNote?: string | null) => {

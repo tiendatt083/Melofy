@@ -4,6 +4,7 @@ import type {
   AdminArtistDetailDto,
   AdminArtistSummaryDto,
   AdminTrackModerationDto,
+  AdminUserDetailDto,
   AdminUserDto,
   CreatorRequestDto,
   CreatorRequestStatus,
@@ -16,6 +17,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import {
   albumInclude,
+  artistInclude,
   toAlbumDto,
   toArtistDto,
   toTrackDto,
@@ -44,7 +46,7 @@ export async function listTracks(
   };
   const rows = await db.track.findMany({
     where,
-    include: { ...trackInclude, owner: { select: { displayName: true } } },
+    include: { ...trackInclude, owner: { select: { displayName: true, avatarUrl: true } } },
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     ...slice,
   });
@@ -68,7 +70,7 @@ export async function setVisibility(
 // ---------- Artists ----------
 
 const adminArtistInclude = {
-  owner: { select: { displayName: true } },
+  owner: { select: { displayName: true, avatarUrl: true } },
   _count: { select: { albums: true, tracks: true } },
 } satisfies Prisma.ArtistInclude;
 
@@ -164,9 +166,9 @@ export async function setArtistVisibility(
 const adminAlbumInclude = {
   artists: {
     orderBy: { position: 'asc' },
-    select: { artist: { select: { id: true, name: true } } },
+    select: { artist: { select: { id: true, name: true, coverUrl: true } } },
   },
-  owner: { select: { displayName: true } },
+  owner: { select: { displayName: true, avatarUrl: true } },
   _count: { select: { tracks: true } },
 } satisfies Prisma.AlbumInclude;
 
@@ -300,8 +302,17 @@ export async function reviewCreatorRequest(
       });
       const hasArtist = await tx.artist.count({ where: { ownerUserId: request.userId } });
       if (hasArtist === 0) {
+        const applicant = await tx.user.findUnique({
+          where: { id: request.userId },
+          select: { avatarUrl: true },
+        });
         await tx.artist.create({
-          data: { name: request.stageName, bio: request.bio, ownerUserId: request.userId },
+          data: {
+            name: request.stageName,
+            bio: request.bio,
+            coverUrl: applicant?.avatarUrl ?? null,
+            ownerUserId: request.userId,
+          },
         });
       }
     }
@@ -317,17 +328,24 @@ const userSelect = {
   avatarUrl: true,
   role: true,
   createdAt: true,
-  _count: { select: { tracks: true } },
+  artists: {
+    select: { name: true },
+    orderBy: { createdAt: 'asc' },
+    take: 1,
+  },
+  _count: { select: { tracks: true, albums: true } },
 } satisfies Prisma.UserSelect;
 
 function toAdminUserDto(row: Prisma.UserGetPayload<{ select: typeof userSelect }>): AdminUserDto {
   return {
     id: row.id,
     displayName: row.displayName,
+    artistName: row.artists[0]?.name ?? null,
     avatarUrl: row.avatarUrl,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
     trackCount: row._count.tracks,
+    albumCount: row._count.albums,
   };
 }
 
@@ -338,6 +356,52 @@ export async function listUsers(db: DbClient, slice: Slice): Promise<AdminUserDt
     ...slice,
   });
   return rows.map(toAdminUserDto);
+}
+
+export async function getUserDetail(db: DbClient, id: string): Promise<AdminUserDetailDto> {
+  if (!UUID.test(id)) throw userNotFound();
+  const [userRow, activityCounts, artistRows, albumRows, trackRows, latestRequestRow] =
+    await Promise.all([
+      db.user.findUnique({ where: { id }, select: userSelect }),
+      db.user.findUnique({
+        where: { id },
+        select: {
+          _count: { select: { playlists: true, likedTracks: true, followedArtists: true } },
+        },
+      }),
+      db.artist.findMany({
+        where: { ownerUserId: id },
+        include: artistInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      db.album.findMany({
+        where: { ownerUserId: id },
+        include: albumInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      db.track.findMany({
+        where: { ownerUserId: id },
+        include: trackInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      db.creatorRequest.findFirst({
+        where: { userId: id },
+        orderBy: [{ createdAt: 'desc' }],
+      }),
+    ]);
+
+  if (!userRow || !activityCounts) throw userNotFound();
+
+  return {
+    user: toAdminUserDto(userRow),
+    artists: artistRows.map(toArtistDto),
+    albums: albumRows.map(toAlbumDto),
+    tracks: trackRows.map(toTrackDto),
+    playlistCount: activityCounts._count.playlists,
+    likedTrackCount: activityCounts._count.likedTracks,
+    followingCount: activityCounts._count.followedArtists,
+    latestCreatorRequest: latestRequestRow ? toCreatorRequestDto(latestRequestRow) : null,
+  };
 }
 
 /**

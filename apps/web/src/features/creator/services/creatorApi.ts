@@ -217,12 +217,14 @@ export interface CreatorAlbumCreateInput {
   artistId: string;
   releaseDate?: string | null;
   cover?: File | null;
+  trackIds?: readonly string[];
 }
 
 export interface CreatorAlbumUpdateInput {
   title?: string;
   releaseDate?: string | null;
   cover?: File | null;
+  trackIds?: readonly string[];
 }
 
 export function createCreatorAlbum(input: CreatorAlbumCreateInput): Promise<AlbumDto> {
@@ -239,6 +241,9 @@ export function createCreatorAlbum(input: CreatorAlbumCreateInput): Promise<Albu
   }
   if (input.cover) {
     formData.append('cover', input.cover);
+  }
+  if (input.trackIds !== undefined) {
+    formData.append('trackIds', JSON.stringify([...input.trackIds]));
   }
   return api.post<AlbumDto>('/creator/albums', formData);
 }
@@ -267,6 +272,9 @@ export function updateCreatorAlbum(
   }
   if (input.cover) {
     formData.append('cover', input.cover);
+  }
+  if (input.trackIds !== undefined) {
+    formData.append('trackIds', JSON.stringify([...input.trackIds]));
   }
   return api.patch<AlbumDto>(`/creator/albums/${encodeURIComponent(albumId)}`, formData);
 }
@@ -331,11 +339,35 @@ export function uploadCreatorTrack(input: UploadCreatorTrackInput): Promise<Trac
   });
 }
 
+export interface UpdateCreatorTrackInput {
+  title?: string;
+  trackNumber?: number;
+  cover?: File | null;
+}
+
 export function updateCreatorTrack(
   trackId: string,
-  input: { title?: string; trackNumber?: number },
+  input: UpdateCreatorTrackInput,
 ): Promise<TrackDto> {
-  const payload = CreatorTrackPatchSchema.parse(input);
+  if (input.cover) {
+    const formData = new FormData();
+    if (input.title !== undefined) {
+      const trimmed = input.title.trim();
+      CreatorTrackPatchSchema.parse({ title: trimmed });
+      formData.append('title', trimmed);
+    }
+    if (input.trackNumber !== undefined) {
+      CreatorTrackPatchSchema.parse({ trackNumber: input.trackNumber });
+      formData.append('trackNumber', String(input.trackNumber));
+    }
+    formData.append('cover', input.cover);
+    return api.patch<TrackDto>(`/creator/tracks/${encodeURIComponent(trackId)}`, formData);
+  }
+
+  const payload = CreatorTrackPatchSchema.parse({
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.trackNumber !== undefined ? { trackNumber: input.trackNumber } : {}),
+  });
   return api.patch<TrackDto>(`/creator/tracks/${encodeURIComponent(trackId)}`, payload);
 }
 

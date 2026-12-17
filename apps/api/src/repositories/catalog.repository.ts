@@ -20,16 +20,33 @@ const creditSelect = {
 export const trackInclude = {
   album: { select: { title: true, coverUrl: true } },
   artists: creditSelect,
+  owner: { select: { avatarUrl: true } },
 } satisfies Prisma.TrackInclude;
 
 export const albumInclude = {
-  artists: creditSelect,
+  artists: {
+    orderBy: { position: 'asc' },
+    select: { artist: { select: { id: true, name: true, coverUrl: true } } },
+  },
+  owner: { select: { avatarUrl: true } },
   _count: { select: { tracks: { where: PUBLISHED } } },
 } satisfies Prisma.AlbumInclude;
 
+export const artistInclude = {
+  owner: { select: { avatarUrl: true } },
+  _count: { select: { followers: true } },
+} satisfies Prisma.ArtistInclude;
+
 export type TrackRow = Prisma.TrackGetPayload<{ include: typeof trackInclude }>;
-export type AlbumRow = Prisma.AlbumGetPayload<{ include: typeof albumInclude }>;
-export type ArtistRow = Prisma.ArtistGetPayload<object>;
+export type AlbumRow = Prisma.AlbumGetPayload<object> & {
+  artists: readonly { artist: { id: string; name: string; coverUrl?: string | null } }[];
+  owner?: { avatarUrl?: string | null } | null;
+  _count: { tracks: number };
+};
+export type ArtistRow = Prisma.ArtistGetPayload<object> & {
+  owner?: { avatarUrl: string | null } | null;
+  _count?: { followers?: number; albums?: number; tracks?: number };
+};
 
 export function toTrackDto(row: TrackRow): TrackDto {
   return {
@@ -42,7 +59,7 @@ export function toTrackDto(row: TrackRow): TrackDto {
     trackNumber: row.trackNumber,
     durationMs: row.durationMs,
     audioUrl: row.audioUrl,
-    coverUrl: row.coverUrl ?? row.album?.coverUrl ?? null,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? row.album?.coverUrl ?? null,
     playCount: row.playCount,
     status: row.status,
     ownerUserId: row.ownerUserId,
@@ -56,7 +73,7 @@ export function toAlbumDto(row: AlbumRow): AlbumDto {
     title: row.title,
     artistIds: row.artists.map((credit) => credit.artist.id),
     artistNames: row.artists.map((credit) => credit.artist.name),
-    coverUrl: row.coverUrl,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? row.artists[0]?.artist.coverUrl ?? null,
     releaseDate: row.releaseDate ? row.releaseDate.toISOString().slice(0, 10) : null,
     totalTracks: row._count.tracks,
     status: row.status,
@@ -69,9 +86,10 @@ export function toArtistDto(row: ArtistRow): ArtistDto {
     id: row.id,
     name: row.name,
     bio: row.bio,
-    coverUrl: row.coverUrl,
+    coverUrl: row.coverUrl ?? row.owner?.avatarUrl ?? null,
     status: row.status,
     ownerUserId: row.ownerUserId,
+    ...(row._count?.followers !== undefined ? { followerCount: row._count.followers } : {}),
   };
 }
 
@@ -113,7 +131,12 @@ export async function findArtists(
   orderBy: Prisma.ArtistOrderByWithRelationInput[],
   slice: Slice,
 ): Promise<ArtistDto[]> {
-  const rows = await db.artist.findMany({ where, orderBy, ...slice });
+  const rows = await db.artist.findMany({
+    where,
+    include: artistInclude,
+    orderBy,
+    ...slice,
+  });
   return rows.map(toArtistDto);
 }
 
@@ -128,14 +151,17 @@ export async function findAlbumById(db: DbClient, id: string): Promise<AlbumDto 
 }
 
 export async function findArtistById(db: DbClient, id: string): Promise<ArtistDto | null> {
-  const row = await db.artist.findUnique({ where: { id } });
+  const row = await db.artist.findUnique({ where: { id }, include: artistInclude });
   return row ? toArtistDto(row) : null;
 }
 
 /** Fetches by id list and returns rows in the given order (ids missing from the DB are skipped). */
 export async function findArtistsInOrder(db: DbClient, ids: string[]): Promise<ArtistDto[]> {
   if (ids.length === 0) return [];
-  const rows = await db.artist.findMany({ where: { id: { in: ids } } });
+  const rows = await db.artist.findMany({
+    where: { id: { in: ids } },
+    include: artistInclude,
+  });
   const byId = new Map(rows.map((row) => [row.id, toArtistDto(row)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }

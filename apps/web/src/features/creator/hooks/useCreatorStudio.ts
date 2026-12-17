@@ -113,20 +113,66 @@ export function useCreatorStudio(): UseCreatorStudioResult {
     });
   }, []);
 
-  const upsertAlbum = useCallback((album: AlbumDto) => {
-    setAlbums((prev) => {
-      const idx = prev.findIndex((item) => item.id === album.id);
-      if (idx >= 0) {
-        return prev.map((item) => (item.id === album.id ? album : item));
+  const upsertAlbum = useCallback(
+    (album: AlbumDto, orderedTrackIds?: readonly string[]) => {
+      const trackOrder = orderedTrackIds
+        ? new Map(orderedTrackIds.map((trackId, index) => [trackId, index + 1]))
+        : null;
+      const impactedOtherAlbums = new Map<string, number>();
+
+      if (trackOrder) {
+        for (const track of tracks) {
+          if (trackOrder.has(track.id) && track.albumId && track.albumId !== album.id) {
+            impactedOtherAlbums.set(
+              track.albumId,
+              (impactedOtherAlbums.get(track.albumId) ?? 0) + 1,
+            );
+          }
+        }
       }
-      return [album, ...prev];
-    });
-    setTracks((prev) =>
-      prev.map((track) =>
-        track.albumId === album.id ? { ...track, albumTitle: album.title } : track,
-      ),
-    );
-  }, []);
+
+      setAlbums((prev) => {
+        const exists = prev.some((item) => item.id === album.id);
+        const base = exists
+          ? prev.map((item) => (item.id === album.id ? album : item))
+          : [album, ...prev];
+        if (impactedOtherAlbums.size === 0) return base;
+        return base.map((item) => {
+          const removed = impactedOtherAlbums.get(item.id);
+          return removed && item.id !== album.id
+            ? { ...item, totalTracks: Math.max(0, (item.totalTracks ?? 0) - removed) }
+            : item;
+        });
+      });
+
+      setTracks((prev) =>
+        prev.map((track) => {
+          if (trackOrder) {
+            const nextNum = trackOrder.get(track.id);
+            if (nextNum !== undefined) {
+              return {
+                ...track,
+                albumId: album.id,
+                albumTitle: album.title,
+                trackNumber: nextNum,
+              };
+            }
+            if (track.albumId === album.id) {
+              return {
+                ...track,
+                albumId: null,
+                albumTitle: null,
+                trackNumber: 1,
+              };
+            }
+            return track;
+          }
+          return track.albumId === album.id ? { ...track, albumTitle: album.title } : track;
+        }),
+      );
+    },
+    [tracks],
+  );
 
   const removeAlbum = useCallback((albumId: string) => {
     setAlbums((prev) => prev.filter((item) => item.id !== albumId));

@@ -1,8 +1,9 @@
-import { ListMusic, Plus } from 'lucide-react';
+import { ListMusic, Plus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlbumCardSkeleton,
+  ArtistCard,
   Badge,
   Button,
   EmptyState,
@@ -12,6 +13,8 @@ import {
 } from '../../../shared/components/index.js';
 import { CreatePlaylistModal, DEFAULT_PLAYLISTS_PAGE_LIMIT } from '../../playlist/index.js';
 import { PlaylistCard } from '../components/PlaylistCard.js';
+import { useOptionalFollowedArtists } from '../context/FollowedArtistsContext.js';
+import { useFollowedArtistsList } from '../hooks/useFollowedArtistsList.js';
 import { useLibraryPlaylists } from '../hooks/useLibraryPlaylists.js';
 
 export interface LibraryPageProps {
@@ -49,6 +52,16 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
     loadMore,
     prependPlaylist,
   } = useLibraryPlaylists(pageSize);
+
+  const followedCtx = useOptionalFollowedArtists();
+  const {
+    items: followedArtists,
+    pagination: followedPagination,
+    isLoading: isFollowedLoading,
+    isLoadingMore: isLoadingMoreFollowed,
+    error: followedError,
+    loadMore: loadMoreFollowed,
+  } = useFollowedArtistsList(12);
 
   return (
     <div className="space-y-8">
@@ -133,6 +146,61 @@ export function LibraryPage({ pageSize = DEFAULT_PLAYLISTS_PAGE_LIMIT }: Library
                   Load more
                 </Button>
               )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!isFollowedLoading && !followedError && followedArtists.length > 0 && (
+        <section aria-labelledby="library-following-heading" className="space-y-4">
+          <SectionHeader
+            headingId="library-following-heading"
+            title={t('library.followingHeading')}
+            action={
+              <Badge tone="neutral">
+                {followedArtists.length} {isVi ? 'đang theo dõi' : 'following'}
+              </Badge>
+            }
+          />
+
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {followedArtists.map((entry) => (
+              <ArtistCard
+                key={entry.artist.id}
+                artist={entry.artist}
+                followerCount={
+                  followedCtx?.getFollowerCount(entry.artist) ?? entry.artist.followerCount
+                }
+                actionSlot={
+                  followedCtx ? (
+                    <TooltipIconButton
+                      size="sm"
+                      tooltipAlign="right"
+                      label={
+                        isVi ? `Bỏ theo dõi ${entry.artist.name}` : `Unfollow ${entry.artist.name}`
+                      }
+                      tooltip={isVi ? 'Bỏ theo dõi' : 'Unfollow'}
+                      isLoading={followedCtx.pendingArtistIds.has(entry.artist.id)}
+                      onClick={() => void followedCtx.toggleFollow(entry.artist)}
+                      icon={<UserMinus className="h-4 w-4" aria-hidden="true" />}
+                    />
+                  ) : undefined
+                }
+              />
+            ))}
+          </div>
+
+          {followedPagination?.hasMore && (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void loadMoreFollowed()}
+                isLoading={isLoadingMoreFollowed}
+                loadingText={isVi ? 'Đang tải...' : 'Loading...'}
+              >
+                {t('common.loadMore')}
+              </Button>
             </div>
           )}
         </section>

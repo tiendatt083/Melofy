@@ -89,6 +89,26 @@ test.describe('A06 Home page E2E', () => {
     await page.getByRole('link', { name: 'Explore collections' }).click();
     await expect(page).toHaveURL(/\/search$/);
 
+    await page.goBack();
+    await page
+      .getByRole('region', { name: 'Discover albums' })
+      .getByRole('link', { name: /View all/i })
+      .click();
+    await expect(page).toHaveURL(/\/albums$/);
+    await expect(page.getByRole('heading', { name: 'Discover albums' })).toBeVisible();
+
+    await page.goBack();
+    await page
+      .getByRole('region', { name: 'Featured artists' })
+      .getByRole('link', { name: /View all/i })
+      .click();
+    await expect(page).toHaveURL(/\/top\?type=artists$/);
+    await expect(page.getByRole('heading', { name: 'Top Music' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Top Artists' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });

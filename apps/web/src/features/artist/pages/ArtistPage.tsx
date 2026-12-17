@@ -1,4 +1,4 @@
-import type { AlbumDto, TrackDto } from '@melofy/shared';
+import type { AlbumDto, ArtistDto, TrackDto } from '@melofy/shared';
 import { Disc3, Loader2, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -15,6 +15,8 @@ import {
   TrackRow,
   TrackRowSkeleton,
 } from '../../../shared/components/index.js';
+import { useAuthSession } from '../../../shared/navigation/AuthGuard.js';
+import { useOptionalFollowedArtists } from '../../library/index.js';
 import { ArtistHeader } from '../components/ArtistHeader.js';
 import { useArtistDetail } from '../hooks/useArtistDetail.js';
 
@@ -24,6 +26,8 @@ export interface ArtistPageProps {
   onAddTrackToPlaylist?: (track: TrackDto) => void;
   likedTrackIds?: ReadonlySet<string>;
   onToggleLikeTrack?: (track: TrackDto) => void;
+  canFollow?: boolean;
+  onToggleFollowArtist?: (artist: ArtistDto) => void;
 }
 
 function ArtistSkeleton() {
@@ -66,10 +70,14 @@ export function ArtistPage({
   onAddTrackToPlaylist,
   likedTrackIds,
   onToggleLikeTrack,
+  canFollow = true,
+  onToggleFollowArtist,
 }: ArtistPageProps) {
   const { t, i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
   const { id } = useParams<{ id: string }>();
+  const { status: authStatus, user } = useAuthSession();
+  const followedCtx = useOptionalFollowedArtists();
 
   const {
     artist,
@@ -143,10 +151,26 @@ export function ArtistPage({
   }
 
   const totalPlayCount = tracks.reduce((sum, track) => sum + Math.max(0, track.playCount), 0);
+  const isOwnArtist =
+    authStatus === 'authenticated' &&
+    Boolean(user?.id) &&
+    Boolean(artist.ownerUserId) &&
+    artist.ownerUserId === user?.id;
+  const followHandler = onToggleFollowArtist ?? followedCtx?.toggleFollow;
+  const showFollowButton = canFollow && !isOwnArtist && Boolean(followHandler);
 
   return (
     <div className="space-y-8">
-      <ArtistHeader artist={artist} albumCount={albums.length} totalPlayCount={totalPlayCount} />
+      <ArtistHeader
+        artist={artist}
+        albumCount={albums.length}
+        totalPlayCount={totalPlayCount}
+        followerCount={followedCtx?.getFollowerCount(artist) ?? artist.followerCount}
+        isFollowing={followedCtx?.isFollowing(artist.id) ?? false}
+        isFollowPending={followedCtx?.pendingArtistIds.has(artist.id) ?? false}
+        canFollow={showFollowButton}
+        onToggleFollow={followHandler ? (target) => void followHandler(target) : undefined}
+      />
 
       <section
         id="artist-discography"

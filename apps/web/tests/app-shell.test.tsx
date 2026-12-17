@@ -124,4 +124,24 @@ describe('A03 App shell, navigation & auth guard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Your Library' })).toBeInTheDocument();
   });
+
+  it('navigates to Home and scrolls main content to top via Topbar Home icon button', async () => {
+    const user = userEvent.setup();
+    renderRouter('/search');
+
+    const mainEl = screen.getByRole('main');
+    mainEl.scrollTop = 320;
+
+    const homeButton = screen.getByRole('button', { name: 'Home' });
+    await user.click(homeButton);
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Quick search tracks, albums, and artists' }),
+    ).toBeInTheDocument();
+    expect(mainEl.scrollTop).toBe(0);
+
+    mainEl.scrollTop = 240;
+    await user.click(homeButton);
+    expect(mainEl.scrollTop).toBe(0);
+  });
 });

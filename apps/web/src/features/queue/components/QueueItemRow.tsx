@@ -70,6 +70,7 @@ export function QueueItemRow({
         src={track.coverUrl ?? PLACEHOLDER_COVER}
         alt={`${track.title} cover`}
         loading="lazy"
+        referrerPolicy="no-referrer"
         onError={(event) => {
           if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
             event.currentTarget.src = PLACEHOLDER_COVER;

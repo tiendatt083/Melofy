@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { DEMO_TRACKS } from '@melofy/shared';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
+import { resetAutoplayCatalogCache } from '../src/features/player/index.js';
 import { clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
 
 function renderConnectedApp(initialEntry = '/') {
@@ -20,6 +22,7 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
   beforeEach(() => {
     resetMockApiState();
     clearMockFaultRules();
+    resetAutoplayCatalogCache();
     window.localStorage.clear();
   });
 
@@ -55,9 +58,7 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
 
     const nowPlayingPanel = screen.getByRole('complementary', { name: 'Now Playing panel' });
     expect(within(nowPlayingPanel).getByText('No track selected')).toBeInTheDocument();
-    expect(
-      within(nowPlayingPanel).getByText('Your queue stays with you as you browse.'),
-    ).toBeInTheDocument();
+    expect(within(nowPlayingPanel).getByText('No tracks in your queue yet.')).toBeInTheDocument();
     expect(within(nowPlayingPanel).getByRole('link', { name: 'Open queue' })).toHaveAttribute(
       'href',
       '/queue',
@@ -95,13 +96,25 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
       within(nowPlayingPanel).getByRole('link', { name: 'Midnight Dreams' }),
     ).toBeInTheDocument();
     expect(within(nowPlayingPanel).getByText(/1,480 plays/)).toBeInTheDocument();
+    expect(within(nowPlayingPanel).getByTestId('now-playing-disc')).toHaveAttribute(
+      'data-playing',
+      'true',
+    );
     expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeEnabled();
 
     // Pause then resume
     await user.click(within(playerBar).getByRole('button', { name: 'Pause' }));
     expect(pauseSpy).toHaveBeenCalled();
+    expect(within(nowPlayingPanel).getByTestId('now-playing-disc')).toHaveAttribute(
+      'data-playing',
+      'false',
+    );
     expect(within(playerBar).getByRole('button', { name: 'Play' })).toBeInTheDocument();
     await user.click(within(playerBar).getByRole('button', { name: 'Play' }));
+    expect(within(nowPlayingPanel).getByTestId('now-playing-disc')).toHaveAttribute(
+      'data-playing',
+      'true',
+    );
     expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
 
     // <audio> timeupdate & ended events advance track
@@ -195,5 +208,115 @@ describe('A14B Real <audio> PlayerRuntime, PlayerBar, NowPlayingPanel & MobileMi
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Expanded audio player' })).not.toBeInTheDocument();
     expect(expandButton).toHaveFocus();
+  });
+
+  it('autoplays a random new track at queue end on ended and manual Next click', async () => {
+    const user = userEvent.setup();
+    const onlyTrack = DEMO_TRACKS[0]!;
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppProviders
+          initialPlayerState={{
+            queue: [{ queueId: 'only-item-1', track: onlyTrack }],
+            canonicalOrder: [{ queueId: 'only-item-1', track: onlyTrack }],
+            activeQueueId: 'only-item-1',
+            activeIndex: 0,
+            isPlaying: true,
+            repeatMode: 'off',
+            durationMs: onlyTrack.durationMs,
+            playbackSessionId: '00000000-0000-4000-8000-000000000099',
+          }}
+        >
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    expect(audio).not.toBeNull();
+    Object.defineProperty(audio, 'play', {
+      value: vi.fn().mockResolvedValue(undefined),
+      configurable: true,
+    });
+
+    // 1. Natural track end at queue tail picks & starts a random different track
+    fireEvent.ended(audio);
+
+    const playerBar = screen.getByRole('contentinfo', { name: 'Player bar' });
+    await waitFor(() => {
+      expect(audio.getAttribute('src')).toBeTruthy();
+      expect(audio.getAttribute('src')).not.toBe(onlyTrack.audioUrl);
+    });
+    const firstAutoplaySrc = audio.getAttribute('src');
+    expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+
+    // 2. Clicking Next track at queue tail picks another random track smoothly
+    await user.click(within(playerBar).getByRole('button', { name: 'Next track' }));
+    await waitFor(() => {
+      expect(audio.getAttribute('src')).toBeTruthy();
+      expect(audio.getAttribute('src')).not.toBe(firstAutoplaySrc);
+    });
+    expect(within(playerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
+
+  it('persists active track, queue, and playback position across reload and resumes cleanly on Play', async () => {
+    const user = userEvent.setup();
+    const firstRender = renderConnectedApp('/album/demo-album-001');
+
+    const firstAudio = firstRender.container.querySelector('audio') as HTMLAudioElement;
+    Object.defineProperty(firstAudio, 'play', {
+      value: vi.fn().mockResolvedValue(undefined),
+      configurable: true,
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Play album' }));
+    const firstPlayerBar = screen.getByRole('contentinfo', { name: 'Player bar' });
+    expect(
+      within(firstPlayerBar).getByRole('link', { name: 'Midnight Dreams' }),
+    ).toBeInTheDocument();
+
+    const seekSlider = within(firstPlayerBar).getByRole('slider', {
+      name: 'Seek playback position',
+    });
+    fireEvent.change(seekSlider, { target: { value: '45000' } });
+    expect(within(firstPlayerBar).getByTestId('player-position-time')).toHaveTextContent('0:45');
+
+    // Simulate full page reload by unmounting and remounting AppProviders
+    firstRender.unmount();
+    const reloadedRender = renderConnectedApp('/');
+
+    const reloadedPlayerBar = await screen.findByRole('contentinfo', { name: 'Player bar' });
+    expect(
+      await within(reloadedPlayerBar).findByRole('link', { name: 'Midnight Dreams' }),
+    ).toBeInTheDocument();
+    const reloadedNowPlaying = screen.getByRole('complementary', { name: 'Now Playing panel' });
+    const reloadedAudio = reloadedRender.container.querySelector('audio') as HTMLAudioElement;
+
+    expect(within(reloadedPlayerBar).getByTestId('player-position-time')).toHaveTextContent('0:45');
+    expect(within(reloadedPlayerBar).getByRole('button', { name: 'Play' })).toBeEnabled();
+    expect(within(reloadedNowPlaying).getByTestId('now-playing-disc')).toHaveAttribute(
+      'data-playing',
+      'false',
+    );
+    expect(within(reloadedNowPlaying).getByText('5 tracks')).toBeInTheDocument();
+    expect(within(reloadedNowPlaying).getByText('Quiet Signals')).toBeInTheDocument();
+    expect(reloadedAudio.getAttribute('src')).toBe('/api/v1/media/seed/demo-track-001.mp3');
+
+    // Simulate metadata finishing load -> seeks restored currentTime to 45s
+    Object.defineProperty(reloadedAudio, 'duration', { value: 214, configurable: true });
+    fireEvent.loadedMetadata(reloadedAudio);
+    expect(reloadedAudio.currentTime).toBe(45);
+
+    const resumePlaySpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(reloadedAudio, 'play', { value: resumePlaySpy, configurable: true });
+
+    await user.click(within(reloadedPlayerBar).getByRole('button', { name: 'Play' }));
+    expect(resumePlaySpy).toHaveBeenCalled();
+    expect(within(reloadedPlayerBar).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(within(reloadedNowPlaying).getByTestId('now-playing-disc')).toHaveAttribute(
+      'data-playing',
+      'true',
+    );
+    expect(within(reloadedPlayerBar).getByTestId('player-position-time')).toHaveTextContent('0:45');
   });
 });

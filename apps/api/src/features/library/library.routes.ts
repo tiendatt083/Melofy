@@ -5,11 +5,12 @@ import { AppError } from '../../lib/app-error.js';
 import { noStore, ok, paginationSchema, toPage } from '../../lib/http.js';
 import { createGuards, requireDb, sessionOf } from '../../middleware/auth.js';
 import { PUBLISHED, toTrackDto, trackInclude } from '../../repositories/catalog.repository.js';
+import * as libraryService from './library.service.js';
 
 const pageQuery = paginationSchema();
 const MAX_TRACK_ID = 64;
 
-function trackIdOf(value: unknown): string {
+function paramId(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
@@ -36,7 +37,7 @@ export function createLibraryRouter({ config, db }: FeatureDeps): Router {
   };
 
   const status: RequestHandler = async (req, res) => {
-    const trackId = trackIdOf(req.params.trackId);
+    const trackId = paramId(req.params.trackId);
     const count = await requireDb(db).likedTrack.count({
       where: { userId: sessionOf(res).userId, trackId, track: PUBLISHED },
     });
@@ -46,7 +47,7 @@ export function createLibraryRouter({ config, db }: FeatureDeps): Router {
   const like: RequestHandler = async (req, res) => {
     const database = requireDb(db);
     const userId = sessionOf(res).userId;
-    const trackId = trackIdOf(req.params.trackId);
+    const trackId = paramId(req.params.trackId);
     const track =
       trackId.length <= MAX_TRACK_ID
         ? await database.track.findFirst({
@@ -67,9 +68,41 @@ export function createLibraryRouter({ config, db }: FeatureDeps): Router {
 
   const unlike: RequestHandler = async (req, res) => {
     await requireDb(db).likedTrack.deleteMany({
-      where: { userId: sessionOf(res).userId, trackId: trackIdOf(req.params.trackId) },
+      where: { userId: sessionOf(res).userId, trackId: paramId(req.params.trackId) },
     });
     res.status(204).end();
+  };
+
+  const listFollowing: RequestHandler = async (req, res) => {
+    const page = pageQuery.parse(req.query);
+    res.json(await libraryService.listFollowedArtists(requireDb(db), sessionOf(res).userId, page));
+  };
+
+  const followStatus: RequestHandler = async (req, res) => {
+    const state = await libraryService.getArtistFollowState(
+      requireDb(db),
+      sessionOf(res).userId,
+      paramId(req.params.artistId),
+    );
+    res.json(ok(state));
+  };
+
+  const follow: RequestHandler = async (req, res) => {
+    const state = await libraryService.followArtist(
+      requireDb(db),
+      sessionOf(res).userId,
+      paramId(req.params.artistId),
+    );
+    res.json(ok(state));
+  };
+
+  const unfollow: RequestHandler = async (req, res) => {
+    const state = await libraryService.unfollowArtist(
+      requireDb(db),
+      sessionOf(res).userId,
+      paramId(req.params.artistId),
+    );
+    res.json(ok(state));
   };
 
   router.use(noStore, guard.session);
@@ -77,5 +110,9 @@ export function createLibraryRouter({ config, db }: FeatureDeps): Router {
   router.get('/liked/tracks/:trackId', status);
   router.put('/liked/tracks/:trackId', guard.csrf, like);
   router.delete('/liked/tracks/:trackId', guard.csrf, unlike);
+  router.get('/following', listFollowing);
+  router.get('/following/artists/:artistId', followStatus);
+  router.put('/following/artists/:artistId', guard.csrf, follow);
+  router.delete('/following/artists/:artistId', guard.csrf, unfollow);
   return router;
 }

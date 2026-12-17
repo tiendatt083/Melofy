@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/app/providers.js';
 import { AppRoutes } from '../src/app/router.js';
 import { THEME_STORAGE_KEY } from '../src/features/settings/index.js';
+import { setAppLanguage } from '../src/shared/i18n/i18n.js';
 import { clearCsrfToken } from '../src/shared/services/index.js';
 import {
   addMockFaultRule,
@@ -37,12 +38,13 @@ function renderSettingsApp(initialEntry = '/settings') {
 }
 
 describe('A21 Settings, profile & Become a Creator UI', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetMockApiState();
     clearMockFaultRules();
     clearCsrfToken();
     window.localStorage.clear();
     window.sessionStorage.clear();
+    await setAppLanguage('en');
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.classList.remove('dark');
   });
@@ -52,11 +54,39 @@ describe('A21 Settings, profile & Become a Creator UI', () => {
     clearCsrfToken();
   });
 
-  it('redirects unauthenticated guests to /login and never renders Spotify UI on /settings', async () => {
+  it('allows guests on /settings to switch appearance & language only and click Sign in to reach /login', async () => {
+    const user = userEvent.setup();
     renderSettingsApp('/settings');
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Language' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Automix' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Become a Creator' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sign out/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/spotify/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Light' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('LIGHT');
+
+    await user.click(screen.getByRole('tab', { name: 'Tiếng Việt' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Cài đặt' })).toBeInTheDocument();
+    });
+
+    await user.click(
+      within(screen.getByLabelText('Đăng nhập tài khoản')).getByRole('button', {
+        name: 'Đăng nhập',
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /(Welcome back\.|Chào mừng trở lại\.)/i }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -227,7 +257,9 @@ describe('A21 Settings, profile & Become a Creator UI', () => {
     await user.click(signOutBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: /(Welcome back\.|Chào mừng trở lại\.)/i }),
+      ).toBeInTheDocument();
     });
     expect(getMockState().authenticatedUser).toBeNull();
   });

@@ -370,16 +370,20 @@ test.describe('S03 Cross-stack live integration & E2E (4 roles + real Postgres +
     // =========================================================
     await signInAsDevSlot(page, 'admin');
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Admin Console' })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/tracks$/);
+    await expect(page.getByRole('heading', { name: 'Track Moderation', level: 1 })).toBeVisible();
 
     // Approve Live Stage Alias -> promotes USER to CREATOR
-    await page.getByRole('tab', { name: 'Creator Requests' }).click();
+    const sidebar = page.getByRole('complementary', { name: 'Primary sidebar' });
+    await sidebar.getByRole('link', { name: 'Creator Requests' }).click();
+    await expect(page).toHaveURL(/\/admin\/creator-requests$/);
     await expect(page.getByText('Live Stage Alias')).toBeVisible();
     await page.getByRole('button', { name: 'Approve Live Stage Alias' }).click();
     await expect(page.getByRole('heading', { name: 'Live Stage Alias' })).not.toBeVisible();
 
     // Hide uploaded track -> verify Guest cannot see it on /search -> Restore -> Delete permanently
-    await page.getByRole('tab', { name: 'Track Moderation' }).click();
+    await sidebar.getByRole('link', { name: 'Track Moderation' }).click();
+    await expect(page).toHaveURL(/\/admin\/tracks$/);
     await page.getByLabel(/Filter tracks/i).fill('S03 Real Uploaded Anthem');
     await expect(page.getByText('S03 Real Uploaded Anthem', { exact: true })).toBeVisible();
 

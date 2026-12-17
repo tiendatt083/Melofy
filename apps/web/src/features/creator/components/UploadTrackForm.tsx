@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, notify } from '../../../shared/components/index.js';
 import { normalizeAxiosError } from '../../../shared/services/index.js';
 import { formatDuration } from '../../../shared/utils/format.js';
+import { useAuth } from '../../auth/index.js';
 import {
   createSafeObjectUrl,
   probeAudioDurationMs,
@@ -23,9 +24,9 @@ export interface UploadTrackFormProps {
 export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
   const { i18n } = useTranslation();
   const isVi = i18n.resolvedLanguage === 'vi';
+  const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [albumId, setAlbumId] = useState('');
-  const [trackNumberInput, setTrackNumberInput] = useState('');
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [detectedDurationMs, setDetectedDurationMs] = useState<number | null>(null);
@@ -138,16 +139,6 @@ export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
       return;
     }
 
-    let trackNumber: number | undefined;
-    if (trackNumberInput.trim().length > 0) {
-      const parsedNum = Number(trackNumberInput.trim());
-      if (!Number.isInteger(parsedNum) || parsedNum <= 0) {
-        setFormError('Track number must be a positive whole number.');
-        return;
-      }
-      trackNumber = parsedNum;
-    }
-
     setFormError(null);
     setIsUploading(true);
     setUploadPercent(10);
@@ -158,7 +149,6 @@ export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
         albumId: albumId || null,
         audio: audioFile,
         cover: coverFile,
-        trackNumber,
         durationMs: detectedDurationMs,
         onProgress: (pct) => setUploadPercent(Math.max(10, pct)),
       });
@@ -166,7 +156,6 @@ export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
       onUploaded(created);
       setPublishedTrack(created);
       setTitle('');
-      setTrackNumberInput('');
       setAudioFile(null);
       setAudioPreviewUrl(null);
       setDetectedDurationMs(null);
@@ -353,66 +342,47 @@ export function UploadTrackForm({ albums, onUploaded }: UploadTrackFormProps) {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="track-number-input" className="block text-sm font-medium">
-              {isVi ? 'Số thứ tự bài hát' : 'Track number'}{' '}
-              <span className="text-xs font-normal text-[var(--melofy-muted)]">
-                {isVi ? '(tùy chọn)' : '(optional)'}
+        <div>
+          <span className="block text-sm font-medium">
+            {isVi ? 'Ảnh bìa bài hát' : 'Track cover'}{' '}
+            <span className="text-xs font-normal text-[var(--melofy-muted)]">
+              {isVi
+                ? '(tùy chọn, mặc định dùng ảnh tài khoản · tối đa 2 MB)'
+                : '(optional, defaults to your account avatar · max 2 MB)'}
+            </span>
+          </span>
+          <div className="mt-1.5 flex items-center gap-3">
+            {coverPreviewUrl || user?.avatarUrl ? (
+              <img
+                src={coverPreviewUrl ?? user?.avatarUrl ?? ''}
+                alt="Track cover preview"
+                referrerPolicy="no-referrer"
+                className="h-10 w-10 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
+              />
+            ) : null}
+            <label
+              htmlFor="track-cover-input"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-xs font-medium hover:border-[var(--melofy-accent)]"
+            >
+              <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {coverFile ? coverFile.name : isVi ? 'Chọn ảnh bìa' : 'Choose cover image'}
               </span>
             </label>
             <input
-              id="track-number-input"
-              type="number"
-              min={1}
-              step={1}
-              value={trackNumberInput}
-              onChange={(e) => setTrackNumberInput(e.target.value)}
-              placeholder={isVi ? 'Tự động (số tiếp theo)' : 'Auto (next available)'}
+              id="track-cover-input"
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              onChange={handleCoverChange}
               disabled={isUploading}
-              className="mt-1.5 h-10 w-full rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-sm text-[var(--melofy-text)] placeholder:text-[var(--melofy-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--melofy-focus)]"
+              className="sr-only"
             />
           </div>
-
-          <div>
-            <span className="block text-sm font-medium">
-              {isVi ? 'Ảnh bìa bài hát' : 'Track cover'}{' '}
-              <span className="text-xs font-normal text-[var(--melofy-muted)]">
-                {isVi ? '(tùy chọn, tối đa 2 MB)' : '(optional, max 2 MB)'}
-              </span>
-            </span>
-            <div className="mt-1.5 flex items-center gap-3">
-              {coverPreviewUrl ? (
-                <img
-                  src={coverPreviewUrl}
-                  alt="Track cover preview"
-                  className="h-10 w-10 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] object-cover"
-                />
-              ) : null}
-              <label
-                htmlFor="track-cover-input"
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)] bg-[var(--melofy-bg-elevated)] px-3 text-xs font-medium hover:border-[var(--melofy-accent)]"
-              >
-                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {coverFile ? coverFile.name : isVi ? 'Chọn ảnh bìa' : 'Choose cover image'}
-                </span>
-              </label>
-              <input
-                id="track-cover-input"
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                onChange={handleCoverChange}
-                disabled={isUploading}
-                className="sr-only"
-              />
-            </div>
-            {coverError ? (
-              <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
-                {coverError}
-              </p>
-            ) : null}
-          </div>
+          {coverError ? (
+            <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+              {coverError}
+            </p>
+          ) : null}
         </div>
 
         {isUploading ? (

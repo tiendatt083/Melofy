@@ -18,12 +18,18 @@ export function formatReleaseYear(releaseDate: string | null | undefined): strin
   return /^\d{4}$/.test(year) ? year : null;
 }
 
+export function formatPlayCountNumber(playCount: number): string {
+  const safe = Number.isFinite(playCount) && playCount > 0 ? Math.floor(playCount) : 0;
+  return safe.toLocaleString(i18n.resolvedLanguage === 'vi' ? 'vi-VN' : 'en-US');
+}
+
 export function formatPlayCount(playCount: number): string {
   const safe = Number.isFinite(playCount) && playCount > 0 ? Math.floor(playCount) : 0;
+  const formatted = formatPlayCountNumber(safe);
   if (i18n.resolvedLanguage === 'vi') {
-    return `${safe.toLocaleString('vi-VN')} lượt nghe`;
+    return `${formatted} lượt nghe`;
   }
-  return `${safe.toLocaleString('en-US')} ${safe === 1 ? 'play' : 'plays'}`;
+  return `${formatted} ${safe === 1 ? 'play' : 'plays'}`;
 }
 
 export function formatShortDate(isoDate: string | null | undefined): string | null {

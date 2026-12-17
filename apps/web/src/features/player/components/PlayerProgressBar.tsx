@@ -49,7 +49,7 @@ export function PlayerProgressBar({
         style={{
           background: `linear-gradient(to right, var(--melofy-primary) ${percent}%, var(--melofy-border) ${percent}%)`,
         }}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-full accent-[var(--melofy-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="melofy-slider h-1.5 w-full cursor-pointer appearance-none rounded-full accent-[var(--melofy-primary)] disabled:cursor-not-allowed disabled:opacity-50"
       />
 
       <span

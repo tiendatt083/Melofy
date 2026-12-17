@@ -27,11 +27,10 @@ test.describe('A04 Theme persistence & system preference E2E', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Music for every mood.' })).toBeVisible();
 
-    // Sign in to reach Settings (where theme switcher lives)
+    // Open Settings as Guest (where Appearance & Language live)
     await page.goto('/settings');
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings/);
-    await page.getByRole('button', { name: /Continue demo account/i }).click();
     await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 
     // Switch to Light inside Settings, then navigate home & reload to verify persisted Light styles
     await page.getByRole('tab', { name: 'Light' }).click();

@@ -146,20 +146,13 @@ export function CreatorRequestsSection({
 
   return (
     <section
-      aria-labelledby="admin-creator-requests-heading"
+      aria-label={isVi ? 'Đơn đăng ký Creator' : 'Creator Applications'}
       className="space-y-4 rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="admin-creator-requests-heading" className="text-lg font-semibold">
-            {isVi ? 'Đơn đăng ký Creator' : 'Creator Applications'}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--melofy-muted)]">
-            {isVi
-              ? 'Xét duyệt yêu cầu nâng cấp tài khoản thính giả lên Creator.'
-              : 'Review listener applications to promote qualified accounts to Creator.'}
-          </p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-[var(--melofy-muted)]">
+          {isVi ? `${requests.length} đơn đang hiển thị` : `${requests.length} applications`}
+        </p>
 
         <Dropdown
           triggerLabel={

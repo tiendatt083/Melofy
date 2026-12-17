@@ -41,10 +41,7 @@ describe('A12 Queue page and shuffle UI', () => {
     const emptyRender = renderQueue([]);
 
     expect(screen.getByRole('heading', { name: 'Nothing queued yet' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Explore catalog' })).toHaveAttribute(
-      'href',
-      '/search',
-    );
+    expect(screen.getByRole('link', { name: 'Explore catalog' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('button', { name: 'Load sample queue' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add track to queue' }));

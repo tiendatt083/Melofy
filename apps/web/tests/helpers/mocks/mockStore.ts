@@ -5,6 +5,7 @@ import type {
   AuthMeDto,
   AuthProvidersDto,
   CreatorRequestDto,
+  FollowedArtistEntryDto,
   LikedTrackEntryDto,
   PlaybackHistoryItemDto,
   PlaylistDetailDto,
@@ -34,6 +35,7 @@ export interface MockApiState {
   guestPlaySessions: Set<string>;
   playlists: PlaylistDetailDto[];
   liked: LikedTrackEntryDto[];
+  followedArtists: FollowedArtistEntryDto[];
   history: PlaybackHistoryItemDto[];
   creatorRequest: CreatorRequestDto | null;
   adminCreatorRequests: CreatorRequestDto[];
@@ -88,6 +90,7 @@ function createInitialState(): MockApiState {
     guestPlaySessions: new Set<string>(),
     playlists: createInitialPlaylists(),
     liked: [],
+    followedArtists: [],
     history: [],
     creatorRequest: null,
     adminCreatorRequests: [
@@ -120,26 +123,32 @@ function createInitialState(): MockApiState {
       {
         id: '880e8400-e29b-41d4-a716-446655440003',
         displayName: 'Melofy Admin',
+        artistName: null,
         avatarUrl: null,
         role: 'ADMIN',
         createdAt: '2026-12-01T00:00:00.000Z',
         trackCount: 0,
+        albumCount: 0,
       },
       {
         id: '660e8400-e29b-41d4-a716-446655440001',
         displayName: 'Amber Listener',
+        artistName: 'Amber Echoes',
         avatarUrl: null,
         role: 'USER',
         createdAt: '2026-12-02T00:00:00.000Z',
-        trackCount: 0,
+        trackCount: 2,
+        albumCount: 1,
       },
       {
         id: '660e8400-e29b-41d4-a716-446655440002',
         displayName: 'Harbor Beats',
+        artistName: null,
         avatarUrl: null,
         role: 'USER',
         createdAt: '2026-12-03T00:00:00.000Z',
         trackCount: 0,
+        albumCount: 0,
       },
     ],
     theme: 'SYSTEM',

@@ -20,8 +20,16 @@ test.describe('A21 Settings, profile & Become a Creator E2E', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 1. AuthGuard -> sign in -> /settings
+    // 1. Guest on /settings sees Appearance, Language, and Sign in button only -> click Sign in -> /login -> /settings
     await page.goto('/settings');
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Automix' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Become a Creator' })).toHaveCount(0);
+
+    await page.getByLabel('Account sign-in').getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings/);
     await page.getByRole('button', { name: /Continue demo account/i }).click();
     await expect(page).toHaveURL(/\/settings$/);

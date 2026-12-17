@@ -15,20 +15,20 @@ import { cn } from '../shared/utils/cn.js';
 function SidebarLink({ item }: { item: NavItem }) {
   const { t } = useTranslation();
   const Icon = item.icon;
-  const label = t(item.labelKey);
+  const label = t(item.labelKey, { defaultValue: item.label });
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/'}
+      end={item.to === '/' || item.to === '/studio'}
       title={label}
       aria-label={label}
       className={({ isActive }) =>
         cn(
-          'flex min-h-11 items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 text-sm transition-colors duration-150',
+          'flex min-h-11 items-center gap-3 rounded-[var(--melofy-radius-sm)] border px-3 py-2 text-sm transition-all duration-200',
           'md:justify-center md:px-2 xl:justify-start xl:px-3',
           isActive
-            ? 'border-[var(--melofy-accent)]/60 bg-[var(--melofy-accent-soft)] font-semibold text-[var(--melofy-text)]'
-            : 'border-transparent font-medium text-[var(--melofy-muted)] hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]',
+            ? 'border-[var(--melofy-accent)]/50 bg-[var(--melofy-accent-soft)] font-semibold text-[var(--melofy-text)] shadow-sm shadow-[var(--melofy-primary)]/10'
+            : 'border-transparent font-medium text-[var(--melofy-muted)] hover:translate-x-0.5 hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]',
         )
       }
     >
@@ -53,7 +53,7 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Primary sidebar"
-      className="hidden shrink-0 flex-col border-r border-[var(--melofy-border)] bg-[var(--melofy-surface)] md:flex md:w-[72px] xl:w-[240px]"
+      className="hidden shrink-0 flex-col border-r border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/85 backdrop-blur-md md:flex md:w-[72px] xl:w-[240px]"
     >
       <div className="flex h-16 items-center px-4 md:justify-center xl:justify-start xl:px-5">
         <Link
@@ -104,7 +104,7 @@ export function Sidebar() {
             </p>
             <ul className="space-y-1">
               {visibleRoleItems.map((item) => (
-                <li key={item.to}>
+                <li key={`${item.to}-${item.labelKey}`}>
                   <SidebarLink item={item} />
                 </li>
               ))}
@@ -113,7 +113,7 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="space-y-2 border-t border-[var(--melofy-border)] p-3">
+      <div className="space-y-2 border-t border-[var(--melofy-border)]/45 p-3">
         <SidebarLink item={SETTINGS_NAV_ITEM} />
         <div className="hidden xl:block">
           <Badge

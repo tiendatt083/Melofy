@@ -61,9 +61,7 @@ test.describe('A19 Recently Played E2E', () => {
     await expect(page.getByRole('heading', { name: 'Recently Played' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Yesterday' })).toBeVisible();
-    await expect(page.getByTestId(`track-play-count-${DEMO_TRACKS[0]!.id}`)).toContainText(
-      '1,480 plays',
-    );
+    await expect(page.getByTestId(`track-play-count-${DEMO_TRACKS[0]!.id}`)).toHaveText(/^1,480$/);
 
     // Play from history -> starts real <audio> playback
     await page.getByRole('button', { name: `Play ${DEMO_TRACKS[0]!.title}` }).click();

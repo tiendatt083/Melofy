@@ -165,7 +165,9 @@ describe('A14 Auth, OAuth result & session guards', () => {
     expect(screen.queryByRole('button', { name: 'Demo Admin' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Demo Creator' }));
-    expect(await screen.findByRole('heading', { name: 'Creator Studio' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Artist Profile', level: 1 }),
+    ).toBeInTheDocument();
     expect(
       within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('CREATOR'),
     ).toBeInTheDocument();
@@ -237,10 +239,10 @@ describe('A14 Auth, OAuth result & session guards', () => {
   });
 
   it('enforces RoleGuard and role-aware Sidebar visibility for Guest, USER, CREATOR, and ADMIN', async () => {
-    // 1. Guest: Sidebar hides Creator Studio & Admin; /studio redirects to /login?returnTo=%2Fstudio
+    // 1. Guest: Sidebar hides Creator Studio pages & Admin; /studio redirects to /login?returnTo=%2Fstudio
     const guestRender = renderConnectedApp('/studio');
     expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Creator Studio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Artist Profile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     guestRender.unmount();
 
@@ -252,15 +254,21 @@ describe('A14 Auth, OAuth result & session guards', () => {
     expect(
       within(screen.getByRole('complementary', { name: 'Primary sidebar' })).getByText('USER'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Creator Studio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Artist Profile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     userStudio.unmount();
 
-    // 3. CREATOR: /studio allowed & Sidebar shows Creator Studio, while /admin is 403 denied
+    // 3. CREATOR: /studio allowed & Sidebar shows 4 independent Creator pages, while /admin is 403 denied
     setMockAuthenticatedUser({ role: 'CREATOR', displayName: 'Creator User' });
     const creatorStudio = renderConnectedApp('/studio');
-    expect(await screen.findByRole('heading', { name: 'Creator Studio' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Creator Studio' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Artist Profile', level: 1 }),
+    ).toBeInTheDocument();
+    const creatorSidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    expect(creatorSidebar.getByRole('link', { name: 'Artist Profile' })).toBeInTheDocument();
+    expect(creatorSidebar.getByRole('link', { name: 'Albums' })).toBeInTheDocument();
+    expect(creatorSidebar.getByRole('link', { name: 'Upload Track' })).toBeInTheDocument();
+    expect(creatorSidebar.getByRole('link', { name: 'My Tracks' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     creatorStudio.unmount();
 
@@ -271,10 +279,13 @@ describe('A14 Auth, OAuth result & session guards', () => {
     // 4. ADMIN: /studio and /admin both allowed, Sidebar hides listener Library section, /library is 403
     setMockAuthenticatedUser({ role: 'ADMIN', displayName: 'Admin User' });
     const adminConsole = renderConnectedApp('/admin');
-    expect(await screen.findByRole('heading', { name: 'Admin Console' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Track Moderation' })).toBeInTheDocument();
     const adminSidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
-    expect(adminSidebar.getByRole('link', { name: 'Creator Studio' })).toBeInTheDocument();
-    expect(adminSidebar.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Creator' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Track Moderation' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Album Moderation' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Creator Requests' })).toBeInTheDocument();
+    expect(adminSidebar.getByRole('link', { name: 'Users' })).toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Liked Songs' })).not.toBeInTheDocument();
     expect(adminSidebar.queryByRole('link', { name: 'Recently Played' })).not.toBeInTheDocument();

@@ -64,7 +64,7 @@ describe('A09 Album detail page', () => {
     expect(screen.getByText(/Album · 2026/)).toBeInTheDocument();
     expect(screen.getAllByText('6 tracks')).toHaveLength(2);
     expect(screen.getByText('22 min')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
     expect(screen.getByText('Midnight Dreams')).toBeInTheDocument();
     expect(screen.getByText('Velvet Outro')).toBeInTheDocument();
 

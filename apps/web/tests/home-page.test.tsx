@@ -53,9 +53,14 @@ describe('A06 Home page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Discover albums' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Fresh picks' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trending Top Chart' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Featured artists' })).toBeInTheDocument();
-    expect(screen.getByText('Catalog picks')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.queryByText(/Catalog picks|Tuyển chọn/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent('1,480');
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveAttribute(
+      'aria-label',
+      '1,480 plays',
+    );
 
     expect(screen.getByRole('link', { name: 'Explore collections' })).toHaveAttribute(
       'href',
@@ -195,5 +200,57 @@ describe('A06 Home page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refresh catalog' })).toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  it('cycles spotlight albums in HomeHero and plays ranked tracks from Trending Top Chart', async () => {
+    const user = userEvent.setup();
+    const onPlayTrack = vi.fn();
+    const onPlayAlbum = vi.fn();
+
+    renderHome({ onPlayTrack, onPlayAlbum });
+
+    const hero = await screen.findByRole('region', { name: 'Featured frequency' });
+    expect(within(hero).getByText('Velvet Nights')).toBeInTheDocument();
+
+    await user.click(within(hero).getByRole('button', { name: 'Next spotlight album' }));
+    expect(within(hero).queryByText('Velvet Nights')).not.toBeInTheDocument();
+
+    await user.click(within(hero).getByRole('button', { name: /Play spotlight album/i }));
+    expect(onPlayAlbum).toHaveBeenCalledTimes(1);
+
+    const chart = screen.getByRole('region', { name: 'Trending Top Chart' });
+    const playAllChartBtn = within(chart).getByRole('button', { name: 'Play all' });
+    expect(playAllChartBtn.querySelector('span[aria-hidden="true"]')).toHaveTextContent('Play all');
+    await user.click(playAllChartBtn);
+    expect(onPlayTrack).toHaveBeenCalledTimes(1);
+
+    await user.click(within(chart).getByRole('button', { name: /Play chart #1 /i }));
+    expect(onPlayTrack).toHaveBeenCalledTimes(2);
+
+    expect(screen.getByRole('link', { name: 'Top Charts' })).toHaveAttribute('href', '/top');
+    const albumsRegion = screen.getByRole('region', { name: 'Discover albums' });
+    expect(within(albumsRegion).getByRole('link', { name: /View all/i })).toHaveAttribute(
+      'href',
+      '/albums',
+    );
+    const artistsRegion = screen.getByRole('region', { name: 'Featured artists' });
+    expect(within(artistsRegion).getByRole('link', { name: /View all/i })).toHaveAttribute(
+      'href',
+      '/top?type=artists',
+    );
+    expect(screen.queryByRole('link', { name: 'Lofi & Chill' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Piano & Acoustic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Electronic' })).not.toBeInTheDocument();
+
+    const albumsScrollSpy = vi.fn();
+    const artistsScrollSpy = vi.fn();
+    document.getElementById('home-discover-albums')!.scrollIntoView = albumsScrollSpy;
+    document.getElementById('home-featured-artists')!.scrollIntoView = artistsScrollSpy;
+
+    await user.click(screen.getByRole('button', { name: 'New Albums' }));
+    expect(albumsScrollSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Hot Artists' }));
+    expect(artistsScrollSpy).toHaveBeenCalledTimes(1);
   });
 });

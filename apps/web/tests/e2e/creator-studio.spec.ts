@@ -81,23 +81,35 @@ test.describe('A22 Creator Studio UI (/studio) E2E', () => {
     await page.goto('/studio');
     await page.getByRole('button', { name: /Continue demo account/i }).click();
     await expect(page).toHaveURL(/\/studio$/);
-    await expect(page.getByRole('heading', { name: 'Creator Studio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Artist Profile', level: 1 })).toBeVisible();
+    await expect(page.getByText('Followers')).toBeVisible();
 
-    // 1. Create Artist profile
-    await page.getByLabel(/Artist name/i).fill('Nova Echo');
-    await page.getByLabel(/Artist bio/i).fill('Original ambient & lo-fi beats.');
+    // 1. Create Artist profile via Edit/Create popup modal
     await page.getByRole('button', { name: 'Create artist profile' }).click();
-    await expect(page.getByRole('button', { name: 'Save artist profile' })).toBeVisible();
+    const artistDialog = page.getByRole('dialog');
+    await artistDialog.getByLabel(/Artist name/i).fill('Nova Echo');
+    await artistDialog.getByLabel(/Artist bio/i).fill('Original ambient & lo-fi beats.');
+    await artistDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(artistDialog).toHaveCount(0);
+    await expect(page.getByText('Nova Echo', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit artist profile' })).toBeVisible();
 
-    // 2. Create Album
-    await page.getByRole('tab', { name: 'Albums' }).click();
+    // 2. Create Album via independent Albums sidebar page
+    const sidebar = page.getByRole('complementary', { name: 'Primary sidebar' });
+    await sidebar.getByRole('link', { name: 'Albums' }).click();
+    await expect(page).toHaveURL(/\/studio\/albums$/);
+    await expect(page.getByText('Followers')).toHaveCount(0);
     await page.getByRole('button', { name: 'Create album' }).first().click();
     await page.getByLabel('Album title').fill('Neon Dawn');
     await page.getByRole('dialog').getByRole('button', { name: 'Create album' }).click();
     await expect(page.getByRole('heading', { name: 'Neon Dawn' })).toBeVisible();
+    await page.screenshot({
+      path: 'C:/Users/nguye/.gemini/antigravity/brain/3dff0f52-fc8a-4290-9aa9-0f51e6a40338/scratch/studio-albums-desktop.png',
+    });
 
-    // 3. Upload Track with real audio preview + multipart CSRF header
-    await page.getByRole('tab', { name: 'Upload Track' }).click();
+    // 3. Upload Track via independent Upload Track sidebar page
+    await sidebar.getByRole('link', { name: 'Upload Track' }).click();
+    await expect(page).toHaveURL(/\/studio\/upload$/);
     await page.setInputFiles('#track-audio-input', {
       name: 'neon-sunrise.wav',
       mimeType: 'audio/wav',
@@ -114,8 +126,9 @@ test.describe('A22 Creator Studio UI (/studio) E2E', () => {
     expect(uploadCalls[0]?.audioFilename).toBe('neon-sunrise.wav');
     expect(uploadCalls[0]?.csrfHeader).toBe('csrf_e2e_session_token');
 
-    // 4. Inspect My Tracks Table -> capture desktop screenshot
-    await page.getByRole('tab', { name: 'My Tracks' }).click();
+    // 4. Inspect independent My Tracks page -> capture desktop screenshot
+    await sidebar.getByRole('link', { name: 'My Tracks' }).click();
+    await expect(page).toHaveURL(/\/studio\/tracks$/);
     await expect(page.getByText('Neon Sunrise', { exact: true })).toBeVisible();
     await expect(page.getByText('PUBLISHED', { exact: true })).toBeVisible();
     await expect(page.getByText('Admin Flagged Track')).toBeVisible();

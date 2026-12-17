@@ -171,7 +171,6 @@ export function TopMusicPage({
         as="h1"
         eyebrow={t('top.eyebrow')}
         title={t('top.title')}
-        subtitle={t('top.subtitle')}
         action={
           chartType === 'tracks' && trackDtos.length > 0 && onPlayAll ? (
             <TooltipIconButton
@@ -239,7 +238,11 @@ export function TopMusicPage({
       {!isLoading && !error && chartType === 'tracks' && tracks.length > 0 && (
         <section aria-label="Top tracks chart" className="space-y-4">
           <div className="rounded-[var(--melofy-radius-md)] border border-[var(--melofy-border)] bg-[var(--melofy-surface)] p-2">
-            <TrackListHeader hasActions actionsWidthClassName="w-[136px]" />
+            <TrackListHeader
+              hasActions
+              actionsLabel={t('common.actions')}
+              leadingWidthClassName="w-11"
+            />
 
             <div className="mt-1 divide-y divide-[var(--melofy-border)]/40">
               {tracks.map((item) => {
@@ -272,17 +275,8 @@ export function TopMusicPage({
                     index={item.rank - 1}
                     showAlbum
                     reserveActionSpace
-                    actionsWidthClassName="w-[136px]"
-                    isActive={isCurrent}
-                    isPlaying={isCurrent && isPlayerPlaying}
-                    isLiked={likedTrackIds?.has(item.track.id) ?? false}
-                    onPlay={
-                      onPlayTrack ? (selected) => onPlayTrack(selected, trackDtos) : undefined
-                    }
-                    onToggleLike={onToggleLikeTrack}
-                    onAddToPlaylist={onAddTrackToPlaylist}
-                    actions={extraActions.length > 0 ? extraActions : undefined}
-                    trailingSlot={
+                    leadingWidthClassName="w-11"
+                    leadingSlot={
                       <span
                         title={
                           item.periodPlayCount !== item.track.playCount
@@ -293,6 +287,15 @@ export function TopMusicPage({
                         <Badge tone={item.rank <= 3 ? 'accent' : 'neutral'}>#{item.rank}</Badge>
                       </span>
                     }
+                    isActive={isCurrent}
+                    isPlaying={isCurrent && isPlayerPlaying}
+                    isLiked={likedTrackIds?.has(item.track.id) ?? false}
+                    onPlay={
+                      onPlayTrack ? (selected) => onPlayTrack(selected, trackDtos) : undefined
+                    }
+                    onToggleLike={onToggleLikeTrack}
+                    onAddToPlaylist={onAddTrackToPlaylist}
+                    actions={extraActions.length > 0 ? extraActions : undefined}
                   />
                 );
               })}

@@ -1,6 +1,8 @@
 import { lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import type { AdminSection } from '../features/admin/pages/AdminConsolePage.js';
+import type { StudioSection } from '../features/creator/pages/CreatorStudioPage.js';
 import { HomePage } from '../features/home/index.js';
 import { useLikedSongs } from '../features/library/context/LikedSongsContext.js';
 import {
@@ -18,8 +20,18 @@ const SearchPage = lazy(() =>
 const ArtistPage = lazy(() =>
   import('../features/artist/pages/ArtistPage.js').then((m) => ({ default: m.ArtistPage })),
 );
+const ArtistsDirectoryPage = lazy(() =>
+  import('../features/artist/pages/ArtistsDirectoryPage.js').then((m) => ({
+    default: m.ArtistsDirectoryPage,
+  })),
+);
 const AlbumPage = lazy(() =>
   import('../features/album/pages/AlbumPage.js').then((m) => ({ default: m.AlbumPage })),
+);
+const AlbumsDirectoryPage = lazy(() =>
+  import('../features/album/pages/AlbumsDirectoryPage.js').then((m) => ({
+    default: m.AlbumsDirectoryPage,
+  })),
 );
 const QueuePage = lazy(() =>
   import('../features/queue/pages/QueuePage.js').then((m) => ({ default: m.QueuePage })),
@@ -63,6 +75,11 @@ const CreatorStudioPage = lazy(() =>
 const AdminConsolePage = lazy(() =>
   import('../features/admin/pages/AdminConsolePage.js').then((m) => ({
     default: m.AdminConsolePage,
+  })),
+);
+const AdminUserDetailPage = lazy(() =>
+  import('../features/admin/pages/AdminUserDetailPage.js').then((m) => ({
+    default: m.AdminUserDetailPage,
   })),
 );
 const LoginPage = lazy(() =>
@@ -144,6 +161,7 @@ function ConnectedArtistPage() {
       onAddTrackToPlaylist={isAdmin ? undefined : openAddToPlaylist}
       likedTrackIds={isAdmin ? undefined : likedTrackIds}
       onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
+      canFollow={!isAdmin}
     />
   );
 }
@@ -162,6 +180,11 @@ function ConnectedAlbumPage() {
       onToggleLikeTrack={isAdmin ? undefined : (track) => void toggleLike(track)}
     />
   );
+}
+
+function ConnectedAlbumsDirectoryPage() {
+  const { playAlbum } = useDiscoveryPlayback();
+  return <AlbumsDirectoryPage onPlayAlbum={playAlbum} />;
 }
 
 function ConnectedPlaylistPage() {
@@ -241,11 +264,12 @@ function ConnectedTopMusicPage() {
   );
 }
 
-function ConnectedCreatorStudioPage() {
+function ConnectedCreatorStudioPage({ section = 'artist' }: { section?: StudioSection }) {
   const { playTrack } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
   return (
     <CreatorStudioPage
+      section={section}
       onPlayTrack={playTrack}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
@@ -265,11 +289,24 @@ function ConnectedAdminArtistDetailPage() {
   );
 }
 
-function ConnectedAdminConsolePage() {
+function ConnectedAdminConsolePage({ section }: { section: AdminSection }) {
   const { playTrack } = useDiscoveryPlayback();
   const { activeTrack, isPlaying } = usePlayerState();
   return (
     <AdminConsolePage
+      section={section}
+      onPlayTrack={playTrack}
+      activeTrackId={activeTrack?.id ?? null}
+      isPlayerPlaying={isPlaying}
+    />
+  );
+}
+
+function ConnectedAdminUserDetailPage() {
+  const { playTrack } = useDiscoveryPlayback();
+  const { activeTrack, isPlaying } = usePlayerState();
+  return (
+    <AdminUserDetailPage
       onPlayTrack={playTrack}
       activeTrackId={activeTrack?.id ?? null}
       isPlayerPlaying={isPlaying}
@@ -283,14 +320,15 @@ export function AppRoutes() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<ConnectedHomePage />} />
         <Route path="/search" element={<ConnectedSearchPage />} />
+        <Route path="/albums" element={<ConnectedAlbumsDirectoryPage />} />
+        <Route path="/artists" element={<ArtistsDirectoryPage />} />
         <Route path="/artist/:id" element={<ConnectedArtistPage />} />
         <Route path="/album/:id" element={<ConnectedAlbumPage />} />
         <Route path="/queue" element={<QueuePage />} />
         <Route path="/top" element={<ConnectedTopMusicPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
 
         <Route element={<AuthGuard />}>
-          <Route path="/settings" element={<SettingsPage />} />
-
           <Route element={<RoleGuard allowedRoles={['USER', 'CREATOR']} />}>
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/liked" element={<ConnectedLikedSongsPage />} />
@@ -299,12 +337,36 @@ export function AppRoutes() {
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['CREATOR', 'ADMIN']} />}>
-            <Route path="/studio" element={<ConnectedCreatorStudioPage />} />
+            <Route path="/studio" element={<ConnectedCreatorStudioPage section="artist" />} />
+          </Route>
+
+          <Route element={<RoleGuard allowedRoles={['CREATOR']} />}>
+            <Route path="/studio/artist" element={<Navigate to="/studio" replace />} />
+            <Route
+              path="/studio/albums"
+              element={<ConnectedCreatorStudioPage section="albums" />}
+            />
+            <Route
+              path="/studio/upload"
+              element={<ConnectedCreatorStudioPage section="upload" />}
+            />
+            <Route
+              path="/studio/tracks"
+              element={<ConnectedCreatorStudioPage section="tracks" />}
+            />
           </Route>
 
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
             <Route path="/studio/artists/:id" element={<ConnectedAdminArtistDetailPage />} />
-            <Route path="/admin" element={<ConnectedAdminConsolePage />} />
+            <Route path="/admin" element={<Navigate to="/admin/tracks" replace />} />
+            <Route path="/admin/tracks" element={<ConnectedAdminConsolePage section="tracks" />} />
+            <Route path="/admin/albums" element={<ConnectedAdminConsolePage section="albums" />} />
+            <Route
+              path="/admin/creator-requests"
+              element={<ConnectedAdminConsolePage section="creatorRequests" />}
+            />
+            <Route path="/admin/users" element={<ConnectedAdminConsolePage section="users" />} />
+            <Route path="/admin/users/:id" element={<ConnectedAdminUserDetailPage />} />
           </Route>
         </Route>
       </Route>

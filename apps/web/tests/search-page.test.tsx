@@ -5,7 +5,17 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchPage } from '../src/features/search/index.js';
-import { addMockFaultRule, clearMockFaultRules, resetMockApiState } from './helpers/mocks/index.js';
+import {
+  addMockFaultRule,
+  clearMockFaultRules,
+  resetMockApiState,
+  setMockAuthenticatedUser,
+} from './helpers/mocks/index.js';
+import {
+  AuthSessionProvider,
+  type AuthSessionContextValue,
+} from '../src/shared/navigation/index.js';
+import { addSearchHistory } from '../src/features/search/index.js';
 import { api } from '../src/shared/services/index.js';
 
 function LocationTracker({
@@ -27,13 +37,16 @@ function renderSearch(
   initialEntries: string[] = ['/search'],
   props: Parameters<typeof SearchPage>[0] = {},
   onNavigateReady?: (nav: ReturnType<typeof useNavigate>) => void,
+  authState: AuthSessionContextValue = { status: 'unauthenticated', user: null },
 ) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
-      <LocationTracker onNavigateReady={onNavigateReady} />
-      <Routes>
-        <Route path="/search" element={<SearchPage {...props} />} />
-      </Routes>
+      <AuthSessionProvider value={authState}>
+        <LocationTracker onNavigateReady={onNavigateReady} />
+        <Routes>
+          <Route path="/search" element={<SearchPage {...props} />} />
+        </Routes>
+      </AuthSessionProvider>
     </MemoryRouter>,
   );
 }
@@ -93,7 +106,7 @@ describe('A07 Search page and debounce', () => {
     });
     vi.useRealTimers();
     expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
-    expect(screen.getByText('1,480 plays')).toBeInTheDocument();
+    expect(screen.getByTestId('track-play-count-demo-track-001')).toHaveTextContent(/^1,480$/);
     expect(screen.getByTestId('location-display')).toHaveTextContent('/search?q=midnight');
   });
 
@@ -311,5 +324,32 @@ describe('A07 Search page and debounce', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('link', { name: 'Luna Collective' })).toBeInTheDocument();
+  });
+
+  it('shows compact recent search chips and taste-based recommendations for signed-in listeners', async () => {
+    const user = userEvent.setup();
+    const onPlayTrack = vi.fn();
+    const actor = setMockAuthenticatedUser({
+      id: 'user-taste-1',
+      displayName: 'Taste Listener',
+      role: 'USER',
+    })!;
+    addSearchHistory(actor.id, 'piano');
+
+    renderSearch(['/search'], { onPlayTrack }, undefined, {
+      status: 'authenticated',
+      user: actor,
+    });
+
+    const historyRegion = screen.getByRole('region', { name: 'Recent searches' });
+    expect(within(historyRegion).getByRole('button', { name: 'piano' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recommended for your taste' })).toBeInTheDocument();
+    expect(await screen.findByText('Midnight Dreams')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Play Midnight Dreams' }));
+    expect(onPlayTrack).toHaveBeenCalledTimes(1);
+
+    await user.click(within(historyRegion).getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByRole('region', { name: 'Recent searches' })).not.toBeInTheDocument();
   });
 });

@@ -1,11 +1,13 @@
-import { AudioLines, Menu, PanelRight, User } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { AudioLines, Home, Menu, PanelRight, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { QuickSearchBar } from '../features/search/components/QuickSearchBar.js';
 import { MusicStreakModal, StreakIndicatorButton } from '../features/streak/index.js';
 import { IconButton } from '../shared/components/IconButton.js';
-import { SearchInput } from '../shared/components/SearchInput.js';
+import { TooltipIconButton } from '../shared/components/TooltipIconButton.js';
 import { useAuthSession } from '../shared/navigation/AuthGuard.js';
+import { cn } from '../shared/utils/cn.js';
 
 export interface TopbarProps {
   onOpenMobileMenu: () => void;
@@ -15,14 +17,45 @@ export interface TopbarProps {
 
 export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen }: TopbarProps) {
   const { t } = useTranslation();
-  const [searchValue, setSearchValue] = useState('');
-  const navigate = useNavigate();
   const location = useLocation();
+  const navigate = useNavigate();
   const isSearchRoute = location.pathname === '/search';
+  const isHomeRoute = location.pathname === '/';
   const { status, user } = useAuthSession();
   const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
+
+  const scrollMainToTop = () => {
+    const main = document.getElementById('main-content');
+    if (main) {
+      if (typeof main.scrollTo === 'function') {
+        main.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        main.scrollTop = 0;
+      }
+    }
+    if (
+      typeof window !== 'undefined' &&
+      (window.scrollY > 0 || document.documentElement.scrollTop > 0) &&
+      typeof window.scrollTo === 'function'
+    ) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleGoHome = () => {
+    if (!isHomeRoute) {
+      const main = document.getElementById('main-content');
+      if (main) {
+        main.scrollTop = 0;
+      }
+      void navigate('/');
+      window.requestAnimationFrame(scrollMainToTop);
+    } else {
+      scrollMainToTop();
+    }
+  };
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -34,17 +67,6 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
     }
   }, [isAdmin, isStreakOpen]);
 
-  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchValue.trim();
-    setSearchValue('');
-    if (trimmed.length > 0) {
-      navigate(`/search?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate('/search');
-    }
-  };
-
   const accountHref = status === 'authenticated' ? '/settings' : '/login';
   const accountLabel =
     status === 'authenticated' && user ? `Account settings for ${user.displayName}` : 'Sign in';
@@ -52,8 +74,8 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
     status === 'authenticated' && user ? user.displayName.slice(0, 1).toUpperCase() : 'M';
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-3 sm:px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/80 px-3 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 items-center gap-2 md:flex-1">
         <div className="flex items-center gap-2 md:hidden">
           <IconButton
             label="Open navigation menu"
@@ -63,6 +85,7 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
           />
           <Link
             to="/"
+            onClick={scrollMainToTop}
             aria-label="Melofy home"
             className="flex items-center gap-2 font-semibold tracking-tight text-[var(--melofy-text)]"
           >
@@ -72,20 +95,33 @@ export function Topbar({ onOpenMobileMenu, onOpenRightDrawer, isRightDrawerOpen 
             <span className="text-base">melofy.</span>
           </Link>
         </div>
-
-        {!isSearchRoute && (
-          <form onSubmit={handleSearchSubmit} className="hidden w-full max-w-md md:block">
-            <SearchInput
-              value={searchValue}
-              onChange={setSearchValue}
-              label={t('topbar.quickSearchLabel')}
-              placeholder={t('topbar.quickSearchPlaceholder')}
-            />
-          </form>
-        )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="hidden min-w-0 flex-[2] items-center justify-center gap-2.5 md:flex md:max-w-[32rem] lg:max-w-[38rem]">
+        {!isSearchRoute && (
+          <>
+            <span aria-hidden="true" className="hidden w-11 shrink-0 lg:block" />
+            <QuickSearchBar className="min-w-0 max-w-lg flex-1" />
+          </>
+        )}
+        <TooltipIconButton
+          label={t('nav.home')}
+          tooltipSide="bottom"
+          size="lg"
+          variant="secondary"
+          aria-current={isHomeRoute ? 'page' : undefined}
+          onClick={handleGoHome}
+          className={cn(
+            'shadow-sm',
+            isHomeRoute
+              ? 'border-[var(--melofy-accent)]/60 bg-[var(--melofy-accent-soft)] text-[var(--melofy-text)] hover:bg-[var(--melofy-accent-soft)] hover:text-[var(--melofy-text)]'
+              : 'border-[var(--melofy-border)]/80 bg-[var(--melofy-surface-elevated)] text-[var(--melofy-text)] hover:border-[var(--melofy-accent)]/70 hover:bg-[var(--melofy-surface-hover)] hover:text-[var(--melofy-text)]',
+          )}
+          icon={<Home className="h-5 w-5" aria-hidden="true" />}
+        />
+      </div>
+
+      <div className="flex shrink-0 items-center justify-end gap-2 md:flex-1">
         <div className="hidden md:block xl:hidden">
           <IconButton
             label="Toggle Now Playing drawer"

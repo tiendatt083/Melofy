@@ -369,4 +369,44 @@ describe('A10 playerReducer', () => {
     expect(clearedAll.activeQueueId).toBeNull();
     expect(clearedAll.isPlaying).toBe(false);
   });
+
+  it('appends and activates autoplay tracks cleanly while preserving completed session stats', () => {
+    let state = playerReducer(INITIAL_PLAYER_STATE, {
+      type: 'PLAY_TRACK',
+      track: track1,
+      sessionId: 'sess-track-1',
+    });
+    state = playerReducer(state, {
+      type: 'SYNC_PROGRESS',
+      positionMs: 12_000,
+      deltaPlayedMs: 12_000,
+    });
+
+    const appended = playerReducer(state, {
+      type: 'AUTOPLAY_APPEND_TRACK',
+      track: track3,
+      manual: false,
+      queueId: 'track3-autoplay',
+      sessionId: 'sess-autoplay-1',
+    });
+
+    expect(appended.queue).toHaveLength(2);
+    expect(appended.activeIndex).toBe(1);
+    expect(appended.activeQueueId).toBe('track3-autoplay');
+    expect(appended.isPlaying).toBe(true);
+    expect(appended.playbackSessionId).toBe('sess-autoplay-1');
+    expect(appended.lastCompletedSession).toEqual({
+      trackId: track1.id,
+      playbackSessionId: 'sess-track-1',
+      listenedMs: 12_000,
+      durationMs: track1.durationMs,
+    });
+
+    expect(
+      playerReducer(appended, {
+        type: 'AUTOPLAY_APPEND_TRACK',
+        track: invalidIdTrack,
+      }),
+    ).toBe(appended);
+  });
 });

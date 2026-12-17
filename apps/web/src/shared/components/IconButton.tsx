@@ -52,7 +52,7 @@ export function IconButton({
       disabled={isDisabled}
       aria-busy={isLoading || undefined}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+        'inline-flex shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-95',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

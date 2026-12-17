@@ -11,6 +11,7 @@ export interface SearchInputProps extends Omit<
   onClear?: () => void;
   isLoading?: boolean;
   label?: string;
+  inputClassName?: string;
 }
 
 export function SearchInput({
@@ -22,6 +23,7 @@ export function SearchInput({
   placeholder = 'Search tracks, albums, artists',
   disabled,
   className,
+  inputClassName,
   ...rest
 }: SearchInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +62,7 @@ export function SearchInput({
           'placeholder:text-[var(--melofy-muted)] transition-colors duration-150 focus:border-[var(--melofy-accent)]',
           'disabled:cursor-not-allowed disabled:opacity-50',
           '[&::-webkit-search-cancel-button]:appearance-none',
+          inputClassName,
         )}
         {...rest}
       />

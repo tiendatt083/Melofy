@@ -567,6 +567,41 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       };
     }
 
+    case 'AUTOPLAY_APPEND_TRACK': {
+      if (!isValidPlayableTrack(action.track)) {
+        return state;
+      }
+
+      const currentItem = state.activeIndex >= 0 ? state.queue[state.activeIndex] : undefined;
+      const completedSession =
+        !action.manual && currentItem && state.playbackSessionId && state.accumulatedPlayedMs > 0
+          ? {
+              trackId: currentItem.track.id,
+              playbackSessionId: state.playbackSessionId,
+              listenedMs: Math.round(state.accumulatedPlayedMs),
+              durationMs: currentItem.track.durationMs,
+            }
+          : state.lastCompletedSession;
+
+      const usedIds = new Set<string>([
+        ...state.queue.map((item) => item.queueId),
+        ...state.canonicalOrder.map((item) => item.queueId),
+      ]);
+      const queueId = allocateQueueId(action.track.id, usedIds, action.queueId);
+      const appendedItem: QueueItem = { queueId, track: action.track };
+
+      const nextQueue = [...state.queue, appendedItem];
+      const nextCanonical = [...state.canonicalOrder, appendedItem];
+      const nextState = activateIndex(state, nextQueue, nextCanonical, nextQueue.length - 1, {
+        isPlaying: true,
+        sessionId: action.sessionId,
+      });
+      return {
+        ...nextState,
+        lastCompletedSession: completedSession,
+      };
+    }
+
     case 'REMOVE_FROM_QUEUE': {
       const removeIdx = state.queue.findIndex((item) => item.queueId === action.queueId);
       if (removeIdx < 0) {
@@ -758,6 +793,17 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
         shuffleEnabled: false,
         queue: restoredQueue,
         activeIndex: restoredActiveIndex,
+      };
+    }
+
+    case 'HYDRATE_STATE': {
+      return {
+        ...INITIAL_PLAYER_STATE,
+        ...action.state,
+        isPlaying: false,
+        playbackSessionId: null,
+        accumulatedPlayedMs: 0,
+        lastCompletedSession: null,
       };
     }
 

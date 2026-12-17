@@ -107,43 +107,60 @@ describe('A22 Creator Studio UI (/studio)', () => {
     renderStudioApp('/studio');
 
     expect(
-      await screen.findByRole('heading', { name: 'Creator Studio' }, { timeout: 4000 }),
+      await screen.findByRole('heading', { name: 'Artist Profile', level: 1 }, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New artist' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete artist' })).not.toBeInTheDocument();
     expect(screen.queryByText('Artists')).not.toBeInTheDocument();
+    expect(await screen.findByText('Followers')).toBeInTheDocument();
 
-    // Displays user's account avatar initially inside Artist Profile circular frame
-    expect(await screen.findByAltText('Creator Owner')).toHaveAttribute(
+    // Read-only view displays user's account avatar initially inside Artist Profile circular frame
+    const mainArea = screen.getByRole('main');
+    expect(await within(mainArea).findByAltText('Creator Owner')).toHaveAttribute(
       'src',
       'https://cdn.example.com/creator-avatar.jpg',
     );
+    expect(screen.queryByLabelText(/artist name/i)).not.toBeInTheDocument();
+
+    // Clicking Create/Edit opens the Artist Profile popup modal
+    await user.click(await screen.findByRole('button', { name: 'Create artist profile' }));
+    const artistDialog = screen.getByRole('dialog');
 
     const oversizedCover = new File(
       [new Uint8Array(MELOFY_LIMITS.MAX_COVER_SIZE_BYTES + 10)],
       'huge-cover.png',
       { type: 'image/png' },
     );
-    const artistCoverInput = (await screen.findByLabelText(
+    const artistCoverInput = within(artistDialog).getByLabelText(
       /choose artist avatar/i,
-    )) as HTMLInputElement;
+    ) as HTMLInputElement;
     await user.upload(artistCoverInput, oversizedCover);
-    expect(await screen.findByText(/exceeds the 2 MB limit/i)).toBeInTheDocument();
+    expect(await within(artistDialog).findByText(/exceeds the 2 MB limit/i)).toBeInTheDocument();
 
     const validCover = new File(['pngbytes'], 'artist-cover.png', { type: 'image/png' });
     await user.upload(artistCoverInput, validCover);
-    expect(screen.queryByText(/exceeds the 2 MB limit/i)).not.toBeInTheDocument();
+    expect(within(artistDialog).queryByText(/exceeds the 2 MB limit/i)).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/artist name/i), 'Luna Studio');
-    await user.type(screen.getByLabelText(/artist bio/i), 'Electronic & ambient composer.');
-    await user.click(screen.getByRole('button', { name: 'Create artist profile' }));
+    await user.type(within(artistDialog).getByLabelText(/artist name/i), 'Luna Studio');
+    await user.type(
+      within(artistDialog).getByLabelText(/artist bio/i),
+      'Electronic & ambient composer.',
+    );
+    await user.click(within(artistDialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/creator/artists', expect.any(FormData));
     });
-    expect(screen.getByRole('button', { name: 'Save artist profile' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Luna Studio')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit artist profile' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Albums' }));
+    const sidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    await user.click(sidebar.getByRole('link', { name: 'Albums' }));
+    expect(await screen.findByRole('heading', { name: 'Albums', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText('Followers')).not.toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Create album' })[0]!);
     await user.selectOptions(screen.getByLabelText('Artist'), getMockState().artists[0]!.id);
     await user.type(screen.getByLabelText('Album title'), 'Starlight EP');
@@ -153,6 +170,10 @@ describe('A22 Creator Studio UI (/studio)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create album' }));
 
     expect(await screen.findByText('Starlight EP')).toBeInTheDocument();
+    expect(screen.getByAltText('Starlight EP')).toHaveAttribute(
+      'src',
+      '/api/v1/media/covers/artist-cover.png',
+    );
   });
 
   it('validates audio file format/size client-side and uploads standalone .mp3 multipart FormData without an album', async () => {
@@ -160,6 +181,7 @@ describe('A22 Creator Studio UI (/studio)', () => {
     setMockAuthenticatedUser({
       id: '770e8400-e29b-41d4-a716-446655440002',
       displayName: 'Creator Owner',
+      avatarUrl: 'https://cdn.example.com/creator-account-avatar.jpg',
       role: 'CREATOR',
       csrfToken: 'csrf_creator_upload_token',
     });
@@ -170,7 +192,9 @@ describe('A22 Creator Studio UI (/studio)', () => {
 
     renderStudioApp('/studio');
 
-    await user.click(await screen.findByRole('tab', { name: 'Upload Track' }));
+    const sidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    await user.click(await sidebar.findByRole('link', { name: 'Upload Track' }));
+    expect(screen.queryByLabelText(/track number/i)).not.toBeInTheDocument();
     const audioInput = (await screen.findByLabelText(/audio file/i)) as HTMLInputElement;
 
     const badAudio = new File(['not audio'], 'notes.txt', { type: 'text/plain' });
@@ -210,12 +234,31 @@ describe('A22 Creator Studio UI (/studio)', () => {
     expect(submittedFormData.get('albumId')).toBeNull();
     expect(submittedFormData.get('audio')).toBeInstanceOf(File);
 
-    await user.click(screen.getByRole('tab', { name: 'My Tracks' }));
-    expect(await screen.findByText('Velvet Signal')).toBeInTheDocument();
+    const secondMp3 = new File(['ID3mockdata2'], 'aurora-pulse.mp3', { type: 'audio/mpeg' });
+    await user.upload(audioInput, secondMp3);
+    const titleInput2 = screen.getByLabelText('Track title');
+    await user.clear(titleInput2);
+    await user.type(titleInput2, 'Aurora Pulse');
+    await user.click(screen.getByRole('button', { name: /upload & publish track/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/“Aurora Pulse” is now PUBLISHED/i)).toBeInTheDocument();
+    });
+
+    await user.click(sidebar.getByRole('link', { name: 'My Tracks' }));
+    expect(await screen.findByAltText('Velvet Signal')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/creator-account-avatar.jpg',
+    );
+    const rows = screen.getAllByTestId(/^creator-track-row-/);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('Aurora Pulse')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Velvet Signal')).toBeInTheDocument();
   }, 10_000);
 
   it('displays My Tracks playCount, HIDDEN by Admin badge, Edit modal, and ConfirmDialog delete', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ applyAccept: false });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:edit-track-cover-preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const creator = setMockAuthenticatedUser({
       id: '770e8400-e29b-41d4-a716-446655440002',
       displayName: 'Creator Owner',
@@ -226,7 +269,8 @@ describe('A22 Creator Studio UI (/studio)', () => {
 
     renderStudioApp('/studio');
 
-    await user.click(await screen.findByRole('tab', { name: 'My Tracks' }));
+    const sidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    await user.click(await sidebar.findByRole('link', { name: 'My Tracks' }));
 
     expect(screen.getByText('Moderated Draft')).toBeInTheDocument();
     expect(screen.getByText('HIDDEN by Admin')).toBeInTheDocument();
@@ -241,11 +285,20 @@ describe('A22 Creator Studio UI (/studio)', () => {
     const editTitleInput = screen.getByLabelText('Track title');
     await user.clear(editTitleInput);
     await user.type(editTitleInput, 'Moderated Draft v2');
+    const newTrackCover = new File(['pngbytes'], 'updated-track-cover.png', { type: 'image/png' });
+    await user.upload(
+      document.getElementById('edit-track-cover-input') as HTMLInputElement,
+      newTrackCover,
+    );
     await user.click(screen.getByRole('button', { name: 'Save track' }));
 
     await waitFor(() => {
       expect(screen.getByText('Moderated Draft v2')).toBeInTheDocument();
     });
+    expect(screen.getByAltText('Moderated Draft v2')).toHaveAttribute(
+      'src',
+      '/api/v1/media/covers/updated-track-cover.png',
+    );
     expect(screen.getByText('HIDDEN by Admin')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Delete Moderated Draft v2' }));
@@ -279,6 +332,22 @@ describe('A22 Creator Studio UI (/studio)', () => {
       screen.queryByRole('tab', { name: /My Tracks|Bài hát của tôi/i }),
     ).not.toBeInTheDocument();
 
+    expect(
+      screen.queryByRole('searchbox', { name: /Search artists by name|Tìm nghệ sĩ theo tên/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Search artists by name|Tìm nghệ sĩ theo tên/i }),
+    );
+    const searchInput = screen.getByRole('searchbox', {
+      name: /Search artists by name|Tìm nghệ sĩ theo tên/i,
+    });
+    expect(searchInput).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('searchbox', { name: /Search artists by name|Tìm nghệ sĩ theo tên/i }),
+    ).not.toBeInTheDocument();
+
     const row = await screen.findByTestId(`admin-artist-row-${firstArtist.id}`);
     expect(within(row).getByText(firstArtist.name)).toBeInTheDocument();
 
@@ -290,22 +359,13 @@ describe('A22 Creator Studio UI (/studio)', () => {
       screen.getByRole('heading', { name: /All tracks|Tất cả bài nhạc/i }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }));
-    const editArtistNameInput = screen.getByLabelText(/Artist name|Tên nghệ sĩ/i);
-    await user.clear(editArtistNameInput);
-    await user.type(editArtistNameInput, `${firstArtist.name} Edited`);
-    await user.click(screen.getByRole('button', { name: /Save artist|Lưu nghệ sĩ/i }));
     expect(
-      await screen.findByRole('heading', { name: `${firstArtist.name} Edited` }),
-    ).toBeInTheDocument();
-
-    const firstEditTrackBtn = screen.getAllByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })[0]!;
-    await user.click(firstEditTrackBtn);
-    const editTrackTitleInput = screen.getByLabelText(/Track title|Tên bài hát/i);
-    await user.clear(editTrackTitleInput);
-    await user.type(editTrackTitleInput, 'Admin Adjusted Track');
-    await user.click(screen.getByRole('button', { name: /Save track|Lưu bài hát/i }));
-    expect(await screen.findByText('Admin Adjusted Track')).toBeInTheDocument();
+      screen.queryByRole('button', { name: /Edit artist|Chỉnh sửa nghệ sĩ/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Edit album|Chỉnh sửa album/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Chỉnh sửa)$/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Hide artist|Ẩn nghệ sĩ/i }));
     await waitFor(() => {
@@ -324,5 +384,120 @@ describe('A22 Creator Studio UI (/studio)', () => {
       ).toBeInTheDocument();
     });
     expect(screen.queryByTestId(`admin-artist-row-${firstArtist.id}`)).not.toBeInTheDocument();
+  });
+
+  it('selects tracks when creating an album and reorders or removes tracks when editing an album', async () => {
+    const user = userEvent.setup();
+    const creatorUserId = '770e8400-e29b-41d4-a716-446655440009';
+    setMockAuthenticatedUser({
+      id: creatorUserId,
+      displayName: 'Album Organizer',
+      role: 'CREATOR',
+      csrfToken: 'csrf_album_track_picker_token',
+    });
+    seedCreatorWorkspace(creatorUserId);
+
+    const state = getMockState();
+    state.tracks.unshift({
+      id: 'creator-track-single-a',
+      title: 'Standalone Song A',
+      artistIds: ['creator-artist-seeded'],
+      artistNames: ['Seeded Creator Artist'],
+      albumId: null,
+      albumTitle: null,
+      trackNumber: 1,
+      durationMs: 110_000,
+      audioUrl: '/api/v1/media/seed/single-a.mp3',
+      coverUrl: null,
+      playCount: 15,
+      status: 'PUBLISHED',
+      ownerUserId: creatorUserId,
+      createdAt: '2026-12-03T00:00:00.000Z',
+    });
+
+    renderStudioApp('/studio');
+
+    const sidebar = within(screen.getByRole('complementary', { name: 'Primary sidebar' }));
+    await user.click(await sidebar.findByRole('link', { name: 'Albums' }));
+    await user.click(await screen.findByRole('button', { name: /Create album/i }));
+
+    await user.type(screen.getByLabelText('Album title'), 'Curated Collection');
+    await user.click(screen.getByRole('button', { name: 'Add "Standalone Song A" to album' }));
+
+    const selectedListCreate = screen.getByRole('list', { name: 'Selected album tracks' });
+    expect(within(selectedListCreate).getByText('Standalone Song A')).toBeInTheDocument();
+
+    const modalCreate = screen.getByRole('dialog');
+    await user.click(within(modalCreate).getByRole('button', { name: 'Create album' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Curated Collection')).toBeInTheDocument();
+    });
+    const curatedCard = screen.getByText('Curated Collection').closest('article')!;
+    expect(within(curatedCard).getByText('1 track')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit album Curated Collection' }));
+    await user.click(screen.getByRole('button', { name: 'Add "Moderated Draft" to album' }));
+    await user.click(screen.getByRole('button', { name: 'Move "Moderated Draft" up' }));
+
+    const selectedListEdit = screen.getByRole('list', { name: 'Selected album tracks' });
+    const orderedItems = within(selectedListEdit).getAllByRole('listitem');
+    expect(orderedItems[0]).toHaveTextContent('Moderated Draft');
+    expect(orderedItems[1]).toHaveTextContent('Standalone Song A');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(within(curatedCard).getByText('2 tracks')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Edit album Curated Collection' }));
+    const reopenedList = screen.getByRole('list', { name: 'Selected album tracks' });
+    const reopenedItems = within(reopenedList).getAllByRole('listitem');
+    expect(reopenedItems[0]).toHaveTextContent('Moderated Draft');
+    expect(reopenedItems[1]).toHaveTextContent('Standalone Song A');
+
+    await user.click(screen.getByRole('button', { name: 'Remove "Standalone Song A" from album' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(within(curatedCard).getByText('1 track')).toBeInTheDocument();
+    });
+    expect(
+      getMockState().tracks.find((t) => t.id === 'creator-track-single-a')?.albumId,
+    ).toBeNull();
+    expect(getMockState().tracks.find((t) => t.id === 'creator-track-hidden')?.trackNumber).toBe(1);
+  });
+
+  it('uses Google login avatar for Artist Profile and updates account avatar when Artist cover changes', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const googleAvatar = 'https://lh3.googleusercontent.com/a/melofy-creator-avatar';
+    const creator = setMockAuthenticatedUser({
+      id: '770e8400-e29b-41d4-a716-446655440012',
+      displayName: 'Sing Dat',
+      avatarUrl: googleAvatar,
+      role: 'CREATOR',
+      csrfToken: 'csrf_creator_avatar_sync',
+    })!;
+    seedCreatorWorkspace(creator.id);
+
+    renderStudioApp('/studio');
+
+    const artistAvatarImg = await screen.findByAltText('Seeded Creator Artist');
+    expect(artistAvatarImg).toHaveAttribute('src', googleAvatar);
+    expect(artistAvatarImg).toHaveAttribute('referrerPolicy', 'no-referrer');
+
+    await user.click(screen.getByRole('button', { name: 'Edit artist profile' }));
+    const editArtistDialog = screen.getByRole('dialog');
+    const newAvatar = new File(['pngbytes'], 'fresh-avatar.png', { type: 'image/png' });
+    await user.upload(within(editArtistDialog).getByLabelText(/Choose artist avatar/i), newAvatar);
+    await user.click(within(editArtistDialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(getMockState().authenticatedUser?.avatarUrl).toBe(
+        '/api/v1/media/covers/fresh-avatar.png',
+      );
+      expect(getMockState().artists[0]?.coverUrl).toBe('/api/v1/media/covers/fresh-avatar.png');
+    });
   });
 });

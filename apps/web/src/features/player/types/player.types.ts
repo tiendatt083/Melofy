@@ -103,6 +103,13 @@ export type PlayerAction =
       sessionId?: string;
     }
   | {
+      type: 'AUTOPLAY_APPEND_TRACK';
+      track: TrackDto;
+      manual?: boolean;
+      queueId?: string;
+      sessionId?: string;
+    }
+  | {
       type: 'REMOVE_FROM_QUEUE';
       queueId: string;
       sessionId?: string;
@@ -131,6 +138,10 @@ export type PlayerAction =
       enabled?: boolean;
       random?: () => number;
       shuffledOrder?: readonly string[];
+    }
+  | {
+      type: 'HYDRATE_STATE';
+      state: Partial<PlayerState>;
     }
   | {
       type: 'RESET';

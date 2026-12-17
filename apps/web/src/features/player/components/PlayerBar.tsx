@@ -58,7 +58,7 @@ export function PlayerBar() {
     <footer
       aria-label="Player bar"
       data-testid="player-bar-slot"
-      className="hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)] bg-[var(--melofy-surface)] px-4 md:flex lg:px-6"
+      className="relative hidden h-[88px] shrink-0 items-center justify-between gap-4 border-t border-[var(--melofy-border)]/45 bg-[var(--melofy-surface)]/88 px-4 backdrop-blur-xl md:flex lg:px-6"
     >
       {/* Left: Active track summary */}
       <div className="flex min-w-0 flex-1 items-center gap-3 md:max-w-[230px] lg:max-w-[290px]">
@@ -68,11 +68,15 @@ export function PlayerBar() {
               <Link
                 to={`/album/${encodeURIComponent(activeTrack.albumId)}`}
                 aria-label={`View album ${activeTrack.albumTitle ?? activeTrack.title}`}
-                className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]"
+                className={cn(
+                  'shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] shadow-md transition-transform duration-200 hover:scale-105',
+                  isPlaying && 'melofy-playing-glow',
+                )}
               >
                 <img
                   src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
                   alt={`${activeTrack.title} cover`}
+                  referrerPolicy="no-referrer"
                   onError={(event) => {
                     if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
                       event.currentTarget.src = PLACEHOLDER_COVER;
@@ -82,10 +86,16 @@ export function PlayerBar() {
                 />
               </Link>
             ) : (
-              <div className="shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] border border-[var(--melofy-border)]">
+              <div
+                className={cn(
+                  'shrink-0 overflow-hidden rounded-[var(--melofy-radius-sm)] shadow-md',
+                  isPlaying && 'melofy-playing-glow',
+                )}
+              >
                 <img
                   src={activeTrack.coverUrl ?? PLACEHOLDER_COVER}
                   alt={`${activeTrack.title} cover`}
+                  referrerPolicy="no-referrer"
                   onError={(event) => {
                     if (!event.currentTarget.src.endsWith(PLACEHOLDER_COVER)) {
                       event.currentTarget.src = PLACEHOLDER_COVER;
@@ -191,6 +201,7 @@ export function PlayerBar() {
             size="md"
             disabled={!hasTrack}
             onClick={() => actions.togglePlay()}
+            className="shadow-md shadow-[var(--melofy-primary)]/30 hover:scale-105"
             icon={
               isPlaying ? (
                 <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -257,7 +268,7 @@ export function PlayerBar() {
             style={{
               background: `linear-gradient(to right, var(--melofy-primary) ${Math.round(volume * 100)}%, var(--melofy-border) ${Math.round(volume * 100)}%)`,
             }}
-            className="h-1.5 w-16 cursor-pointer appearance-none rounded-full accent-[var(--melofy-primary)] lg:w-24"
+            className="melofy-slider h-1.5 w-16 cursor-pointer appearance-none rounded-full accent-[var(--melofy-primary)] lg:w-24"
           />
         </div>
       </div>

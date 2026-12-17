@@ -1,8 +1,4 @@
-import {
-  CreatorAlbumUpsertSchema,
-  CreatorArtistUpsertSchema,
-  CreatorTrackPatchSchema,
-} from '@melofy/shared';
+import { CreatorAlbumUpsertSchema, CreatorArtistUpsertSchema } from '@melofy/shared';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/app-error.js';
@@ -26,11 +22,29 @@ function blankToNull(body: unknown): Record<string, unknown> {
   return fields;
 }
 
+const trackIdsSchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== 'string') return raw;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return Symbol.for('invalid-json');
+    }
+  },
+  z
+    .array(z.string().trim().min(1).max(MAX_ID))
+    .max(100)
+    .transform((ids) => [...new Set(ids)]),
+);
+
 const artistPatch = CreatorArtistUpsertSchema.partial();
 const albumCreate = CreatorAlbumUpsertSchema.extend({
   artistId: z.string().trim().min(1).max(MAX_ID),
+  trackIds: trackIdsSchema.optional(),
 });
-const albumPatch = CreatorAlbumUpsertSchema.partial();
+const albumPatch = CreatorAlbumUpsertSchema.partial().extend({
+  trackIds: trackIdsSchema.optional(),
+});
 const positiveInt = z.coerce.number().int().positive();
 const trackCreate = z
   .object({
@@ -39,6 +53,12 @@ const trackCreate = z
     trackNumber: positiveInt.optional(),
     // ponytail: accepted for the contract, but the duration decoded from the file wins.
     durationMs: positiveInt.optional(),
+  })
+  .strict();
+const trackPatch = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    trackNumber: positiveInt.optional(),
   })
   .strict();
 
@@ -59,7 +79,7 @@ function coverOf(req: Request): studio.MediaUpload | undefined {
   return file ? { kind: 'covers', buffer: file.buffer, ...validateCover(file) } : undefined;
 }
 
-/** Mounted at `/api/v1/creator`. CREATOR manages own rows; ADMIN manages all. */
+/** Mounted at `/api/v1/creator`. CREATOR manages own rows; ADMIN cannot create or edit metadata. */
 export function createStudioRouter({ config, db, storage, logger }: FeatureDeps): Router {
   const router = Router();
   const guard = createGuards(config, db);
@@ -139,8 +159,12 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     res.status(201).json(ok(track));
   };
   const updateTrack: RequestHandler = async (req, res) => {
-    const input = CreatorTrackPatchSchema.parse(req.body ?? {});
-    res.json(ok(await studio.updateTrack(requireDb(db), actorOf(res), idOf(req), input)));
+    const input = trackPatch.parse(req.body ?? {});
+    const cover = coverOf(req);
+    if (Object.keys(input).length === 0 && !cover) throw noChanges();
+    res.json(
+      ok(await studio.updateTrack(requireDb(db), media, actorOf(res), idOf(req), input, cover)),
+    );
   };
 
   const cover = parseUpload(['cover']);
@@ -148,11 +172,11 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
   router.use(noStore, guard.session, requireRole('CREATOR', 'ADMIN'));
   router.get('/artists', page(studio.listArtists));
   router.post('/artists', creatorOnly, guard.uploadCsrf, cover, createArtist);
-  router.patch('/artists/:id', guard.uploadCsrf, cover, updateArtist);
+  router.patch('/artists/:id', creatorOnly, guard.uploadCsrf, cover, updateArtist);
   router.delete('/artists/:id', guard.csrf, remove(studio.deleteArtist));
   router.get('/albums', page(studio.listAlbums));
   router.post('/albums', creatorOnly, guard.uploadCsrf, cover, createAlbum);
-  router.patch('/albums/:id', guard.uploadCsrf, cover, updateAlbum);
+  router.patch('/albums/:id', creatorOnly, guard.uploadCsrf, cover, updateAlbum);
   router.delete('/albums/:id', guard.csrf, remove(studio.deleteAlbum));
   router.get('/tracks', creatorOnly, page(studio.listTracks));
   router.post(
@@ -162,7 +186,7 @@ export function createStudioRouter({ config, db, storage, logger }: FeatureDeps)
     parseUpload(['audio', 'cover']),
     uploadTrack,
   );
-  router.patch('/tracks/:id', guard.csrf, updateTrack);
+  router.patch('/tracks/:id', creatorOnly, guard.uploadCsrf, cover, updateTrack);
   router.delete('/tracks/:id', guard.csrf, remove(studio.deleteTrack));
   return router;
 }

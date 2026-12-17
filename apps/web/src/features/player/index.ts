@@ -20,6 +20,7 @@ export {
 } from './context/PlaybackPreferencesContext.js';
 export {
   PlayerProvider,
+  useOptionalPlayerActions,
   usePlayerActions,
   usePlayerDispatch,
   usePlayerProgress,
@@ -30,6 +31,11 @@ export {
   type PlayerProgressState,
   type PlayerProviderProps,
 } from './context/PlayerContext.js';
+export {
+  pickRandomNextTrack,
+  resetAutoplayCatalogCache,
+  type PickRandomNextTrackOptions,
+} from './services/autoplayApi.js';
 export {
   HISTORY_RETRY_DELAY_MS,
   MAX_HISTORY_RETRIES,
@@ -50,6 +56,14 @@ export {
   type GuestPlayCreatePayload,
   type HistoryCreatePayload,
 } from './services/historyApi.js';
+export {
+  MAX_PERSISTED_QUEUE_ITEMS,
+  PLAYBACK_STORAGE_KEY_PREFIX,
+  getPlaybackStorageKey,
+  loadPersistedPlayerState,
+  parsePersistedPlayerState,
+  savePersistedPlayerState,
+} from './services/playbackStorage.js';
 export {
   DEFAULT_PLAYER_VOLUME,
   INITIAL_PLAYER_STATE,
