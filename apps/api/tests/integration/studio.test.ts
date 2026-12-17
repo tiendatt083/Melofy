@@ -240,16 +240,24 @@ describe('B19 creator studio', () => {
     expect(await db.track.count()).toBe(0);
   });
 
-  it('deleting an album cascades tracks and removes their media after commit', async () => {
+  it('deleting an album removes track media and preserves shared avatars', async () => {
     const { artist, album } = await catalogFor(creator);
-    const track = (await upload(creator, album.id)).body.data;
+    const track = (
+      await upload(creator, album.id).attach('cover', PNG, {
+        filename: 'track-cover.png',
+        contentType: 'image/png',
+      })
+    ).body.data;
     expect((await as(app, creator, 'delete', `${C}/albums/${album.id}`)).status).toBe(204);
     expect(await db.track.count()).toBe(0);
     expect(storage.deletes).toContain(track.audioUrl);
+    expect(storage.deletes).toContain(track.coverUrl);
 
     expect((await as(app, creator, 'delete', `${C}/artists/${artist.id}`)).status).toBe(204);
-    expect(storage.deletes).toContain(artist.coverUrl);
     expect(await db.artist.count()).toBe(0);
+    const owner = await db.user.findUniqueOrThrow({ where: { id: creator.userId } });
+    expect(owner.avatarUrl).toBe(artist.coverUrl);
+    expect(storage.deletes).not.toContain(artist.coverUrl);
   });
 
   it('uses account Google avatar for artist and track defaults and syncs avatars on upload', async () => {
@@ -279,7 +287,7 @@ describe('B19 creator studio', () => {
       `/api/v1/music/artists/${created.body.data.id}`,
     );
     expect(refreshedPublic.status).toBe(200);
-    expect(refreshedPublic.body.data.artist.coverUrl).toBe(updatedAvatar.body.data.avatarUrl);
+    expect(refreshedPublic.body.data.coverUrl).toBe(updatedAvatar.body.data.avatarUrl);
     const refreshedTrack = await as(
       app,
       null,

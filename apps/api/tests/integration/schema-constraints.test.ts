@@ -104,6 +104,7 @@ describe('migration shape (v2.0.0)', () => {
     expect(tables.rows.map((row) => row.table_name)).toEqual([
       'album_artists',
       'albums',
+      'artist_follows',
       'artists',
       'creator_requests',
       'guest_play_events',
