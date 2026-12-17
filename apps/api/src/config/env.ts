@@ -22,6 +22,17 @@ const envSchema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
     DEV_DEMO_AUTH: booleanFlag,
+    // Comma-separated emails promoted to ADMIN when they sign in with a *verified* Google email.
+    // Bootstrap for the first admin; removing an email does not demote (use the Admin console).
+    ADMIN_EMAILS: z
+      .string()
+      .transform((list) =>
+        list
+          .split(',')
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .optional(),
     // Media storage (B10). `local` writes under UPLOAD_DIR and streams via /api/v1/media;
     // `s3` targets any S3-compatible bucket (Cloudflare R2, AWS S3, Supabase Storage).
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -68,6 +79,8 @@ export interface GoogleOAuthConfig {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  /** Lowercased; empty when ADMIN_EMAILS is unset. */
+  adminEmails: readonly string[];
 }
 
 /** Null (provider disabled) unless the flag is on and every credential is present. */
@@ -81,6 +94,7 @@ export function googleOAuthConfig(config: AppConfig): GoogleOAuthConfig | null {
     clientId: GOOGLE_CLIENT_ID,
     clientSecret: GOOGLE_CLIENT_SECRET,
     redirectUri: GOOGLE_REDIRECT_URI,
+    adminEmails: config.ADMIN_EMAILS ?? [],
   };
 }
 

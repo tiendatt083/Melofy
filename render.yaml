@@ -31,6 +31,8 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URI # https://<your-app>.vercel.app/api/v1/auth/google/callback
         sync: false
+      - key: ADMIN_EMAILS # first admin(s), comma-separated Google emails
+        sync: false
       # Container disk is not persistent, so uploads go to Cloudflare R2.
       - key: STORAGE_DRIVER
         value: s3

@@ -100,3 +100,10 @@ export async function findOrCreateGoogleUser(
     return winner;
   }
 }
+
+export async function promoteToAdmin(db: DbClient, userId: string): Promise<void> {
+  await db.user.updateMany({
+    where: { id: userId, role: { not: 'ADMIN' } },
+    data: { role: 'ADMIN' },
+  });
+}

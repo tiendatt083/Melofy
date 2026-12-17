@@ -32,6 +32,14 @@ describe('loadConfig', () => {
     expect(config.DEV_DEMO_AUTH).toBe(true);
   });
 
+  it('parses ADMIN_EMAILS into a trimmed, lowercased list', () => {
+    expect(loadConfig({ ADMIN_EMAILS: ' A@x.com, ,B@Y.com ' }).ADMIN_EMAILS).toEqual([
+      'a@x.com',
+      'b@y.com',
+    ]);
+    expect(loadConfig({}).ADMIN_EMAILS).toBeUndefined();
+  });
+
   it('treats empty strings as unset', () => {
     const config = loadConfig({ DATABASE_URL: '', PORT: '', ENABLE_GOOGLE_AUTH: '' });
 

@@ -8,6 +8,7 @@ import {
   consumeGoogleLoginTransaction,
   findOrCreateGoogleUser,
   insertGoogleLoginTransaction,
+  promoteToAdmin,
 } from '../../repositories/oauth.repository.js';
 import { GOOGLE_AUTHORIZATION_ENDPOINT, type GoogleOidcClient } from './google.client.js';
 import { createSession, hashToken, revokeSessionToken, safeEqual } from './session.service.js';
@@ -41,6 +42,8 @@ const googleClaimsSchema = z.object({
   sub: z.string().min(1).max(255),
   nonce: z.string().min(1),
   name: z.string().trim().min(1).optional().catch(undefined),
+  email: z.string().optional().catch(undefined),
+  email_verified: z.boolean().optional().catch(undefined),
   picture: z
     .url({ protocol: /^https$/ })
     .optional()
@@ -107,8 +110,9 @@ export async function startGoogleLogin(
     client_id: google.clientId,
     redirect_uri: google.redirectUri,
     response_type: 'code',
-    // No `email` scope: identity is `sub` and accounts are never merged by email.
-    scope: 'openid profile',
+    // Identity is `sub`; accounts are never merged by email. `email` is requested only to
+    // match ADMIN_EMAILS and is never stored.
+    scope: google.adminEmails.length > 0 ? 'openid profile email' : 'openid profile',
     state,
     nonce,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -122,7 +126,7 @@ async function verifiedProfile(
   client: GoogleOidcClient,
   google: GoogleOAuthConfig,
   input: { code: string; codeVerifier: string; nonce: string },
-): Promise<{ sub: string; displayName: string; avatarUrl: string | null }> {
+): Promise<{ sub: string; displayName: string; avatarUrl: string | null; isAdmin: boolean }> {
   let idToken: string;
   try {
     idToken = await client.exchangeCode({ ...input, config: google });
@@ -148,6 +152,10 @@ async function verifiedProfile(
     sub: claims.sub,
     displayName: claims.name?.slice(0, MAX_DISPLAY_NAME_LENGTH) ?? DEFAULT_DISPLAY_NAME,
     avatarUrl: claims.picture ?? null,
+    isAdmin:
+      claims.email_verified === true &&
+      claims.email !== undefined &&
+      google.adminEmails.includes(claims.email.trim().toLowerCase()),
   };
 }
 
@@ -205,6 +213,7 @@ export async function completeGoogleLogin(
     nonce: transaction.nonce,
   });
   const userId = await findOrCreateGoogleUser(db, profile);
+  if (profile.isAdmin) await promoteToAdmin(db, userId);
   await revokeSessionToken(db, input.previousSessionToken);
   const { token } = await createSession(db, userId, now);
   return { token, returnTo: transaction.returnTo };
