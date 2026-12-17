@@ -77,28 +77,29 @@ docker rm -f pg-try && docker network rm melofy-try
 Set these in the platform's environment settings. Never commit them, and never bake them into the image.
 `apps/api/.env.example` lists every variable with safe placeholders.
 
-| Variable                | Production value                                   | Notes                                                                                |
-| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `NODE_ENV`              | `production`                                       | Already set in the image.                                                            |
-| `HOST`                  | `0.0.0.0`                                          | Already set in the image.                                                            |
-| `PORT`                  | Injected by the platform                           | Render and Railway set it; the image defaults to `3001`.                             |
-| `APP_URL`               | `https://<web-domain>`                             | **Required, must be https.** Used for the `Origin` check.                            |
-| `DATABASE_URL`          | Pooled URL with `?sslmode=require`                 | **Required.** The app's runtime connection.                                          |
-| `DIRECT_URL`            | Non-pooled URL                                     | Optional. Only `prisma migrate deploy` uses it; it falls back to `DATABASE_URL`.     |
-| `ENABLE_GOOGLE_AUTH`    | `true`                                             | Sign-in stays off unless this is `true` **and** all three `GOOGLE_*` values are set. |
-| `GOOGLE_CLIENT_ID`      | From Google Cloud                                  | Secret store.                                                                        |
-| `GOOGLE_CLIENT_SECRET`  | From Google Cloud                                  | Secret store.                                                                        |
-| `GOOGLE_REDIRECT_URI`   | `https://<web-domain>/api/v1/auth/google/callback` | Must exactly match the URI registered in Google.                                     |
-| `DEV_DEMO_AUTH`         | `false`                                            | `true` is **rejected at startup** in production.                                     |
-| `STORAGE_DRIVER`        | `s3`                                               | The container filesystem is not persistent, so do not use `local`.                   |
-| `S3_ENDPOINT`           | `https://<account-id>.r2.cloudflarestorage.com`    | Leave empty for AWS S3.                                                              |
-| `S3_REGION`             | `auto`                                             | R2 uses `auto`.                                                                      |
-| `S3_BUCKET`             | e.g. `melofy-media`                                |                                                                                      |
-| `S3_ACCESS_KEY_ID`      | R2 API token key ID                                | Secret store.                                                                        |
-| `S3_SECRET_ACCESS_KEY`  | R2 API token secret                                | Secret store.                                                                        |
-| `MEDIA_PUBLIC_BASE_URL` | `https://media.<domain>` or `https://pub-….r2.dev` | Must be https. Uploaded media URLs point here.                                       |
-| `TRUST_PROXY`           | `1` or `2`                                         | See §4.                                                                              |
-| `JSON_BODY_LIMIT`       | `100kb`                                            | Optional.                                                                            |
+| Variable                | Production value                                   | Notes                                                                                                                                               |
+| ----------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`              | `production`                                       | Already set in the image.                                                                                                                           |
+| `HOST`                  | `0.0.0.0`                                          | Already set in the image.                                                                                                                           |
+| `PORT`                  | Injected by the platform                           | Render and Railway set it; the image defaults to `3001`.                                                                                            |
+| `APP_URL`               | `https://<web-domain>`                             | **Required, must be https.** Used for the `Origin` check.                                                                                           |
+| `DATABASE_URL`          | Pooled URL with `?sslmode=require`                 | **Required.** The app's runtime connection.                                                                                                         |
+| `DIRECT_URL`            | Non-pooled URL                                     | Optional. Only `prisma migrate deploy` uses it; it falls back to `DATABASE_URL`.                                                                    |
+| `ENABLE_GOOGLE_AUTH`    | `true`                                             | Sign-in stays off unless this is `true` **and** all three `GOOGLE_*` values are set.                                                                |
+| `GOOGLE_CLIENT_ID`      | From Google Cloud                                  | Secret store.                                                                                                                                       |
+| `GOOGLE_CLIENT_SECRET`  | From Google Cloud                                  | Secret store.                                                                                                                                       |
+| `GOOGLE_REDIRECT_URI`   | `https://<web-domain>/api/v1/auth/google/callback` | Must exactly match the URI registered in Google.                                                                                                    |
+| `ADMIN_EMAILS`          | `you@gmail.com,other@gmail.com`                    | Optional. Google accounts with these _verified_ emails become `ADMIN` on their next sign-in. Emails are never stored; removing one does not demote. |
+| `DEV_DEMO_AUTH`         | `false`                                            | `true` is **rejected at startup** in production.                                                                                                    |
+| `STORAGE_DRIVER`        | `s3`                                               | The container filesystem is not persistent, so do not use `local`.                                                                                  |
+| `S3_ENDPOINT`           | `https://<account-id>.r2.cloudflarestorage.com`    | Leave empty for AWS S3.                                                                                                                             |
+| `S3_REGION`             | `auto`                                             | R2 uses `auto`.                                                                                                                                     |
+| `S3_BUCKET`             | e.g. `melofy-media`                                |                                                                                                                                                     |
+| `S3_ACCESS_KEY_ID`      | R2 API token key ID                                | Secret store.                                                                                                                                       |
+| `S3_SECRET_ACCESS_KEY`  | R2 API token secret                                | Secret store.                                                                                                                                       |
+| `MEDIA_PUBLIC_BASE_URL` | `https://media.<domain>` or `https://pub-….r2.dev` | Must be https. Uploaded media URLs point here.                                                                                                      |
+| `TRUST_PROXY`           | `1` or `2`                                         | See §4.                                                                                                                                             |
+| `JSON_BODY_LIMIT`       | `100kb`                                            | Optional.                                                                                                                                           |
 
 When `NODE_ENV=production`, the API exits with code 1 before it starts listening if any of these hold:
 

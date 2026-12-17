@@ -418,3 +418,66 @@ describe('findOrCreateGoogleUser', () => {
     expect(await db.userPreferences.count()).toBe(1);
   });
 });
+
+describe('ADMIN_EMAILS', () => {
+  const ADMIN = 'Boss@Example.com';
+
+  function useAdminEmails(list: string): void {
+    app = createApp({
+      config: loadConfig({
+        NODE_ENV: 'test',
+        APP_URL,
+        ENABLE_GOOGLE_AUTH: 'true',
+        GOOGLE_CLIENT_ID: CLIENT_ID,
+        GOOGLE_CLIENT_SECRET: 'test-only-secret',
+        GOOGLE_REDIRECT_URI: REDIRECT_URI,
+        ADMIN_EMAILS: list,
+      }),
+      logger: createRecordingLogger().logger,
+      db,
+      googleClient: google,
+    });
+  }
+
+  async function roleOf(sid: string | undefined): Promise<string> {
+    const me = await request(app).get('/api/v1/auth/me').set('Cookie', `melofy_sid=${sid}`);
+    return me.body.data.role as string;
+  }
+
+  it('requests the email scope only when an allowlist is configured', async () => {
+    useAdminEmails('boss@example.com');
+    expect((await start()).location.searchParams.get('scope')).toBe('openid profile email');
+  });
+
+  it('promotes a verified allowlisted email, case-insensitively', async () => {
+    useAdminEmails(' other@example.com , boss@EXAMPLE.com ');
+    const { sid } = await loginAs('admin-sub', { email: ADMIN, email_verified: true });
+    expect(await roleOf(sid)).toBe('ADMIN');
+  });
+
+  it('promotes an existing USER on their next login', async () => {
+    const first = await loginAs('admin-sub');
+    expect(await roleOf(first.sid)).toBe('USER');
+
+    useAdminEmails('boss@example.com');
+    const second = await loginAs('admin-sub', { email: ADMIN, email_verified: true }, first.sid);
+    expect(await roleOf(second.sid)).toBe('ADMIN');
+    expect(await db.user.count()).toBe(1);
+  });
+
+  it.each([
+    ['unverified email', { email: ADMIN, email_verified: false }],
+    ['missing email_verified', { email: ADMIN }],
+    ['email not on the list', { email: 'rando@example.com', email_verified: true }],
+    ['no email claim', {}],
+  ])('does not promote on %s', async (_label, claims) => {
+    useAdminEmails('boss@example.com');
+    const { sid } = await loginAs('user-sub', claims);
+    expect(await roleOf(sid)).toBe('USER');
+  });
+
+  it('never promotes when ADMIN_EMAILS is unset', async () => {
+    const { sid } = await loginAs('admin-sub', { email: ADMIN, email_verified: true });
+    expect(await roleOf(sid)).toBe('USER');
+  });
+});
